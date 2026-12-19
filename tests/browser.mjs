@@ -169,7 +169,7 @@ try {
           centre,
         )
         await swipe((width > height ? 0.57 : 0.435) * Math.min(width, height))
-        await p.getByText('Look around', { exact: true }).first().waitFor()
+        await p.getByText('Shared verandah', { exact: true }).first().waitFor()
         await shot('verandah')
       } else {
         await p.keyboard.down('w')
@@ -300,7 +300,51 @@ try {
       )
       assert.equal(await label.textContent(), 'Framed photograph')
     }
+    const next = async () =>
+      mobile
+        ? click(id === 'NoGL' ? '[aria-label="Look right"]' : '#touchwords')
+        : p.keyboard.press('e')
+    const use = async () =>
+      mobile ? click('#touchAct') : p.keyboard.press('f')
+    if (id === 'NoGL') await next()
+    await next()
+    await next()
+    for (const [name, shotName] of [
+      ['Shared verandah', 'doors'],
+      ['Verandah corner', 'front'],
+      ['Back stairs', 'side'],
+      ['Lane gate', 'stairs'],
+    ]) {
+      assert.equal(await label.textContent(), name)
+      if (id === 'NoGL')
+        await p.locator('#room').evaluate((img) => img.decode())
+      await shot(shotName)
+      await use()
+    }
+    await p.getByRole('heading', { name: 'The back stairs' }).waitFor()
+    await p.locator('.exhibit').evaluate((img) => img.decode())
+    await shot('discovery')
+    await choose('talk', 1)
+    await choose('choose-lane', 4)
+    await p.getByText(/round to the lane/).waitFor()
+    await p.keyboard.press('Escape')
+    await next()
+    assert.equal(await label.textContent(), 'Room 1A')
+    await use()
+    assert.equal(await label.textContent(), 'Framed photograph')
+    await p.reload()
+    await click('#enter')
+    await click('#tools [data-action="casefile"]')
+    assert.equal(await p.locator('.case article').count(), 7)
+    await p.keyboard.press('Escape')
+    await next()
     assert(!requests.some((r) => r.includes('/archive/') || !r.startsWith(url)))
+    await click('#pause')
+    await choose('verandah', 4)
+    assert.equal(await label.textContent(), 'Verandah corner')
+    await click('#pause')
+    await choose('dresser', 4)
+    assert.equal(await label.textContent(), 'Framed photograph')
     if (id === 'Phone') {
       await p.setViewportSize({ width: height, height: width })
       await p.waitForFunction(

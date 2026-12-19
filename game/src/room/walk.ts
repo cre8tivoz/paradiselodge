@@ -15,12 +15,14 @@ import {
   move,
   startPose,
   targets,
+  onDeck,
+  viewpoints,
 } from './layout.ts'
 
 export async function walk(
   host: HTMLElement,
   pad: HTMLElement,
-  focus: (id: number, x: number, y: number) => void,
+  focus: (id: number, x: number, y: number, outside: boolean) => void,
   select: () => void,
   lost: () => void,
 ) {
@@ -62,7 +64,7 @@ export async function walk(
   canvas.id = 'walk'
   canvas.setAttribute(
     'aria-label',
-    'Room 1A. Use WASD to walk and the arrow keys to look around.',
+    'Room 1A and verandah. Use WASD to walk and the arrow keys to look around.',
   )
   host.prepend(canvas)
 
@@ -70,6 +72,7 @@ export async function walk(
     if (dead) return
     camera.position.set(pose.x, eye, pose.z)
     camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
+    world.showInterior(pose.z < 5.13 || pose.x > 1.95)
     renderer.render(world.scene, camera)
     canvas.dataset.draws = String(renderer.info.render.calls)
     canvas.dataset.triangles = String(renderer.info.render.triangles)
@@ -91,8 +94,8 @@ export async function walk(
     const best =
       locations.find((a) => a.id === preferred) ??
       locations.sort((a, b) => a.score - b.score)[0]
-    if (best) focus(best.id, best.x, best.y)
-    else focus(-1, innerWidth / 2, innerHeight / 2)
+    if (best) focus(best.id, best.x, best.y, onDeck(pose))
+    else focus(-1, innerWidth / 2, innerHeight / 2, onDeck(pose))
   }
   // Keep both the face and the near arm within narrow portrait screens.
   const bedYaw = () => bedside.yaw - (camera.aspect < 0.8 ? 0.104 : 0)
@@ -182,6 +185,12 @@ export async function walk(
   }
   function face(id: number) {
     if (id < 0) return
+    if (viewpoints[id]) {
+      release()
+      Object.assign(pose, viewpoints[id])
+      preferred = id
+      return draw()
+    }
     if (!hasSightLine(pose, id)) reset()
     const dx = targets[id][0] - pose.x,
       dz = targets[id][2] - pose.z
@@ -308,7 +317,7 @@ export async function walk(
       .map((a) => ({ ...a, d: Math.hypot(a.x - e.clientX, a.y - e.clientY) }))
       .sort((a, b) => a.d - b.d)[0]
     if (nearby && nearby.d < Math.max(36, innerHeight * 0.086)) {
-      focus(nearby.id, nearby.x, nearby.y)
+      focus(nearby.id, nearby.x, nearby.y, onDeck(pose))
       preferred = nearby.id
       select()
       return
@@ -328,7 +337,7 @@ export async function walk(
     if (hit?.object.userData.crystal) {
       const marker = locations.find((a) => a.id === bedTarget)
       preferred = bedTarget
-      focus(bedTarget, marker?.x ?? e.clientX, marker?.y ?? e.clientY)
+      focus(bedTarget, marker?.x ?? e.clientX, marker?.y ?? e.clientY, false)
       select()
     }
   }

@@ -1,7 +1,7 @@
 import type { CaseFile } from '../case/casefile.ts'
 import type { DialogueGraph } from './graph.ts'
 
-export function atDresser(file: CaseFile): DialogueGraph {
+export function atDresser(file: CaseFile, outside = false): DialogueGraph {
   const hasFrame = file.has('frame')
   const hasNote = file.has('note')
   const atBed = file.has('temple') || file.has('needle') || file.has('sling')
@@ -12,7 +12,11 @@ export function atDresser(file: CaseFile): DialogueGraph {
       speaker,
       line,
       choices: [
-        { id: 'back', label: 'Back to the room', next: 'leave' },
+        {
+          id: 'back',
+          label: outside ? 'Back to the verandah' : 'Back to the room',
+          next: 'leave',
+        },
         { id: 'again', label: 'Ask something else', next: 'ask' },
       ],
     }
@@ -24,9 +28,11 @@ export function atDresser(file: CaseFile): DialogueGraph {
       ask: {
         id: 'ask',
         speaker,
-        line: hasFrame
-          ? 'You reckon someone stood it up, sir?'
-          : 'Where do you want me, Detective?',
+        line: outside
+          ? 'What have you got, sir?'
+          : hasFrame
+            ? 'You reckon someone stood it up, sir?'
+            : 'Where do you want me, Detective?',
         choices: [
           hasFrame
             ? {
@@ -49,9 +55,16 @@ export function atDresser(file: CaseFile): DialogueGraph {
           ...(atBed
             ? [{ id: 'bed', label: 'Has anyone moved Crystal?', next: 'bed' }]
             : []),
+          ...(file.has('lane')
+            ? [{ id: 'lane', label: 'Who uses the back gate?', next: 'lane' }]
+            : []),
           { id: 'leave', label: 'Give me a minute.', next: 'leave' },
         ],
       },
+      lane: response(
+        'lane',
+        'I’ll ask Rosie. And I’ll get someone round to the lane before the bins go out.',
+      ),
       bed: response(
         'bed',
         file.has('temple')

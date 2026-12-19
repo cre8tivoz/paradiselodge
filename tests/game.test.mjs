@@ -103,18 +103,42 @@ test('the open door and jambs occlude the officer and clues behind them', () => 
   for (const i of [0, 1, 2]) assert.equal(hasSightLine(startPose, i), true)
 })
 
-test('the French doors are approachable between the curtains at the foot of the bed', () => {
+test('walk through both leaves, round the verandah and back without crossing the rail or house', () => {
   const p = { ...startPose, yaw: 0 }
   move(p, 0, 1.76)
+  move(p, 3, 0)
+  move(p, 0, 1.5)
+  assert(p.z > 0.94)
+  move(p, 0, -3)
+  assert(p.z < 2.02)
+  p.z = 1.48
   move(p, 4, 0)
-  assert.equal(p.x, 1.7)
-  assert.ok(Math.abs(p.z - 1.48) < 0.001)
-  move(p, 0, 1.25)
-  assert.ok(p.z > 0.98)
-  move(p, 0, -2)
-  assert.ok(p.z < 1.93)
-  move(p, -2, 0)
-  assert.ok(p.x < 0)
+  assert.equal(p.x, 3.49)
+  move(p, 0, -8)
+  assert.equal(p.z, 6.62)
+  move(p, -12, 0)
+  assert.equal(p.x, -4.08)
+  assert(!hasSightLine(p, 1))
+  assert(hasSightLine(p, 7))
+  move(p, 0, 8)
+  assert(p.z > 5.31)
+  move(p, 0, p.z - 6)
+  move(p, 7.4, 0)
+  move(p, 0, 4.52)
+  move(p, -4, 0)
+  assert(p.x < 0)
+})
+
+import { viewpoints } from '../game/src/room/layout.ts'
+test('each guided stop sees its target and the lane unlocks a question for Moretti', () => {
+  for (const [id, p] of Object.entries(viewpoints))
+    assert(hasSightLine(p, Number(id)), id)
+  const file = new CaseFile()
+  file.file('lane', '1a.lane')
+  const runner = new DialogueRunner()
+  runner.start(atDresser(file, true))
+  runner.choose('lane')
+  assert.match(runner.current.line, /Rosie/)
 })
 
 test('Crystal’s observations are independent, survive reloading and unlock Moretti’s response', () => {

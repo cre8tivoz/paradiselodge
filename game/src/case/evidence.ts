@@ -54,5 +54,15 @@ export const bedsideEvidence: readonly EvidenceDef[] = [
     alt: 'A faint bruise beside Crystal’s left eyebrow, under her fringe.',
   },
 ]
-export const ALL_EVIDENCE = [frame, note, ...bedsideEvidence]
+export const lane: EvidenceDef = {
+  id: 'lane',
+  label: 'The back stairs',
+  examine:
+    'I could walk in off the lane, up the stairs and straight into 1A. Rosie wouldn’t see a thing from the desk.',
+  entry:
+    'Lane gate open. Wooden stairs to the shared verandah. Ask Rosie who uses the gate.',
+  image: '/room/steps.webp',
+  alt: 'Wooden stairs lead down to a path and an open gate onto the lane.',
+}
+export const ALL_EVIDENCE = [frame, note, ...bedsideEvidence, lane]
 export const getEvidence = (id: string) => ALL_EVIDENCE.find((e) => e.id === id)

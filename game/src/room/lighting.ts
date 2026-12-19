@@ -1,4 +1,4 @@
-// A single shadow depth capture for the static set. No bloom, screen-space
+// One shadow depth capture per static area. No bloom, screen-space
 // occlusion or new shadow passes while walking.
 import {
   DepthTexture,
@@ -10,12 +10,21 @@ import {
   type WebGLRenderer,
   type Scene,
 } from 'three'
-export function captureSun(renderer: WebGLRenderer, scene: Scene) {
+export function captureSun(
+  renderer: WebGLRenderer,
+  scene: Scene,
+  exterior = false,
+) {
   const depthTexture = new DepthTexture(1536, 1536)
   const target = new WebGLRenderTarget(1536, 1536, { depthTexture })
-  const sun = new OrthographicCamera(-3.4, 3.4, 3.4, -3.4, 0.1, 18)
+  const r = exterior ? 8 : 3.4
+  const sun = new OrthographicCamera(-r, r, r, -r, 0.1, exterior ? 30 : 18)
   sun.position.set(8, 5.65, 6.45)
   sun.lookAt(0, 0, 2.0)
+  if (exterior) {
+    sun.position.set(10, 7.5, 11.5)
+    sun.lookAt(-1, 0, 3.5)
+  }
   sun.updateMatrixWorld()
   const flat = new MeshBasicMaterial({ side: DoubleSide })
   scene.overrideMaterial = flat
@@ -80,6 +89,30 @@ void main(){
  vec3 albedo=tex*tint;
  vec3 L=normalize(vec3(1.,.70625,.55625));
  vec3 R=reflect(-V,N);
+ if(kind==16. || kind==10.){
+    vec3 backdrop=kind==10.?albedo*vec3(1.09,1.04,.93)+vec3(.15,.13,.1):albedo*vec3(1.08,1.035,.95)+.044;
+    gl_FragColor=vec4(mix(backdrop,vec3(.79,.849,.91),smoothstep(5.4,7.15,p.y)),1.);
+    return;
+ }
+ if(kind==15.){
+   L=normalize(vec3(11.,7.5,8.));
+   float a=max(dot(N,L),0.);
+   float vis=a>.001?visibility():0.;
+   float wall=max(p.x-2.05,p.z-5.13);
+   float edge=abs(p.y+.04);
+   float occlusion=.68+.32*fade(edge,.36);
+   if(N.y>.8)occlusion=.57+.43*fade(wall,.32);
+   if(p.y>2.5)occlusion*=.6+.4*fade(3.08-p.y,.58);
+   float patina=noise(floor(p.xz*92.+p.y*72.));
+   float fleck=.94+.09*patina;
+   float sunspot=.86+.14*sin(p.x*4.-p.z*6.+sin(8.*p.y+2.*p.z));
+   vec3 diffuse=vec3(.68,.634,.606)*(.88+.15*N.y+.16*fade(wall,1.5));
+   vec3 light=diffuse+vec3(1.48,1.12,.73)*a*vis*sunspot;
+   vec3 color=albedo*light*fleck*occlusion;
+   color+=vec3(1.,.76,.49)*vis*(.16*pow(1.-abs(dot(N,V)),3.)+.38*pow(max(dot(R,L),0.),18.));
+   gl_FragColor=vec4(max(vec3(0.),color-.022)/(1.+max(color-.84,vec3(0.))*.68),1.);
+   return;
+ }
  float sun=0.;
  float dist=1.95-p.x;
  float wz=p.z+.55625*dist;
@@ -178,7 +211,7 @@ void main(){
  if(kind==8.||kind==12.)rgb=albedo;
  if(kind==8. && p.z<-.5 && p.z>-.7)rgb*=.64+.36*fade(p.y,.12);
  if(kind==9.)rgb=vec3(1.,.67,.34)*(.55+.5*tex.r+.19*N.x)+tex*.28;
- if(kind==10.)rgb=albedo*vec3(1.09,1.04,.93)+vec3(.15,.13,.1);
+
  if(kind==11.) {
    float grazing=pow(1.-abs(dot(N,V)),3.);
    float grime=1.-smoothstep(.0,.08,min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y)));

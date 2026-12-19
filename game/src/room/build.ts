@@ -1,3 +1,4 @@
+import { verandah } from './verandah.ts'
 import { placeCrystal } from './crystal.ts'
 import {
   Matrix4,
@@ -25,6 +26,7 @@ import { captureSun, vertexShader, fragmentShader } from './lighting.ts'
 import { targets } from './layout.ts'
 
 const files = {
+  yard: '/room/yard.webp',
   detail: '/room/crystal-detail.jpg',
   figure: '/room/crystal-sheet.webp',
   art: '/art/room.webp',
@@ -517,8 +519,7 @@ export async function createSet(renderer: WebGLRenderer) {
     0.532,
     -0.18,
   )
-  // The pair of French doors is cracked open outwards. Nothing crosses the
-  // approach from the room, and the narrow gap stops at the threshold.
+  // The two leaves open outwards, clear of the walking line.
   const enamel: Surface = ['cream', 2, [0.89, 0.81, 0.64], 1.2, 2.4]
   const glazing: Surface = ['cream', 11]
   for (const z of [0.435, 2.525]) {
@@ -536,7 +537,7 @@ export async function createSet(renderer: WebGLRenderer) {
     block(white, 1.971, 2.555, z, 0.042, 0.299, 0.026)
   panel(glazing, 1.97, 2.555, 1.48, 1.98, 0.294, -pi / 2)
   for (const side of [1, -1]) {
-    const angle = side * (side === 1 ? 0.17 : 0.51)
+    const angle = side * 1.34
     const hinge = 1.48 - side * 0.987
     function at(u: number, y: number, depth = 0): [number, number, number] {
       return [
@@ -584,72 +585,7 @@ export async function createSet(renderer: WebGLRenderer) {
     round(gold, ...at(0.927, 1.079, 0.11), 0.035)
   }
 
-  // Recessed verandah with a separate timber deck, columns and iron scrolls.
-  // The distant view wraps around the front so it also covers oblique views.
-  grid(['street', 10], 64, 10, (u, v) => {
-    const a = (u - 0.5) * pi
-    return [
-      1.95 + 11.5 * Math.cos(a),
-      8.68 - 14.45 * v + 2.25 * (1 - 2 * v) ** 7,
-      1.48 + 11.5 * Math.sin(a),
-    ]
-  })
-  const deck: Surface = ['floor', 3, [1.1, 0.98, 0.88], 4.7, 1.1]
-  add(
-    new PlaneGeometry(11, 1.945).rotateX(-pi / 2).rotateY(pi / 2),
-    deck,
-    2.92,
-    -0.04,
-    1.48,
-  )
-  block(
-    ['timber', 12, [1.28, 1.04, 0.8], 1, 8],
-    2.93,
-    3.14,
-    1.48,
-    1.99,
-    0.12,
-    11,
-  )
-  const rail: Surface = ['timber', 4, [0.47, 0.49, 0.44]]
-  block(rail, 3.807, 2.98, 1.48, 0.17, 0.22, 11)
-  block(iron, 3.802, 2.86, 1.48, 0.205, 0.034, 11)
-  for (const y of [0.085, 0.21, 0.853, 0.983])
-    block(rail, 3.738, y, 1.48, 0.044, 0.033, 10.8)
-  block(iron, 3.738, 1.025, 1.48, 0.091, 0.06, 10.8)
-  for (let j = -3; j <= 3; j++) {
-    const z = 1.48 + j * 1.8 + 0.9
-    pole(iron, 3.738, 1.514, z, 0.039, 3.14, 0.058)
-    for (const y of [0.11, 0.32, 0.956, 1.102, 2.73, 2.91])
-      pole(iron, 3.738, y, z, 0.078, 0.058)
-  }
-  // Each openwork baluster is built from low-poly tubes, batched with the rail.
-  for (let j = -18; j < 18; j++) {
-    const z = 1.48 + (j + 0.5) * 0.3
-    block(rail, 3.738, 0.53, z, 0.021, 0.88, 0.023)
-    if (Math.abs(j) > 10) continue
-    for (const y of [0.154, 0.535, 0.915])
-      add(
-        new SphereGeometry(1, 8, 5).scale(0.025, 0.047, 0.036),
-        iron,
-        3.738,
-        y,
-        z,
-      )
-    for (const a of [-1, 1])
-      for (const b of [-1, 1]) {
-        grid(iron, 12, 5, (u, v) => {
-          const t = 4.72 * u,
-            r = 0.012 + 0.138 * u
-          const lateral = 0.01 * Math.sin(v * 2 * pi)
-          return [
-            3.738 + 0.01 * Math.cos(v * 2 * pi),
-            0.535 + a * (0.166 + (1.095 * r + lateral) * Math.cos(t)),
-            z + b * (0.075 + (0.79 * r + lateral) * Math.sin(t)),
-          ]
-        })
-      }
-  }
+  verandah({ add, block, pole, grid })
   for (let j = 0; j < 2; j++) {
     const origin = j === 0 ? 0.278 : 2.13
     grid(
@@ -863,7 +799,12 @@ export async function createSet(renderer: WebGLRenderer) {
     sunDepth: { value: null as Texture | null },
     sunMatrix: { value: new Matrix4() },
   }
+  const outside = {
+    sunDepth: { value: null as Texture | null },
+    sunMatrix: { value: new Matrix4() },
+  }
   const nonCasters: Mesh[] = []
+  const interior: Mesh[] = []
   for (const {
     surface: [key, kind],
     parts,
@@ -872,7 +813,7 @@ export async function createSet(renderer: WebGLRenderer) {
     for (const part of parts) part.dispose()
     const mat = new ShaderMaterial({
       uniforms: {
-        ...uniforms,
+        ...(kind === 15 ? outside : uniforms),
         surface: { value: sheets.get(key) },
         kind: { value: kind },
       },
@@ -886,7 +827,9 @@ export async function createSet(renderer: WebGLRenderer) {
     const batch = new Mesh(geo, mat)
     if (kind === 13 || kind === 14) batch.userData.crystal = true
     scene.add(batch)
-    if (kind >= 9 && kind <= 12) {
+    if (kind < 10 || kind === 11 || kind === 13 || kind === 14)
+      interior.push(batch)
+    if ((kind >= 9 && kind <= 12) || kind === 16) {
       batch.visible = false
       nonCasters.push(batch)
     }
@@ -894,9 +837,16 @@ export async function createSet(renderer: WebGLRenderer) {
   const sun = captureSun(renderer, scene)
   uniforms.sunDepth.value = sun.target.depthTexture
   uniforms.sunMatrix.value = sun.uniforms.sunMatrix.value
+  const sky = captureSun(renderer, scene, true)
+  outside.sunDepth.value = sky.target.depthTexture
+  outside.sunMatrix.value = sky.uniforms.sunMatrix.value
   for (const mesh of nonCasters) mesh.visible = true
   return {
     scene,
+    // Past the corner the solid side wall hides every room mesh.
+    showInterior(visible: boolean) {
+      for (const mesh of interior) mesh.visible = visible
+    },
     dispose() {
       for (const t of sheets.values()) t.dispose()
       for (const obj of scene.children)
@@ -905,6 +855,7 @@ export async function createSet(renderer: WebGLRenderer) {
           obj.material.dispose()
         }
       sun.target.dispose()
+      sky.target.dispose()
     },
   }
 }

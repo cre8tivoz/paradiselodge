@@ -1,7 +1,15 @@
 import { CaseFile } from './case/casefile.ts'
-import { bedTarget } from './room/layout.ts'
+import {
+  bedTarget,
+  doors,
+  corner,
+  landing,
+  gate,
+  returnDoor,
+} from './room/layout.ts'
 import {
   bedsideEvidence,
+  lane,
   frame,
   note,
   type EvidenceDef,
@@ -42,7 +50,58 @@ const items = [
     evidence: note,
   },
   { name: 'Crystal Beckham', x: 0.572, y: 0.538, width: 0.234, height: 0.132 },
+  {
+    name: 'Shared verandah',
+    x: 0.5,
+    y: 0.49,
+    width: 0.21,
+    height: 0.41,
+    verb: 'Step out',
+    image: '/room/doors.webp',
+    alt: 'Open French doors lead out to the shared iron verandah.',
+  },
+  {
+    name: 'Verandah corner',
+    x: 0.63,
+    y: 0.51,
+    width: 0.25,
+    height: 0.32,
+    verb: 'Follow',
+    image: '/room/front.webp',
+    alt: 'The verandah turns right above Grey Street.',
+  },
+  {
+    name: 'Back stairs',
+    x: 0.5,
+    y: 0.5,
+    width: 0.16,
+    height: 0.29,
+    verb: 'Approach',
+    image: '/room/side.webp',
+    alt: 'Timber boards run along the side of the Lodge to the top of a staircase.',
+  },
+  {
+    name: 'Lane gate',
+    x: 0.5,
+    y: 0.34,
+    width: 0.18,
+    height: 0.32,
+    evidence: lane,
+    image: lane.image,
+    alt: lane.alt,
+  },
+  {
+    name: 'Room 1A',
+    x: 0.5,
+    y: 0.49,
+    width: 0.25,
+    height: 0.43,
+    verb: 'Enter',
+    image: '/room/return.webp',
+    alt: 'The French doors seen from the verandah.',
+  },
 ]
+let outside = false
 let active = 1,
   backFocus: HTMLElement | null = null
 let inspection:
@@ -58,11 +117,17 @@ function fallback() {
   el('tips').innerHTML = tips
   el('touchwords').textContent = 'Swipe to look around'
   el('pad').removeAttribute('aria-label')
-  active = active === bedTarget ? bedTarget : 1
+  if (active < 0) active = outside ? corner : 1
   aim()
 }
-function track(id: number, x: number, y: number) {
-  const unchanged = active === id
+function track(id: number, x: number, y: number, deck: boolean) {
+  const unchanged = active === id && deck === outside
+  if (deck !== outside) {
+    outside = deck
+    el('loc').querySelector('h2')!.textContent = outside
+      ? 'Verandah'
+      : 'Room 1A'
+  }
   active = id
   const button = el('aim')
   button.style.left = x + 'px'
@@ -71,16 +136,24 @@ function track(id: number, x: number, y: number) {
   const out = id < 0
   button.classList.toggle('idle', out)
   el('ask').hidden = el('call').hidden = id === 0
-  const verb = out ? 'Return' : id === 0 ? 'Talk' : 'Examine'
+  const verb = out
+    ? 'Return'
+    : id === 0
+      ? 'Talk'
+      : (items[id].verb ?? 'Examine')
   el('verb').textContent = el('touchverb').textContent = verb
   el('glass').setAttribute(
     'href',
-    id === 0 ? '#chat' : out ? '#left' : '#search',
+    id === 0 ? '#chat' : out ? '#left' : items[id].verb ? '#right' : '#search',
   )
   el('focusname').textContent = out ? 'Look around' : items[id].name
   button.setAttribute(
     'aria-label',
-    out ? 'Face the dresser' : verb + ' ' + items[id].name,
+    out
+      ? outside
+        ? 'Return to Room 1A'
+        : 'Face the dresser'
+      : verb + ' ' + items[id].name,
   )
 }
 async function prepare() {
@@ -143,10 +216,10 @@ function start() {
 function aim() {
   if (live) return
   const bed = active === bedTarget
-  const src = bed ? bedImage : dresserImage
+  const src = bed ? bedImage : (items[active].image ?? dresserImage)
   if (room.getAttribute('src') !== src) room.src = src
-  room.alt = bed ? bedAlt : dresserAlt
-  track(active, 0, 0)
+  room.alt = bed ? bedAlt : (items[active].alt ?? dresserAlt)
+  track(active, 0, 0, active >= corner)
   const w = innerWidth,
     h = innerHeight,
     portrait = w / h < 0.8,
@@ -169,16 +242,21 @@ function aim() {
     top: top + ih * y + 'px',
   })
 }
-function change(d: number) {
+function go(id: number) {
   if (live) {
-    if (active < 0) return live.reset()
-    if (active === bedTarget && d === 1) return live.reset()
-    if (active === 2 && d === 1) return live.faceBed()
-    return live.face((active + items.length + d) % items.length)
+    if (id === bedTarget) return live.faceBed()
+    if (id === 1) return live.reset()
+    return live.face(id)
   }
-  const order = [0, bedTarget, 1, 2]
-  active = order[(order.indexOf(active) + order.length + d) % order.length]
+  active = id
   aim()
+}
+function change(d: number) {
+  if (active < 0) return go(outside ? corner : 1)
+  const order = outside
+    ? [corner, landing, gate, returnDoor]
+    : [0, bedTarget, 1, 2, doors]
+  go(order[(order.indexOf(active) + order.length + d) % order.length])
 }
 function clearModel() {
   pending++
@@ -261,6 +339,9 @@ function examineBed(detail?: EvidenceDef) {
 function act() {
   if (active < 0) return live?.reset()
   if (active === bedTarget) return examineBed()
+  if (active === doors || active === corner || active === landing)
+    return go(active + 1)
+  if (active === returnDoor) return go(1)
   const e = items[active].evidence
   if (!e) return talk()
   record(e)
@@ -273,7 +354,9 @@ function act() {
     e.image +
     '"></div><div class="turn" hidden id="turn"><button aria-label="Turn left" data-action="left"><svg><use href="#left"/></svg></button>Drag or use arrows<button aria-label="Turn right" data-action="right"><svg><use href="#right"/></svg></button></div></div>'
   const desc =
-    '<div><div class="small">Miller &nbsp; / &nbsp; Room 1A</div><h2>' +
+    '<div><div class="small">Miller &nbsp; / &nbsp; ' +
+    (outside ? 'Verandah' : 'Room 1A') +
+    '</div><h2>' +
     e.label +
     '</h2><p>' +
     e.examine +
@@ -281,9 +364,10 @@ function act() {
     btn(1, 'Ask Moretti', 'talk') +
     btn(2, 'Open case file', 'casefile') +
     btn(3, 'Keep looking', 'dismiss') +
+    (outside ? btn(4, 'Return to Room 1A', 'dresser') : '') +
     '</div>'
   panel(
-    e === frame ? 'inspect' : '',
+    e === frame ? 'inspect' : e === lane ? 'lane' : '',
     '<div class="sheet">' + (e === frame ? viewer : photo) + desc + '</div>',
   )
   if (e === frame) {
@@ -302,7 +386,7 @@ function act() {
   }
 }
 function talk() {
-  dialogue.start(atDresser(file))
+  dialogue.start(atDresser(file, outside))
 }
 dialogue.onNode = (node) => {
   if (!node) return
@@ -340,9 +424,15 @@ function casefile() {
     .join('')
   panel(
     '',
-    '<section class="case"><header><div class="small">St Kilda CID &nbsp; / &nbsp; 26 FEB 1994</div><h2>Crystal Beckham</h2><div class="small">Det. Graham Miller &nbsp; · &nbsp; Room 1A</div></header><article>Rosie Lodge found Crystal on the bed. Establish where she was last seen alive.</article>' +
+    '<section class="case"><header><div class="small">St Kilda CID &nbsp; / &nbsp; 26 FEB 1994</div><h2>Crystal Beckham</h2><div class="small">Det. Graham Miller &nbsp; · &nbsp; ' +
+      (outside ? 'Verandah' : 'Room 1A') +
+      '</div></header><article>Rosie Lodge found Crystal on the bed. Establish where she was last seen alive.</article>' +
       entries +
-      btn(1, 'Return to Room 1A', 'dismiss') +
+      btn(
+        1,
+        outside ? 'Return to the verandah' : 'Return to Room 1A',
+        'dismiss',
+      ) +
       '</section>',
   )
 }
@@ -351,13 +441,16 @@ function pauseGame() {
     '',
     '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>Paused</h2><p>' +
       (live
-        ? 'Walk with WASD or the stick. Drag or use arrow keys to look. Press E to focus on evidence and Home to face the dresser.'
+        ? 'Walk with WASD or the stick. Drag or use arrow keys to look. Press E to find clues and exits and Home to face the dresser.'
         : 'Illustrated mode. Look left or right with the arrows or a swipe.') +
       ' Press F to examine, Q to talk and N for the case file.</p>' +
       btn(1, 'Resume', 'dismiss') +
       btn(2, 'Case file', 'casefile') +
       btn(3, 'Return to opening', 'title') +
-      (live ? btn(4, 'Face the dresser', 'reset') : '') +
+      (outside
+        ? btn(4, 'Return to Room 1A', 'dresser')
+        : btn(4, 'Go to the verandah', 'verandah')) +
+      (live && !outside ? btn(5, 'Face the dresser', 'reset') : '') +
       '</div>',
   )
 }
@@ -371,11 +464,11 @@ const actions: Record<string, () => void> = {
   bed: () => examineBed(),
   dresser() {
     dismiss()
-    if (live) live.reset()
-    else {
-      active = 1
-      aim()
-    }
+    go(1)
+  },
+  verandah() {
+    dismiss()
+    go(corner)
   },
   previous: () => change(-1),
   next: () => change(1),
@@ -475,6 +568,7 @@ game.onpointerup = (e) => {
   const i = items.findIndex(
     (a, i) =>
       (i === bedTarget) === (active === bedTarget) &&
+      a.image === items[active].image &&
       Math.abs(a.x - x) < a.width &&
       Math.abs(a.y - y) < a.height,
   )
