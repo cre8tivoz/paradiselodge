@@ -26,5 +26,33 @@ export const note: EvidenceDef = {
   image: '/art/note.jpg',
   alt: 'Fly out April 6th! Can’t wait!',
 }
-export const ALL_EVIDENCE = [frame, note]
+export const bedsideEvidence: readonly EvidenceDef[] = [
+  {
+    id: 'needle',
+    label: 'Syringe',
+    examine: 'One mark in the crook of her arm. I can’t see any older ones.',
+    entry: 'Syringe still in place. One visible puncture.',
+    image: '/room/bed-needle.webp',
+    alt: 'A syringe at the bend of Crystal’s arm.',
+  },
+  {
+    id: 'sling',
+    label: 'Rubber tie',
+    examine:
+      'Still tight. The end’s tucked under. I’d like to see someone do that with one hand.',
+    entry: 'Rubber tie fastened neatly above the elbow. Who tied it?',
+    image: '/room/bed-tie.webp',
+    alt: 'A narrow rubber tie above her elbow.',
+  },
+  {
+    id: 'temple',
+    label: 'Left temple',
+    examine:
+      'There. Just under her fringe. A bruise at the temple. I want a photograph before anyone moves her.',
+    entry: 'Bruising at the left temple. Ask the pathologist about the injury.',
+    image: '/room/bed-temple.webp',
+    alt: 'A faint bruise beside Crystal’s left eyebrow, under her fringe.',
+  },
+]
+export const ALL_EVIDENCE = [frame, note, ...bedsideEvidence]
 export const getEvidence = (id: string) => ALL_EVIDENCE.find((e) => e.id === id)

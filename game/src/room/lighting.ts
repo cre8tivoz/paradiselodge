@@ -145,6 +145,34 @@ void main(){
  vec3 light=vec3(1.14,.905,.705)*strength*ao+vec3(1.21,.86,.54)*sun;
  light+=lamp*vec3(1.29,.74,.32);vec3 rgb=albedo*light + vec3(1.,.68,.37)*gloss*(ref+pane)*(.4+tex.r)*ao;
  if(kind==5.)rgb*=.56+.60*max(dot(N,normalize(vec3(.85,.9,-.2))),0.);
+ if(kind==5.&&p.x>.3&&p.z>2.7){
+  vec2 q=p.xz-vec2(1.025,3.9);
+  float contact=box(q,vec2(.203,.381));
+  contact=min(contact,length((q-vec2(.0,.55))*vec2(1.,1.08))-.164);
+  contact=min(contact,length((q-vec2(q.x<0. ? -.28:.22,.017))*vec2(1.,.19))-.052);
+  contact=min(contact,box(vec2(abs(q.x)-.099,q.y+.65),vec2(.051,.26)));
+  rgb*=.29+.71*fade(contact,.133);
+ }
+ if(kind==13.||kind==14.){
+  float key=.5+.5*dot(N,normalize(vec3(.81,1.,-.48)));
+  float rim=pow(1.-abs(dot(N,V)),3.);
+  rgb=albedo*(vec3(.501,.407,.381)+vec3(.752,.657,.504)*key*key+lamp*vec3(.67,.35,.12))+vec3(.21,.135,.064)*rim*key;
+  rgb*=.58+.42*fade(p.y-.681,.077);
+  if(kind==14.){
+    float strands=.94+.106*sin(vUv.x*3021.+vUv.y*13.)+.079*sin(vUv.x*1123.-vUv.y*6.)+.057*sin(vUv.x*6020.+vUv.y*21.);
+    rgb=albedo*vec3(1.05,.953,.821)*(.76+.32*key)*strands+vec3(.17,.096,.042)*pow(key,4.)*tint;
+  }
+  if(kind==13.&&p.x<.88&&p.z>3.84&&p.z<4.238&&p.y<.784){
+   float d=box(p.xz-vec2(.736,3.982),vec2(.005,.048));
+   rgb*=.65+.35*fade(d,.016);
+   rgb*=.72+.28*fade(abs(p.z-4.12)-.01,.018);
+  }
+  if(kind==13.&&p.z>4.32&&p.y>.879){
+    rgb+=albedo*vec3(.192,.145,.111)*fade(p.y-.879,.061)*fade(p.z-4.32,.103);
+    float bruise=length((vUv-vec2(.865,.729))*vec2(20.,22.));
+    rgb*=mix(vec3(.79,.63,.71),vec3(1.),smoothstep(.09,.87,bruise));
+  }
+ }
  if(kind==6.)rgb+=vec3(1.,.76,.44)*(.4*pow(1.-abs(dot(N,V)),3.)+.42*pow(max(dot(N,normalize(vec3(.58,.62,.43))),0.),24.));
  if(kind==7.)rgb=albedo*(.83+.27*daylight)+vec3(.095,.05,.014)*pane;
  if(kind==8.||kind==12.)rgb=albedo;
@@ -161,6 +189,16 @@ void main(){
  if(p.z<.75&&p.x<1.35&&p.x>-.3&&p.y>.962&&p.y<.978&&N.y>.95) {
   float dust=box(p.xz-vec2(.312,.53),vec2(.228,.085));
   rgb+=.067*vec3(1.,.84,.65)*fade(dust,.009)*(.37+noise(p.xz*500.));
+ }
+ // The lamp picks out the edges of the pillow and hair.
+ if(kind>=13. || (kind==5. && p.z>2.7)){
+   float headLight=1.-smoothstep(.035,.164,abs(p.z-.66*p.x-3.752));
+   rgb+=vec3(.415,.289,.14)*headLight*albedo*max(0.,dot(N,normalize(vec3(.864,.4,-.24))));
+   float stripe=abs(p.z-.61*p.x-3.252+.06*p.y);
+   float spill=(1.-smoothstep(.063,.294,stripe))*(.78+.22*sin(34.*stripe));
+   float incident=max(0., dot(N,normalize(vec3(1.,.76,-.21))));
+   rgb+=albedo*vec3(.669,.489,.25)*incident*spill;
+   rgb*=.77+.23*fade(p.y-.68,.052);
  }
  float grain=noise(gl_FragCoord.xy)*.017-.0085;
  rgb=max(vec3(0.),rgb-.024);

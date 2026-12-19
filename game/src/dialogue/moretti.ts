@@ -4,6 +4,7 @@ import type { DialogueGraph } from './graph.ts'
 export function atDresser(file: CaseFile): DialogueGraph {
   const hasFrame = file.has('frame')
   const hasNote = file.has('note')
+  const atBed = file.has('temple') || file.has('needle') || file.has('sling')
   const speaker = 'Constable Joey Moretti'
   function response(id: string, line: string) {
     return {
@@ -11,7 +12,7 @@ export function atDresser(file: CaseFile): DialogueGraph {
       speaker,
       line,
       choices: [
-        { id: 'back', label: 'Back to the dresser', next: 'leave' },
+        { id: 'back', label: 'Back to the room', next: 'leave' },
         { id: 'again', label: 'Ask something else', next: 'ask' },
       ],
     }
@@ -45,9 +46,18 @@ export function atDresser(file: CaseFile): DialogueGraph {
                 next: 'flight',
               }
             : { id: 'rosie', label: 'What did Rosie tell you?', next: 'rosie' },
+          ...(atBed
+            ? [{ id: 'bed', label: 'Has anyone moved Crystal?', next: 'bed' }]
+            : []),
           { id: 'leave', label: 'Give me a minute.', next: 'leave' },
         ],
       },
+      bed: response(
+        'bed',
+        file.has('temple')
+          ? 'I haven’t touched her, sir. I’ll get the photographer to start with her temple.'
+          : 'I haven’t touched her. I’ll check who came in before us.',
+      ),
       angle: response(
         'angle',
         'From here, I can see the side of it. You’d have to be on the bed to see their faces.',

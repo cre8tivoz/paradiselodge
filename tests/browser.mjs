@@ -71,6 +71,38 @@ try {
       console.log(id, 'Room', draws, 'calls', size, 'bytes')
       assert(size < 10000000)
     }
+    const label = p.locator('#focusname')
+    assert.equal(await label.textContent(), 'Crystal Beckham')
+    await shot('arrival')
+    // Select the dress, away from the marker on the arm.
+    if (id === 'Desktop' || id === 'Phone') {
+      if (mobile) await p.touchscreen.tap(143, 433)
+      else await p.mouse.click(660, 419)
+      await p.getByRole('heading', { name: 'Crystal Beckham' }).waitFor()
+      await p.keyboard.press('Escape')
+    }
+    const choose = async (action, n) =>
+      mobile
+        ? click('.option[data-action="' + action + '"]')
+        : p.keyboard.press(String(n))
+    if (mobile) await click('#touchAct')
+    else await p.keyboard.press('f')
+    await p.getByRole('heading', { name: 'Crystal Beckham' }).waitFor()
+    await shot('bedside')
+    for (const [n, id] of [
+      [1, 'needle'],
+      [2, 'sling'],
+      [3, 'temple'],
+      [1, 'needle'],
+    ]) {
+      await choose('bed-' + id, n)
+      await p.locator('.bed-shot').evaluate((img) => img.decode())
+      if (id === 'temple') await shot('temple')
+      await choose('bed', 1)
+    }
+    await p.getByText(/3 of 3 recorded/).waitFor()
+    await choose('dresser', 4)
+    assert.equal(await label.textContent(), 'Framed photograph')
     await shot('room')
     async function swipe(delta) {
       const cd = await p.context().newCDPSession(p)
@@ -248,13 +280,26 @@ try {
       await p.keyboard.press('f')
     }
     await click('[data-action="casefile"].option')
-    await p.getByText('Crystal Beckham').waitFor()
-    assert.equal(await p.locator('.case article').count(), 3)
+    await p.getByRole('heading', { name: 'Crystal Beckham' }).waitFor()
+    assert.equal(await p.locator('.case article').count(), 6)
     await p.reload()
     await click('#enter')
     await click('#tools [data-action="casefile"]')
-    assert.equal(await p.locator('.case article').count(), 3)
+    assert.equal(await p.locator('.case article').count(), 6)
     await p.keyboard.press('Escape')
+    await click(mobile ? '#touchAct' : '#aim')
+    await choose('bed-temple', 3)
+    await choose('talk', 2)
+    await p.getByText('Has anyone moved Crystal?', { exact: false }).waitFor()
+    await choose('choose-bed', 3)
+    await p.getByText(/photographer/).waitFor()
+    await p.keyboard.press('Escape')
+    if (id !== 'NoGL') {
+      await click(
+        mobile ? '#touchwords' : '[aria-label="Next point of interest"]',
+      )
+      assert.equal(await label.textContent(), 'Framed photograph')
+    }
     assert(!requests.some((r) => r.includes('/archive/') || !r.startsWith(url)))
     if (id === 'Phone') {
       await p.setViewportSize({ width: height, height: width })

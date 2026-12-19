@@ -1,6 +1,21 @@
-import { PerspectiveCamera, Vector3, WebGLRenderer } from 'three'
+import {
+  PerspectiveCamera,
+  Raycaster,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three'
 import { createSet } from './build.ts'
-import { hasSightLine, clamp, eye, move, startPose, targets } from './layout.ts'
+import {
+  bedTarget,
+  bedside,
+  hasSightLine,
+  clamp,
+  eye,
+  move,
+  startPose,
+  targets,
+} from './layout.ts'
 
 export async function walk(
   host: HTMLElement,
@@ -79,8 +94,12 @@ export async function walk(
     if (best) focus(best.id, best.x, best.y)
     else focus(-1, innerWidth / 2, innerHeight / 2)
   }
+  // Keep both the face and the near arm within narrow portrait screens.
+  const bedYaw = () => bedside.yaw - (camera.aspect < 0.8 ? 0.104 : 0)
   function resize() {
+    const framingBed = preferred === bedTarget && pose.yaw === bedYaw()
     camera.aspect = innerWidth / innerHeight
+    if (framingBed) pose.yaw = bedYaw()
     camera.fov = camera.aspect < 0.8 ? 57 : camera.aspect < 1.5 ? 54 : 43
     camera.updateProjectionMatrix()
     const budget = matchMedia('(pointer:coarse)').matches
@@ -169,6 +188,13 @@ export async function walk(
     pose.yaw = Math.atan2(-dx, -dz)
     pose.pitch = Math.atan2(targets[id][1] - eye, Math.hypot(dx, dz))
     preferred = id
+    draw()
+  }
+  function faceBed() {
+    release()
+    Object.assign(pose, bedside)
+    pose.yaw = bedYaw()
+    preferred = bedTarget
     draw()
   }
   function reset() {
@@ -285,6 +311,25 @@ export async function walk(
       focus(nearby.id, nearby.x, nearby.y)
       preferred = nearby.id
       select()
+      return
+    }
+    // The marker can be off screen at the bedside. Test the actual mesh on
+    // tap, taking the closest visible surface so solid furniture blocks hits.
+    if (!hasSightLine(pose, bedTarget)) return
+    const ray = new Raycaster()
+    ray.setFromCamera(
+      new Vector2(
+        (2 * e.clientX) / innerWidth - 1,
+        1 - (2 * e.clientY) / innerHeight,
+      ),
+      camera,
+    )
+    const [hit] = ray.intersectObjects(world.scene.children, false)
+    if (hit?.object.userData.crystal) {
+      const marker = locations.find((a) => a.id === bedTarget)
+      preferred = bedTarget
+      focus(bedTarget, marker?.x ?? e.clientX, marker?.y ?? e.clientY)
+      select()
     }
   }
   canvas.onlostpointercapture = canvas.onpointercancel = (e: PointerEvent) => {
@@ -318,6 +363,7 @@ export async function walk(
   return {
     face,
     reset,
+    faceBed,
     pause(on: boolean) {
       stopped = on
       if (on) release()
