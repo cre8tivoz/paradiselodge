@@ -73,7 +73,7 @@
             <kbd>F</kbd><span id="verb">Examine</span></button
           ><button id="ask" data-action="talk"><kbd>Q</kbd>Ask Moretti</button>
         </div>
-        <span id="touchwords">Swipe to look around</span>
+        <button data-action="next" id="touchwords">Swipe to look around</button>
       </div>
       <div id="aside">
         <button data-action="pauseGame"><kbd>Esc</kbd> Pause</button>
@@ -107,6 +107,7 @@
           Loading room 1A
           <div id="load"><i></i></div>
         </div>
+        <div class="small" role="status" id="mode" hidden></div>
         <button hidden id="enter" data-action="start">
           Enter Room 1A <svg><use href="#right" /></svg>
         </button>

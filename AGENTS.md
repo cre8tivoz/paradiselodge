@@ -11,7 +11,7 @@ A short first-person browser investigation in St Kilda, Melbourne, starting 26 F
 Use the approved images in `game/public/art/` as the visual targets.
 
 - `lodge.webp` sets the silhouette, depth from the street, gate, garden, worn marble approach and failing iron verandahs of a once grand, almost Gothic Victorian mansion. Keep the neon local to the entrance.
-- `room.webp` sets the raking amber light, flowered wallpaper, worn timber and clear opening to the dark hall. Keep the chest to the right, clear of the door swing. Check its footprint, the approach and the view from the bed in 3D.
+- `room.webp` sets the raking amber light, flowered wallpaper, worn timber and clear opening to the dark hall. Keep the chest to the right, clear of the door swing. Check its footprint, the approach and the view from the bed in 3D. A pair of glazed French doors, slightly ajar between the curtains, faces the shared iron verandah over Grey Street.
 - `moretti.webp` sets Joey’s face, hair, build and uniform. Treat characters as individuals. Preserve Miller’s first-person view.
 
 ## How to judge the game
@@ -23,3 +23,7 @@ Provide keyboard-only, mouse and touch paths through the same investigation. Inc
 Initial targets are under 10 MB transferred to first play, sustained 30 fps on phone and 60 fps on capable desktops. Report cold transfer size, device, browser and frame times during a sustained walk and repeated room changes. Mark missing measurements as untested. Desktop emulation checks layout and input only. Avoid idle rendering, full-scene glass passes and unnecessary lights. Run builds and profiling away from the author’s Mac. Do not use paid generation, API keys, external uploads of source art or local Blender jobs without the author’s explicit go-ahead.
 
 Run `npm test`, `npm run build` and `npm run test:browser` after changes. Keep the public game and existing saves intact until release is requested.
+
+## Pull requests
+
+Open pull requests ready for review by default. Only use a draft if the author asks for one. Verify the actual GitHub state and preview after opening. Report skipped checks separately from passed checks. Leave merging to the author.

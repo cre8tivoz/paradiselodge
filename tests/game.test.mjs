@@ -73,3 +73,46 @@ test('one active brief, correct name and an independent game', () => {
     /Crystal Vance|archive\/v1|\.r2\.dev|MOVING-FORWARD\.md|BRIEF\.md/i,
   )
 })
+
+import { move, startPose, hasSightLine } from '../game/src/room/layout.ts'
+test('the open doorway is wide enough to cross beside the chest', () => {
+  const p = { ...startPose, yaw: 0 }
+  move(p, -1.145, 0)
+  move(p, 0, 4)
+  assert(p.z < 0)
+  move(p, 0, -2)
+  assert(p.z > 1.5)
+})
+test('the chest, door and bed stop movement even on a long frame', () => {
+  const p = { ...startPose, yaw: 0 }
+  move(p, 0, 9)
+  assert(p.z > 0.87 && p.z < 1)
+  move(p, 0, -2)
+  move(p, 3, 0)
+  assert(p.x < 0.2)
+  const atDoor = { ...p, x: -1.45, z: 0.57 }
+  move(atDoor, -3, 0)
+  assert(atDoor.x > -1.62)
+})
+
+test('the open door and jambs occlude the officer and clues behind them', () => {
+  assert.equal(hasSightLine({ x: -2.08, z: 1.4 }, 0), false)
+  assert.equal(hasSightLine({ x: -2.08, z: 0.55 }, 1), false)
+  assert.equal(hasSightLine({ x: 1.42, z: 0.88 }, 0), false)
+  assert.equal(hasSightLine({ x: -1.36, z: 0.66 }, 0), true)
+  for (const i of [0, 1, 2]) assert.equal(hasSightLine(startPose, i), true)
+})
+
+test('the French doors are approachable between the curtains at the foot of the bed', () => {
+  const p = { ...startPose, yaw: 0 }
+  move(p, 0, 1.76)
+  move(p, 4, 0)
+  assert.equal(p.x, 1.7)
+  assert.ok(Math.abs(p.z - 1.48) < 0.001)
+  move(p, 0, 1.25)
+  assert.ok(p.z > 0.98)
+  move(p, 0, -2)
+  assert.ok(p.z < 1.93)
+  move(p, -2, 0)
+  assert.ok(p.x < 0)
+})
