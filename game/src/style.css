@@ -1122,3 +1122,14 @@ kbd {
     min-height: 38px;
   }
 }
+#title #mode {
+  margin: 0 auto 0.82rem;
+  letter-spacing: 0.115em;
+  font-size: clamp(10px, 0.88vw, 14px);
+  color: #ffdc9c;
+}
+@media (max-height: 480px) {
+  #title #mode {
+    margin-bottom: 0.35rem;
+  }
+}

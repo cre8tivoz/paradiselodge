@@ -1,8 +1,9 @@
 // Metres. The door and chest are on the north wall at z=0.
+const door = [-1.86, -1.8, 0, 0.92]
 export const obstacles = [
   [-2.3, -1.86, -0.7, 0.03],
   [-0.96, 1.95, -0.7, 0.03], // north wall
-  [-1.86, -1.8, 0, 0.92], // open door leaf
+  door, // open door leaf
   [-0.27, 1.29, 0.06, 0.69], // chest and projecting lip
   [0.36, 1.87, 2.62, 4.94], // bed
   [-0.18, 0.35, 4.36, 4.99], // bedside table
@@ -40,4 +41,24 @@ export function move(p: Pose, side: number, forward: number) {
     const z = clamp(p.z + (-s * side - c * forward) / count, -0.14, 4.81)
     if (clear(p.x, z)) p.z = z
   }
+}
+
+// The player and the three interaction targets are above the low furniture.
+// Clip the line segment in plan against the tall solids, including both jambs.
+const occluders = [door, [-2.3, -1.823, -0.1, 0.1], [-0.986, 1.95, -0.1, 0.1]]
+export function hasSightLine(p: Pick<Pose, 'x' | 'z'>, id: number) {
+  const [x, , z] = targets[id]
+  return !occluders.some(([left, right, near, far]) => {
+    let start = 0,
+      end = 1
+    function clip(from: number, to: number, min: number, max: number) {
+      if (Math.abs(to - from) < 1e-8) return from >= min && from <= max
+      const a = (min - from) / (to - from),
+        b = (max - from) / (to - from)
+      start = Math.max(start, Math.min(a, b))
+      end = Math.min(end, Math.max(a, b))
+      return start <= end
+    }
+    return clip(p.x, x, left, right) && clip(p.z, z, near, far)
+  })
 }

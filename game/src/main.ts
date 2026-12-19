@@ -41,6 +41,7 @@ let live: Awaited<ReturnType<typeof import('./room/walk.ts').walk>>
 const tips = el('tips').innerHTML
 function fallback() {
   live = undefined
+  el('mode').textContent = 'Illustrated mode · 3D unavailable'
   document.body.classList.remove('walking')
   el('tips').innerHTML = tips
   el('touchwords').textContent = 'Swipe to look around'
@@ -76,6 +77,7 @@ async function prepare() {
     live = await walk(el('stage'), el('pad'), track, act, fallback)
     if (!live) return fallback()
     document.body.classList.add('walking')
+    el('mode').textContent = 'Walkable 3D'
     el('tips').innerHTML =
       '<kbd>WASD</kbd> Walk <span>· Drag to look</span><button data-action="next" aria-label="Next point of interest"><kbd>E</kbd> Next</button>'
     el('touchwords').textContent = 'Next clue  ›'
@@ -108,6 +110,7 @@ async function load() {
       ),
     )
     el('loading').hidden = true
+    el('mode').hidden = false
     el('enter').hidden = false
   } catch {
     el('loading').innerHTML =
@@ -291,7 +294,7 @@ function pauseGame() {
     '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>Paused</h2><p>' +
       (live
         ? 'Walk with WASD or the stick. Drag or use arrow keys to look. Press E to focus on evidence and Home to return to the starting view.'
-        : 'Look left or right with the arrows or a swipe.') +
+        : 'Illustrated mode. Look left or right with the arrows or a swipe.') +
       ' Press F to examine, Q to talk and N for the case file.</p>' +
       btn(1, 'Resume', 'dismiss') +
       btn(2, 'Case file', 'casefile') +

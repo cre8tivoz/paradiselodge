@@ -53,6 +53,11 @@ try {
     await p.goto(url)
     await p.waitForSelector('#enter')
     assert(!requests.some((r) => r.includes('inspect-')))
+    assert.equal(
+      await p.locator('#mode').textContent(),
+      id === 'NoGL' ? 'Illustrated mode · 3D unavailable' : 'Walkable 3D',
+    )
+    await shot('title')
     await click('#enter')
     if (id !== 'NoGL') {
       const draws = Number(await p.locator('#walk').getAttribute('data-draws'))
@@ -123,6 +128,33 @@ try {
       }
       await p.keyboard.press('Home')
       assert.equal(await aim.getAttribute('style'), original)
+      if (id === 'Landscape') {
+        // Simulate a slow GPU independently of the runner's frame rate.
+        const widths = await p.evaluate(async () => {
+          const scene = document.getElementById('walk')
+          const original = window.requestAnimationFrame
+          let now = performance.now()
+          window.requestAnimationFrame = (fn) => original(() => fn((now += 80)))
+          const tick = () => new Promise((resolve) => original(resolve))
+          try {
+            const width = scene.width
+            window.dispatchEvent(
+              new KeyboardEvent('keydown', { code: 'ArrowLeft' }),
+            )
+            for (let i = 0; i < 5; i++) await tick()
+            const reduced = scene.width
+            window.dispatchEvent(
+              new KeyboardEvent('keyup', { code: 'ArrowLeft' }),
+            )
+            await tick()
+            return [width, reduced, scene.width]
+          } finally {
+            window.requestAnimationFrame = original
+          }
+        })
+        assert.deepEqual(widths, [width, width / 2, width])
+        await p.keyboard.press('Home')
+      }
     }
     if (mobile) await click('#touchAct')
     else await p.keyboard.press('f')
@@ -194,6 +226,27 @@ try {
     assert.equal(await p.locator('.case article').count(), 3)
     await p.keyboard.press('Escape')
     assert(!requests.some((r) => r.includes('/archive/') || !r.startsWith(url)))
+    if (id === 'Phone') {
+      await p.setViewportSize({ width: height, height: width })
+      await p.waitForFunction(
+        () =>
+          document.getElementById('walk').width >
+          document.getElementById('walk').height,
+      )
+      await p
+        .locator('#walk')
+        .evaluate((canvas) =>
+          canvas
+            .getContext('webgl2')
+            .getExtension('WEBGL_lose_context')
+            .loseContext(),
+        )
+      await p.waitForSelector('#room:visible')
+      await click('[aria-label="Look right"]')
+      await click('#touchAct')
+      await p.getByRole('heading', { name: 'Handwritten note' }).waitFor()
+      console.log('Phone rotation and loss of WebGL passed')
+    }
     await p.close()
   }
   assert.deepEqual(errors, [])

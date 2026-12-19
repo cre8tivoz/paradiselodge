@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3, WebGLRenderer } from 'three'
 import { createSet } from './build.ts'
-import { clamp, eye, move, startPose, targets } from './layout.ts'
+import { hasSightLine, clamp, eye, move, startPose, targets } from './layout.ts'
 
 export async function walk(
   host: HTMLElement,
@@ -26,8 +26,14 @@ export async function walk(
   const camera = new PerspectiveCamera(43, 1, 0.027, 24)
   const pose = { ...startPose }
   const keys = new Set<string>()
+  // A quick press can end before the next animation frame on a slow device.
+  const taps = new Set<string>()
   const markers = targets.map((t) => new Vector3(...t))
   const centre = new Vector3()
+  let fullRatio = 1,
+    slowFrames = 0,
+    reduced = false,
+    previousFrame = 0
   let xAxis = 0,
     yAxis = 0,
     joy = -1,
@@ -54,12 +60,7 @@ export async function walk(
     canvas.dataset.triangles = String(renderer.info.render.triangles)
     locations.length = 0
     markers.forEach((v, id) => {
-      // The officer can only be seen through the open architrave.
-      if (id === 0 && pose.z > 0.01) {
-        const cross = pose.x + ((v.x - pose.x) * pose.z) / (pose.z - v.z)
-        if (cross < -1.823 || cross > -0.986) return
-      }
-      if (id > 0 && pose.z < 0.2 && pose.x < -0.9) return
+      if (!hasSightLine(pose, id)) return
       centre.copy(v).project(camera)
       if (
         Math.abs(centre.x) > 0.946 ||
@@ -85,26 +86,46 @@ export async function walk(
     const budget = matchMedia('(pointer:coarse)').matches
       ? 1_020_000
       : 2_100_000
-    renderer.setPixelRatio(
-      Math.min(
-        devicePixelRatio,
-        1.65,
-        Math.sqrt(budget / (innerWidth * innerHeight)),
-      ),
+    fullRatio = Math.min(
+      devicePixelRatio,
+      1.65,
+      Math.sqrt(budget / (innerWidth * innerHeight)),
     )
-    renderer.setSize(innerWidth, innerHeight, false)
+    reduced = false
+    slowFrames = previousFrame = 0
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, fullRatio)
     draw()
+  }
+  // Only reduce scene resolution after repeated slow frames during motion.
+  // Text and interaction targets are DOM elements at native resolution.
+  function adaptResolution(t: number, moving: boolean) {
+    if (!moving) {
+      previousFrame = slowFrames = 0
+      if (!reduced || dead) return
+      reduced = false
+      renderer.setPixelRatio(fullRatio)
+      return
+    }
+    if (reduced) return
+    const interval = t - previousFrame
+    slowFrames =
+      previousFrame && interval > 40 && interval < 500 ? slowFrames + 1 : 0
+    previousFrame = t
+    if (slowFrames >= 3) {
+      reduced = true
+      renderer.setPixelRatio(fullRatio * 0.5)
+    }
   }
   function advance(t: number) {
     request = 0
     if (stopped || dead) return
     const dt = clamp((t - last) / 1000, 0.008, 0.055)
     last = t
-    const held = (k: string) => (keys.has(k) ? 1 : 0)
+    const held = (k: string) => (keys.has(k) || taps.has(k) ? 1 : 0)
     const side = xAxis + held('KeyD') - held('KeyA')
     const forward = yAxis + held('KeyW') - held('KeyS')
     const speed = (dt * 1.42) / Math.max(1, Math.hypot(side, forward))
-    if (side || forward || keys.size) {
+    if (side || forward || keys.size || taps.size) {
       preferred = undefined
       move(pose, side * speed, forward * speed)
       pose.yaw += dt * 1.65 * (held('ArrowLeft') - held('ArrowRight'))
@@ -113,8 +134,10 @@ export async function walk(
         -1.23,
         1.12,
       )
+      taps.clear()
       request = requestAnimationFrame(advance)
     }
+    adaptResolution(t, !!request || !!drag)
     draw()
   }
   function invalidate() {
@@ -127,15 +150,20 @@ export async function walk(
     xAxis = yAxis = 0
     joy = -1
     drag = undefined
+    taps.clear()
     keys.clear()
     pad.style.removeProperty('--dx')
     pad.style.removeProperty('--dy')
     cancelAnimationFrame(request)
     request = 0
+    if (reduced && !dead) {
+      adaptResolution(0, false)
+      draw()
+    } else previousFrame = slowFrames = 0
   }
   function face(id: number) {
     if (id < 0) return
-    if (id > 0 && pose.z < 0.2 && pose.x < -0.9) return reset()
+    if (!hasSightLine(pose, id)) reset()
     const dx = targets[id][0] - pose.x,
       dz = targets[id][2] - pose.z
     pose.yaw = Math.atan2(-dx, -dz)
@@ -167,6 +195,7 @@ export async function walk(
       if (e.altKey || e.metaKey || e.ctrlKey || stopped) return
       if (bindings.includes(e.code)) {
         e.preventDefault()
+        if (!e.repeat) taps.add(e.code)
         keys.add(e.code)
         invalidate()
       }
@@ -200,7 +229,7 @@ export async function walk(
     invalidate()
   }
   pad.onpointerdown = (e) => {
-    if (joy !== -1) return
+    if (joy !== -1 || stopped) return
     e.preventDefault()
     joy = e.pointerId
     pad.setPointerCapture(joy)
@@ -209,12 +238,16 @@ export async function walk(
   pad.onpointermove = (e) => {
     if (e.pointerId === joy) stick(e)
   }
-  pad.onlostpointercapture = () => {
-    joy = -1
-    xAxis = yAxis = 0
-    pad.style.removeProperty('--dx')
-    pad.style.removeProperty('--dy')
-  }
+  pad.onlostpointercapture =
+    pad.onpointerup =
+    pad.onpointercancel =
+      (e: PointerEvent) => {
+        if (e.pointerId !== joy) return
+        joy = -1
+        xAxis = yAxis = 0
+        pad.style.removeProperty('--dx')
+        pad.style.removeProperty('--dy')
+      }
   canvas.onpointerdown = (e) => {
     if (drag || stopped || e.button !== 0) return
     canvas.setPointerCapture(e.pointerId)
@@ -238,7 +271,10 @@ export async function walk(
     if (drag?.id !== e.pointerId) return
     const tap = drag.distance < 5
     drag = undefined
-    if (!tap) return
+    if (!tap) {
+      invalidate()
+      return
+    }
     const nearby = locations
       .map((a) => ({ ...a, d: Math.hypot(a.x - e.clientX, a.y - e.clientY) }))
       .sort((a, b) => a.d - b.d)[0]
@@ -248,11 +284,10 @@ export async function walk(
       select()
     }
   }
-  canvas.onlostpointercapture = () => {
+  canvas.onlostpointercapture = canvas.onpointercancel = (e: PointerEvent) => {
+    if (drag?.id !== e.pointerId) return
     drag = undefined
-  }
-  canvas.onpointercancel = () => {
-    drag = undefined
+    invalidate()
   }
   canvas.addEventListener('touchmove', (e) => e.preventDefault(), {
     passive: false,
@@ -264,7 +299,12 @@ export async function walk(
       release()
       abort.abort()
       canvas.remove()
-      pad.onpointerdown = pad.onpointermove = pad.onlostpointercapture = null
+      pad.onpointerdown =
+        pad.onpointermove =
+        pad.onlostpointercapture =
+        pad.onpointerup =
+        pad.onpointercancel =
+          null
       world.dispose()
       renderer.dispose()
       lost()
