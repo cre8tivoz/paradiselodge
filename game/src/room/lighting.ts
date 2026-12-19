@@ -1,0 +1,169 @@
+// A single shadow depth capture for the static set. No bloom, screen-space
+// occlusion or new shadow passes while walking.
+import {
+  DepthTexture,
+  WebGLRenderTarget,
+  OrthographicCamera,
+  Matrix4,
+  MeshBasicMaterial,
+  DoubleSide,
+  type WebGLRenderer,
+  type Scene,
+} from 'three'
+export function captureSun(renderer: WebGLRenderer, scene: Scene) {
+  const depthTexture = new DepthTexture(1536, 1536)
+  const target = new WebGLRenderTarget(1536, 1536, { depthTexture })
+  const sun = new OrthographicCamera(-3.4, 3.4, 3.4, -3.4, 0.1, 18)
+  sun.position.set(8, 5.65, 6.45)
+  sun.lookAt(0, 0, 2.0)
+  sun.updateMatrixWorld()
+  const flat = new MeshBasicMaterial({ side: DoubleSide })
+  scene.overrideMaterial = flat
+  renderer.setRenderTarget(target)
+  renderer.render(scene, sun)
+  renderer.setRenderTarget(null)
+  scene.overrideMaterial = null
+  flat.dispose()
+  return {
+    target,
+    uniforms: {
+      sunDepth: { value: depthTexture },
+      sunMatrix: {
+        value: new Matrix4().multiplyMatrices(
+          sun.projectionMatrix,
+          sun.matrixWorldInverse,
+        ),
+      },
+    },
+  }
+}
+export const vertexShader = `
+varying vec3 p,n,tint;
+varying vec2 vUv;
+attribute vec3 tone;
+varying vec3 shadowPos;
+uniform mat4 sunMatrix;
+void main(){
+ p=position;n=normal;tint=tone;vUv=uv;
+ shadowPos=(sunMatrix*vec4(p,1.)).xyz*.5+.5;
+ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`
+export const fragmentShader = `
+uniform sampler2D surface;
+uniform sampler2D sunDepth;
+uniform float kind;
+varying vec3 p,n,tint,shadowPos;
+varying vec2 vUv;
+float sat(float f){return clamp(f,0.,1.);}
+float noise(vec2 st){
+ vec3 a=fract(vec3(st.xyx)*.1031);
+ a+=dot(a,a.yzx+33.33);
+ return fract((a.x+a.y)*a.z);
+}
+float fade(float d,float width){float t=sat(d/width);return t*(2.-t);}
+float box(vec2 q,vec2 s){return length(max(abs(q)-s,vec2(0.)));}
+float visibility(){
+ vec3 coord=shadowPos;
+ float v=0.;
+ for(int i=0;i<8;i++){
+  float angle=float(i)*2.39996;
+  vec2 offset=vec2(cos(angle),sin(angle))*(.00055+.00041*float(i));
+  v+=step(coord.z-.0012,texture2D(sunDepth,coord.xy+offset).x);
+ }
+ return v*.125;
+}
+void main(){
+ vec3 N=normalize(n);
+ vec3 V=normalize(cameraPosition-p);
+ if(dot(N,V)<0.) N=-N;
+ vec3 tex=texture2D(surface,vUv).rgb;
+ vec3 albedo=tex*tint;
+ vec3 L=normalize(vec3(1.,.70625,.55625));
+ vec3 R=reflect(-V,N);
+ float sun=0.;
+ float dist=1.95-p.x;
+ float wz=p.z+.55625*dist;
+ float wy=p.y+.70625*dist;
+ float through=fade(min(min(wz-.44,2.52-wz),min(wy-.04,2.73-wy)),.14);
+ through=mix(through,1.,smoothstep(1.97,2.46,p.x));
+ float lit=max(dot(N,L),0.);
+ if(through>0. && lit>.01 && kind<8.) {
+   float fold=.75+.14*sin(wz*35.+wy*1.5)+.11*sin(wz*19.-wy*3.);
+   sun=through*visibility()*lit*mix(fold,1.,smoothstep(.24,.48,min(wz-.44,2.52-wz)));
+ }
+ float daylight=1./(1.+.34*dist*dist+.41*(p.z-1.49)*(p.z-1.49)+.33*(p.y-1.7)*(p.y-1.7));
+ float strength=.442+.58*daylight+.09*N.y+.11*N.x+.04*N.z;
+ float edge=min(2.30+p.x,min(dist,5.05-p.z));
+ float ao=1.;
+ if(kind==1. || kind==2.){
+  ao*=.66+.34*fade(min(p.y,3.17-p.y),.46);
+  if(p.z<.05){
+   ao*=.69+.31*fade(edge,.48);
+   ao*=.48+.52*fade(box(p.xy-vec2(.51,.47),vec2(.76,.50)),.34);
+   ao*=.8+.2*fade(abs(p.y-1.99),.07);
+  }else if(abs(N.x)>.8) ao*=.7+.3*fade(min(p.z,5.05-p.z),.44);
+  else ao*=.68+.32*fade(edge,.45);
+ }
+ if(p.y<.13){
+   float d=min(min(edge,p.z+.05),min(box(p.xz-vec2(.51,.36),vec2(.70,.25)),box(p.xz-vec2(1.115,3.79),vec2(.7,1.08))));
+   if(p.x < -1.0 && p.x > -1.82 && p.z<1.) d=min(dist,1.3);
+   d=min(d,min(box(p.xz-vec2(-1.98,4.14),vec2(.32,.76)),box(p.xz-vec2(-1.96,2.),vec2(.28,.31))));
+   ao*=.28+.72*fade(d,.43);
+   ao*=.83+.17*fade(abs(box(p.xz-vec2(-.45,2.68),vec2(.73,1.29))),.05);
+ }
+ if(kind==4. && p.y>.96 && p.y<.982){
+  ao*=.36+.64*fade(box(p.xz-vec2(.295,.345),vec2(.26,.075)),.10);
+  ao*=.48+.52*fade(length(p.xz-vec2(-.096,.44))-.048,.076);
+  ao*=.52+.48*fade(box(p.xz-vec2(.978,.27),vec2(.203,.14)),.085);
+ }
+ if(p.z<0.) strength*=.63;
+
+ if(kind==1.) {
+   albedo=max(vec3(0.),albedo*1.34-vec3(.231,.204,.17));
+   if(abs(N.z)>.8 && p.z>4.8)ao*=.39+.61*fade(box(p.xy-vec2(1.2,.36),vec2(.75,.4)),.51);
+ }
+ float lamp=1./(1.+5.*dot(p-vec3(.07,1.18,4.65),p-vec3(.07,1.18,4.65)));
+ if(p.y<.13){
+   float feet=length(p.xz-vec2(-1.58,-.57));
+   ao*=.38+.62*fade(feet-.13,.38);
+   float lane=exp(-pow(abs(p.x+1.44)*3.2,2.))*smoothstep(-.6,.1,-p.z);
+   strength+=lane*(.3+.16*sin(p.z*17.+p.x*3.));
+   float bedside=box(p.xz-vec2(.077,4.68),vec2(.247,.26));
+   ao*=.4+.6*fade(bedside,.22);
+ }
+ if(kind==4.||kind==6.) {
+   sun*=.54;
+   if(p.y<.93 && p.z<.75)strength*=.68+.32*fade(.93-p.y,.11);
+ }
+ if(p.x>1.832&&p.z>.35&&p.z<2.63&&p.y<.13)ao=.76;
+ float exterior=smoothstep(1.92,2.43,p.x);
+ ao=mix(ao,.86,exterior);
+ strength=mix(strength,.82+.16*N.y,exterior);
+ float gloss=kind==3.?.22:(kind==4.?.34:(kind==6.?.62:.04));
+ float ref=pow(max(dot(R,L),0.),20.)*.6;
+ float pane=smoothstep(.84,.99,R.x)*daylight;
+ vec3 light=vec3(1.14,.905,.705)*strength*ao+vec3(1.21,.86,.54)*sun;
+ light+=lamp*vec3(1.29,.74,.32);vec3 rgb=albedo*light + vec3(1.,.68,.37)*gloss*(ref+pane)*(.4+tex.r)*ao;
+ if(kind==5.)rgb*=.56+.60*max(dot(N,normalize(vec3(.85,.9,-.2))),0.);
+ if(kind==6.)rgb+=vec3(1.,.76,.44)*(.4*pow(1.-abs(dot(N,V)),3.)+.42*pow(max(dot(N,normalize(vec3(.58,.62,.43))),0.),24.));
+ if(kind==7.)rgb=albedo*(.83+.27*daylight)+vec3(.095,.05,.014)*pane;
+ if(kind==8.||kind==12.)rgb=albedo;
+ if(kind==8. && p.z<-.5 && p.z>-.7)rgb*=.64+.36*fade(p.y,.12);
+ if(kind==9.)rgb=vec3(1.,.67,.34)*(.55+.5*tex.r+.19*N.x)+tex*.28;
+ if(kind==10.)rgb=albedo*vec3(1.09,1.04,.93)+vec3(.15,.13,.1);
+ if(kind==11.) {
+   float grazing=pow(1.-abs(dot(N,V)),3.);
+   float grime=1.-smoothstep(.0,.08,min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y)));
+   gl_FragColor=vec4(mix(vec3(.6,.49,.34),tex,0.65),.075+.23*grazing+.08*grime);
+   return;
+ }
+
+ if(p.z<.75&&p.x<1.35&&p.x>-.3&&p.y>.962&&p.y<.978&&N.y>.95) {
+  float dust=box(p.xz-vec2(.312,.53),vec2(.228,.085));
+  rgb+=.067*vec3(1.,.84,.65)*fade(dust,.009)*(.37+noise(p.xz*500.));
+ }
+ float grain=noise(gl_FragCoord.xy)*.017-.0085;
+ rgb=max(vec3(0.),rgb-.024);
+ rgb=rgb/(1.+max(rgb-.82,vec3(0.))*.68);
+ gl_FragColor=vec4(rgb+grain,1.);
+}`

@@ -1,0 +1,56 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Blender autosave. Keep the .blend; ignore the numbered backup.
+*.blend1
+
+# /images is reference material and IS committed. See SETUP.md step 3.
+
+# Sourced Sketchfab models, unpacked and uncompressed. 200MB+ of source
+# textures, and a download cache rather than a source of truth: every uid is in
+# docs/CREDITS.md and re-fetches the same asset. What ships is the baked room.
+assets/sourced/
+
+# room1a.blend packs every sourced texture and lands at ~150MB. It is rebuilt
+# by tools/blender/build_room1a.py out of assets/sourced/, which is itself
+# rebuilt from the uids in docs/CREDITS.md. The character blends stay: they are
+# small and they are the only copy of that geometry.
+assets/blender/room1a.blend
+
+# Unit A's shared material library. 41MB, because every map is packed into it
+# so that a cleared cache cannot break five spaces at once. Rebuilt end to end
+# by tools/blender/build_materials.py, which fetches from the Poly Haven API
+# itself: the ids are in docs/CREDITS.md.
+assets/blender/materials.blend
+
+# Unit A is rebuilt space by space by tools/blender/build_unit_a.py. It links
+# the shared material library and will grow substantially once sourced furniture
+# and room 1A are brought into the single interior scene.
+assets/blender/unit-a.blend
+
+# Baked lightmaps. 50MB of float EXR each and rebuilt by
+# tools/blender/bake_room1a.py. What ships is the half float DWAA EXR under
+# public/textures/bake/, written by tools/blender/export_room1a.py.
+assets/bake/

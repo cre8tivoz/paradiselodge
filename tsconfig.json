@@ -14,7 +14,7 @@
     "moduleDetection": "force",
     "noEmit": true,
 
-    /* Strict. CLAUDE.md: no any, no ! assertions */
+    /* Strict TypeScript */
     "strict": true,
     "noImplicitOverride": true,
 
@@ -24,6 +24,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"],
-  "exclude": ["tools", "art-source", "node_modules", "dist"]
+  "include": ["game/src"],
+  "exclude": ["archive", "node_modules", "dist"]
 }
