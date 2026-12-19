@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en-AU">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><title>The Paradise Lodge • Room 1A</title>
+  <link rel="stylesheet" href="/src/style.css" />
+  <body>
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="book" viewBox="0 0 24 24">
+        <path
+          d="M5 3h13a2 2 0 0 1 2 2v16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v18m4-14h5m-5 4h3M3 18h17"
+        />
+      </symbol>
+      <symbol id="ps" viewBox="0 0 24 24">
+        <path d="M8 5v14m8-14v14" stroke-width="3" />
+      </symbol>
+      <symbol id="search" viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="6.7" />
+        <path d="m15 15 6 6" />
+      </symbol>
+      <symbol id="chat" viewBox="0 0 24 24">
+        <path
+          d="M5 4h14q2 0 2 2v10q0 2-2 2h-9l-6 4v-4q-1 0-1-2V6q0-2 2-2Z M7 9h10m-10 4h6"
+        />
+      </symbol>
+      <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+      <symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></symbol>
+      <symbol id="cross" viewBox="0 0 24 24">
+        <path d="M5 5 19 19M5 19 19 5" />
+      </symbol>
+    </svg>
+    <main id="game" inert>
+      <div id="stage">
+        <img
+          alt="A framed photo sits on a chest of drawers. A handwritten note lies beside the travel brochures. Moretti waits at the door."
+          draggable="false"
+          id="room"
+          src="/art/room.webp"
+        />
+        <div class="shade"></div>
+      </div>
+      <div id="top">
+        <div id="loc">
+          <div class="small">The Paradise Lodge</div>
+          <h2>Room 1A</h2>
+        </div>
+        <div id="tools">
+          <button aria-label="Case file" data-action="casefile">
+            <svg><use href="#book" /></svg><span>Case file</span
+            ><kbd>N</kbd></button
+          ><button id="pause" aria-label="Pause" data-action="pauseGame">
+            <svg><use href="#ps" /></svg>
+          </button>
+        </div>
+      </div>
+      <button
+        id="aim"
+        data-action="act"
+        aria-label="Examine photograph"
+      ></button>
+      <div id="tips">
+        <button aria-label="Previous point of interest" data-action="previous">
+          <kbd>←</kbd></button
+        ><button aria-label="Next point of interest" data-action="next">
+          <kbd>→</kbd></button
+        >Look around
+      </div>
+      <div id="focusbar">
+        <div id="focusname" aria-live="polite">Framed photograph</div>
+        <div id="actions">
+          <button data-action="act">
+            <kbd>F</kbd><span id="verb">Examine</span></button
+          ><button id="ask" data-action="talk"><kbd>Q</kbd>Ask Moretti</button>
+        </div>
+        <span id="touchwords">Swipe to look around</span>
+      </div>
+      <div id="aside">
+        <button data-action="pauseGame"><kbd>Esc</kbd> Pause</button>
+      </div>
+      <div id="touchtools">
+        <div id="pad">
+          <button aria-label="Look left" data-action="previous">
+            <svg><use href="#left" /></svg></button
+          ><button aria-label="Look right" data-action="next">
+            <svg><use href="#right" /></svg>
+          </button>
+        </div>
+        <div id="tapactions">
+          <button id="call" data-action="talk">
+            <svg><use href="#chat" /></svg>Moretti</button
+          ><button id="touchAct" data-action="act">
+            <svg><use id="glass" href="#search" /></svg
+            ><span id="touchverb">Examine</span>
+          </button>
+        </div>
+      </div>
+    </main>
+    <section id="title" class="screen">
+      <article>
+        <div class="the">THE</div>
+        <h1>Paradise<br />Lodge</h1>
+        <div class="small">St Kilda &nbsp;·&nbsp; 26 February 1994</div>
+      </article>
+      <footer>
+        <div id="loading" class="small" role="status">
+          Loading room 1A
+          <div id="load"><i></i></div>
+        </div>
+        <button hidden id="enter" data-action="start">
+          Enter Room 1A <svg><use href="#right" /></svg>
+        </button>
+      </footer>
+    </section>
+    <div
+      id="modal"
+      class="screen mask"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Investigation"
+      hidden
+    ></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

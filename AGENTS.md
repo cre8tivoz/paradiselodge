@@ -1,0 +1,25 @@
+# The Paradise Lodge · shared project brief
+
+This is the single working brief for Codex and Claude. Keep changes to direction here. The author’s latest decisions take priority. Work in `game/` and `tests/`. All of `archive/` is historical, including nested assistant files, plans and scripts. Exclude it from searches, prompts and builds. Only retrieve a specific file to recover something deliberately. Keep the snapshot intact. Never import it at runtime.
+
+## The story
+
+A short first-person browser investigation in St Kilda, Melbourne, starting 26 February 1994. Play Detective Graham Miller with Constable Joey Moretti. Crystal Beckham was murdered elsewhere. Someone brought her body back to Room 1A and staged an overdose. Troy and Maddie once lived there. This is author knowledge. Let the player discover what happened through evidence. Check the book before treating draft lines, clues, later chapters or suspects as canon. Use Australian English.
+
+## The look
+
+Use the approved images in `game/public/art/` as the visual targets.
+
+- `lodge.webp` sets the silhouette, depth from the street, gate, garden, worn marble approach and failing iron verandahs of a once grand, almost Gothic Victorian mansion. Keep the neon local to the entrance.
+- `room.webp` sets the raking amber light, flowered wallpaper, worn timber and clear opening to the dark hall. Keep the chest to the right, clear of the door swing. Check its footprint, the approach and the view from the bed in 3D.
+- `moretti.webp` sets Joey’s face, hair, build and uniform. Treat characters as individuals. Preserve Miller’s first-person view.
+
+## How to judge the game
+
+The goal is freely explorable 3D. Separate reference stills, live geometry and measured results in every review. Show the running scene from the reference angle and a second position, including motion across the doorway. Check for occlusion, collision, scale, face continuity and light on moving objects. A single matched still cannot establish any of these. Keep an approved comparison before changing a scene.
+
+Provide keyboard-only, mouse and touch paths through the same investigation. Include loading feedback, focus visibility, reduced motion, phone portrait and landscape, iPad and desktop layouts. Keep text and evidence legible. Reuse the case file, save and dialogue systems. Load rooms as needed and release unused assets.
+
+Initial targets are under 10 MB transferred to first play, sustained 30 fps on phone and 60 fps on capable desktops. Report cold transfer size, device, browser and frame times during a sustained walk and repeated room changes. Mark missing measurements as untested. Desktop emulation checks layout and input only. Avoid idle rendering, full-scene glass passes and unnecessary lights. Run builds and profiling away from the author’s Mac. Do not use paid generation, API keys, external uploads of source art or local Blender jobs without the author’s explicit go-ahead.
+
+Run `npm test`, `npm run build` and `npm run test:browser` after changes. Keep the public game and existing saves intact until release is requested.
