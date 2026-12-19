@@ -94,8 +94,12 @@ export async function walk(
     if (best) focus(best.id, best.x, best.y)
     else focus(-1, innerWidth / 2, innerHeight / 2)
   }
+  // Keep both the face and the near arm within narrow portrait screens.
+  const bedYaw = () => bedside.yaw - (camera.aspect < 0.8 ? 0.104 : 0)
   function resize() {
+    const framingBed = preferred === bedTarget && pose.yaw === bedYaw()
     camera.aspect = innerWidth / innerHeight
+    if (framingBed) pose.yaw = bedYaw()
     camera.fov = camera.aspect < 0.8 ? 57 : camera.aspect < 1.5 ? 54 : 43
     camera.updateProjectionMatrix()
     const budget = matchMedia('(pointer:coarse)').matches
@@ -189,6 +193,7 @@ export async function walk(
   function faceBed() {
     release()
     Object.assign(pose, bedside)
+    pose.yaw = bedYaw()
     preferred = bedTarget
     draw()
   }

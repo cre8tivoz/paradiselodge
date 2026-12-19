@@ -17,33 +17,63 @@ type Add = (
   y: number,
   z: number,
 ) => void
-const skin: Surface = ['face', 13, [0.99, 0.94, 0.9]]
-const print: Surface = ['dress', 13, [1, 0.98, 0.965]]
-const brass: Surface = ['cream', 6, [0.91, 0.69, 0.38]]
-const rubber: Surface = ['cream', 13, [0.31, 0.192, 0.138]]
-const shoe: Surface = ['cream', 13, [0.96, 0.887, 0.778]]
-const leather: Surface = ['cream', 13, [0.32, 0.243, 0.19]]
-const { sin, cos, PI } = Math
+type UV = (u: number, v: number) => [number, number]
+type Position = (u: number, v: number) => Point
+const skin: Surface = ['detail', 13, [1, 0.99, 0.984]]
+const sheet: Surface = ['figure', 13, [1, 0.99, 0.985]]
+const hair: Surface = ['detail', 14]
+const brass: Surface = ['cream', 6, [1.19, 0.904, 0.53]]
+const rubber: Surface = ['cream', 13, [0.29, 0.168, 0.111]]
+const shoe: Surface = ['cream', 13, [1.062, 0.989, 0.893]]
+const leather: Surface = ['cream', 13, [0.4, 0.309, 0.234]]
+const { sin, cos, PI, abs, exp } = Math
 const centre = 1.025
+const clamp = (x: number) => Math.max(0, Math.min(1, x))
+const bump = (x: number) => exp(-x * x)
+const square = (x: number) => x * x
+// Pixel coordinates on Crystal's two original photography sheets.
+const detail = (x: number, y: number): [number, number] => [
+  x / 1264,
+  1 - y / 848,
+]
+const figure = (x: number, y: number): [number, number] => [
+  x / 1536,
+  1 - y / 1024,
+]
 
-// The archived model has an independent head mesh. Use the original 53 × 43
-// positions and UVs without the standing rig, body or transparent hair cards.
-export async function loadHead() {
-  const r = await fetch('/room/crystal-head.bin')
-  if (!r.ok) throw new Error('Missing character geometry')
-  const data = await r.arrayBuffer()
-  if (data.byteLength !== 53 * 43 * 5 * 4)
-    throw new Error('Incomplete character geometry')
-  return new Float32Array(data)
+// Hermite interpolation of measured landmarks. Each row starts with the
+// independent coordinate, then one or more values at that coordinate.
+function profile(rows: number[][]) {
+  return (t: number) => {
+    let i = 0
+    while (i < rows.length - 2 && t > rows[i + 1][0]) i++
+    const a = rows[Math.max(0, i - 1)],
+      b = rows[i],
+      c = rows[i + 1],
+      d = rows[Math.min(i + 2, rows.length - 1)]
+    const span = c[0] - b[0],
+      u = clamp((t - b[0]) / span)
+    return b.slice(1).map((p, j) => {
+      const k = j + 1
+      return (
+        p +
+        (c[k] - p) * u * u * (3 - 2 * u) +
+        u *
+          (1 - u) *
+          span *
+          (((1 - u) * (c[k] - a[k])) / (c[0] - a[0]) -
+            (u * (d[k] - p)) / (d[0] - b[0]))
+      )
+    })
+  }
 }
-
-export function placeCrystal(add: Add, head: Float32Array) {
+export function placeCrystal(add: Add) {
   function surface(
     s: Surface,
     cols: number,
     rows: number,
-    fn: (u: number, v: number, i: number) => Point,
-    uvMap?: (u: number, v: number, i: number) => [number, number],
+    fn: Position,
+    uvMap?: UV,
   ) {
     const g = new PlaneGeometry(1, 1, cols, rows)
     const pos = g.getAttribute('position'),
@@ -51,10 +81,9 @@ export function placeCrystal(add: Add, head: Float32Array) {
     for (let i = 0; i < pos.count; i++) {
       const u = uv.getX(i),
         v = 1 - uv.getY(i)
-      const [x, y, z] = fn(u, v, i)
-      pos.setXYZ(i, x, y, z)
-      if (uvMap) uv.setXY(i, ...uvMap(u, v, i))
-      else if (s === skin) uv.setXY(i, 0.48 + 0.055 * u, 0.14 + 0.076 * v)
+      pos.setXYZ(i, ...fn(u, v))
+      if (uvMap) uv.setXY(i, ...uvMap(u, v))
+      else if (s === skin) uv.setXY(i, ...detail(971 + 74 * u, 450 + 62 * v))
     }
     g.computeVertexNormals()
     add(g, s, centre, 0, 0)
@@ -71,15 +100,20 @@ export function placeCrystal(add: Add, head: Float32Array) {
   function line(s: Surface, points: Point[], r: number) {
     const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p)))
     add(
-      new TubeGeometry(curve, Math.max(2, points.length * 2), r, 8, false),
+      new TubeGeometry(curve, Math.max(4, points.length * 2), r, 7, false),
       s,
       centre,
       0,
       0,
     )
   }
-  function shape(s: Surface, sections: Section[], steps = 22, fold = 0) {
-    // Interpolate the cross sections to keep the contours smooth around joints.
+  function shape(
+    s: Surface,
+    sections: Section[],
+    steps = 22,
+    uv?: UV,
+    adjust?: (point: Point, u: number, v: number) => Point,
+  ) {
     const path = new CatmullRomCurve3(
       sections.map(([z, x, y]) => new Vector3(x, y, z)),
       false,
@@ -98,245 +132,644 @@ export function placeCrystal(add: Add, head: Float32Array) {
         const { x, y, z } = path.getPoint(v),
           r = radii.getPoint(v),
           a = u * 2 * PI
-        const crease =
-          fold *
-          (0.52 * sin(11 * a + z * 2) +
-            0.32 * cos(7 * a - z * 7) +
-            0.18 * sin(16 * a + z * 9) +
-            0.22 * sin(75 * z + 4 * sin(a * 3)))
-        let height = y - cos(a) * (r.y + crease)
-        if (steps === 56) {
-          if (z > 4.165)
-            height -=
-              Math.max(0, 1 - Math.abs(sin(a)) * 1.52) *
-              Math.max(0, -cos(a)) *
-              Math.min(0.062, (z - 4.165) * 0.796)
-          if (z < 3.72)
-            height -=
-              0.032 *
-              Math.pow(Math.abs(sin(a)), 3) *
-              Math.min(1, (3.72 - z) * 5)
-        }
-        return [x + sin(a) * (r.x + crease), height, z + crease * 0.52]
+        const p: Point = [x + sin(a) * r.x, y - cos(a) * r.y, z]
+        return adjust ? adjust(p, u, v) : p
       },
-      s === print
-        ? (u, v) => [
-            u * 2.38,
-            v * Math.abs(sections.at(-1)![0] - sections[0][0]) * 2.6,
-          ]
-        : undefined,
+      uv,
     )
   }
-  // The head turns towards the clear side of the bed, supported by the pillow.
-  const turn = 0.63
-  surface(
-    ['face', 13],
-    52,
-    42,
-    (_u, _v, i) => {
-      const z = head[3 * i + 1] - 1.47,
-        taper = Math.min(1, Math.max(0, (-z - 0.095) / 0.054))
-      const x = head[3 * i] * 0.9 * (1 - 0.39 * taper),
-        h = -head[3 * i + 2] * 0.96 - 0.019 * taper
-      const t = turn * Math.min(1, Math.max(0, (z + 0.146) * 16))
-      return [
-        x * cos(t) - h * sin(t),
-        0.862 + h * cos(t) + x * sin(t) + z * 0.106,
-        4.482 + z * 0.98,
-      ]
-    },
-    (_u, _v, i) => [
-      head[53 * 43 * 3 + 2 * i],
-      1 - head[53 * 43 * 3 + 2 * i + 1],
-    ],
-  )
 
-  // Curved, tapered locks resting on the pillow. Texture coordinates follow
-  // the direction of strands on the original blonde hair atlas.
+  // Closed-eye portrait. Match the jawline on the frontal sheet and use
+  // the side view for depth, then rotate the entire skull into the pillow.
+  const skull = profile([
+    // image row, half width in pixels, height above ear axis, side falloff
+    [58, 12, 0.024, 0.004],
+    [72, 64, 0.056, 0.029],
+    [107, 107, 0.081, 0.062],
+    [149, 126, 0.092, 0.085],
+    [188, 117, 0.09, 0.088],
+    [215, 109, 0.087, 0.08],
+    [250, 107, 0.081, 0.074],
+    [282, 109, 0.082, 0.081],
+    [310, 101, 0.08, 0.08],
+    [342, 91, 0.081, 0.077],
+    [365, 79, 0.078, 0.071],
+    [388, 60, 0.076, 0.058],
+    [402, 43, 0.072, 0.049],
+    [412, 26, 0.065, 0.035],
+    [417, 13, 0.054, 0.01],
+    [421, 3, 0.039, 0.002],
+  ])
+  const turn = 0.54
+  function orient(x: number, y: number, z: number): Point {
+    return [
+      x * cos(turn) - y * sin(turn),
+      0.869 + y * cos(turn) + x * sin(turn) + 0.054 * z,
+      4.49 + z,
+    ]
+  }
+  function portrait(u: number, v: number) {
+    const row = 58 + 363 * v
+    const [w, h, d] = skull(row)
+    const angle = (u - 0.5) * PI
+    const px = w * sin(angle),
+      ax = abs(px)
+    const cheek = 0.006 * bump((ax - 57) / 31) * bump((row - 281) / 32)
+    const socket = 0.009 * bump((ax - 49) / 34) * bump((row - 246) / 20)
+    const nose =
+      0.019 * bump(px / 16) * bump((row - 269) / 46) +
+      0.018 * bump(px / 18) * bump((row - 294) / 13) +
+      0.009 * bump((ax - 17) / 11) * bump((row - 301) / 9)
+    const lips =
+      (0.006 * bump((row - 340) / 7) + 0.006 * bump((row - 352) / 7)) *
+      bump(px / 31)
+    const depth = h - d * (1 - cos(angle)) * 0.9 + cheek - socket + nose + lips
+    return {
+      p: orient(-px * 0.00069, depth, (244 - row) * 0.00068),
+      uv: detail(1015 + px, row),
+    }
+  }
+  surface(
+    skin,
+    60,
+    64,
+    (u, v) => portrait(u, v).p,
+    (u, v) => portrait(u, v).uv,
+  )
+  // The underside of the chin rolls back into the throat.
+
+  // Connect the outline to the back of the jaw, keeping the shaded seam
+  // behind the cheek instead of exposing a cut edge at grazing angles.
   for (const side of [-1, 1]) {
-    for (let j = 0; j < 18; j++) {
-      const k = j / 17,
-        phase = 2.4 * j
-      const strand: Surface = [
-        'face',
-        14,
-        [0.82 + 0.22 * k, 0.78 + 0.22 * k, 0.74 + 0.2 * k],
-      ]
+    surface(
+      skin,
+      36,
+      8,
+      (u, v) => {
+        const [x, y, z] = portrait(side < 0 ? 1 : 0, 0.5 + u * 0.5).p
+        return [
+          x * (1 - v) + side * 0.011 * v - 0.008 * v,
+          y * (1 - v) + 0.843 * v - 0.003 * sin(v * PI),
+          z + 0.031 * v,
+        ]
+      },
+      (u, v) => detail(950 + u * 90, 433 + 36 * v),
+    )
+  }
+  shape(skin, [
+    [4.348, -0.003, 0.825, 0.04, 0.04],
+    [4.377, -0.005, 0.839, 0.044, 0.044],
+    [4.412, -0.009, 0.849, 0.048, 0.042],
+    [4.46, -0.002, 0.847, 0.06, 0.048],
+    [4.517, 0, 0.851, 0.062, 0.066],
+  ])
+  // A full underlayer sits behind the face and fills the silhouette in profile.
+  shape(
+    hair,
+    [
+      [4.274, 0, 0.767, 0.092, 0.008],
+      [4.337, 0, 0.777, 0.153, 0.018],
+      [4.419, 0, 0.797, 0.112, 0.039],
+      [4.494, 0, 0.834, 0.105, 0.05],
+      [4.56, 0, 0.863, 0.099, 0.058],
+      [4.597, -0.013, 0.872, 0.078, 0.047],
+      [4.623, -0.02, 0.861, 0.045, 0.027],
+      [4.62, -0.016, 0.858, 0.009, 0.008],
+    ],
+    36,
+    (u, v) => detail(255 - 38 * sin(u * 2 * PI), 160 - 96 * v),
+  )
+  // Fan the waved bob over the pillow. The back view supplies continuous
+  // root-to-tip colour, with finer flyaways at the outside of each lock.
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 37; j++) {
+      const k = j / 36,
+        phase = 2.4 * j,
+        outer = j > 25
+      const width = outer ? 0.0016 + 0.0011 * sin(j) : 0.011 + 0.004 * cos(j)
       surface(
-        strand,
-        8,
-        18,
+        hair,
+        5,
+        16,
         (u, v) => {
           const angle = 2 * PI * u
-          const f = Math.pow(v, 0.65),
-            w = (0.017 + 0.006 * sin(phase) ** 2) * Math.pow(1.001 - v, 0.38)
-          const drape = 0.5 + 0.5 * Math.cos(f * PI)
+          const f = v,
+            drop = clamp((f - 0.09) * 2)
+          const w = width * Math.pow(1.001 - f, 0.43)
           const x =
             side *
-              (0.012 +
-                0.085 * sin(Math.min(1, f * 2.4) * PI * 0.5) +
-                f * (0.112 * k - 0.037) +
-                0.014 * sin(f * 12 + phase * 0.096)) -
-            0.033 * drape
+              (0.006 +
+                0.081 * sin(clamp(f * 3.65) * PI * 0.5) +
+                f * (0.145 * k - 0.036) +
+                0.009 * sin(f * 16 + phase * 0.074) +
+                0.018 * sin(f * 7) * sin(k * 5)) -
+            0.009 * (1 - drop) +
+            0.005 * sin(f * 21 + phase * 0.33)
           const y =
-            0.749 +
-            0.113 * drape +
-            0.023 * (1 - k) +
-            0.005 * sin(13 * f + phase * 0.12) +
-            0.007 * sin(f * PI) +
-            side * 0.022 * drape
+            0.883 -
+            0.079 * drop +
+            0.019 * (1 - k) +
+            0.008 * sin(14 * f + phase * 0.15) +
+            side * 0.016 * (1 - drop) -
+            0.011 * f * f +
+            0.0017 * sin(9 * f + phase)
+          const z =
+            4.61 -
+            f * (0.284 + 0.067 * k + 0.052 * sin(phase)) +
+            0.015 * cos(phase * 0.23)
+          return [x + w * cos(angle), y + w * 0.87 * sin(angle), z]
+        },
+        (u, v) =>
+          detail(
+            255 + side * (-20 + 61 * u + 8 * sin(phase) + v * 8),
+            71 + 87 * v,
+          ),
+      )
+    }
+    // Side hair curves down past the ears. Texture comes from the sides
+    // of the large portrait and follows the actual parting at the crown.
+    const edge = profile([
+      [0, 2, 8, 0.029],
+      [0.12, 21, 73, 0.073],
+      [0.23, 64, 112, 0.074],
+      [0.36, 93, 140, 0.064],
+      [0.48, 105, 159, 0.044],
+      [0.6, 110, 152, 0.004],
+      [0.73, 104, 155, -0.023],
+      [0.88, 99, 164, -0.045],
+      [1, 83, 153, -0.058],
+    ])
+    for (let j = 0; j < 12; j++) {
+      const k = j / 11
+      function wave(u: number, v: number) {
+        const t = v * (0.9 + 0.099 * sin(2.11 * j))
+        const [inside, outside, height] = edge(t)
+        const f = clamp(0.86 * k + 0.196 * u)
+        const px = inside + (outside - inside) * f + 6 * t * sin(t * 21 + k * 7)
+        const row = 59 + t * 405
+        const h =
+          height +
+          0.009 * sin(PI * u) * sin(PI * v) -
+          0.061 * f * f +
+          0.02 * sin(PI * t * 1.5) +
+          0.004 * cos(k * 14 + t * 19)
+        const p = orient(-side * px * 0.000714, h, (245 - row) * 0.00068)
+        p[1] =
+          Math.max(0.795 + 0.009 * sin(13 * t + 5 * k), p[1]) +
+          0.009 * t * sin(t * 25 + 8 * k)
+        return { p, uv: detail(255 + side * (52 * f - 25), 68 + 94 * t) }
+      }
+      surface(
+        hair,
+        4,
+        18,
+        (u, v) => wave(u, v).p,
+        (u, v) => wave(u, v).uv,
+      )
+    }
+    // Smooth strands follow the temples out onto the pillow.
+    for (let i = 0; i < 30; i++) {
+      const k = i / 29,
+        phase = 2.399 * i
+      const strand = new CatmullRomCurve3(
+        [
+          orient(-side * 0.002, 0.062, 0.111),
+          orient(-side * (0.052 + 0.025 * k), 0.08 - 0.039 * k, 0.091),
+          orient(-side * (0.076 + 0.027 * k), 0.049 - 0.032 * k, 0.053),
+          orient(-side * (0.084 + 0.018 * k), 0.023 - 0.036 * k, 0.006),
+          [0.09, 0.812, 4.442] as Point,
+          [0.1, 0.817, 4.37] as Point,
+          [0.12, 0.799, 4.301] as Point,
+        ].map(([x, y, z], j) => {
+          if (j >= 4) {
+            x =
+              -side *
+              (x +
+                k * 0.079 +
+                0.015 * sin(phase * 0.124 + j) +
+                0.017 * sin(i * 0.37 + j))
+            y += 0.015 * cos(j + i * 0.45)
+            z += 0.04 * sin(i * 0.44 + j * 0.5)
+          }
+          return new Vector3(x, y, z)
+        }),
+      )
+      surface(
+        hair,
+        4,
+        25,
+        (u, v) => {
+          const p = strand.getPoint(v),
+            w = (i % 3 === 1 ? 0.00074 : 0.0045) * (0.95 - 0.83 * v)
           return [
-            x + w * cos(angle),
-            y + w * 0.51 * sin(angle),
-            4.605 -
-              f * (0.285 + 0.058 * k + 0.017 * sin(phase)) +
-              0.009 * cos(phase * 0.16),
+            p.x + w * cos(u * 2 * PI) + 0.005 * sin(phase + 16 * v) * v,
+            p.y + w * sin(u * 2 * PI) + 0.013 * v * cos(phase * 0.18 + 22 * v),
+            p.z,
           ]
         },
-        (u, v) => [0.25 + 0.083 * u + 0.016 * sin(phase), 0.82 - 0.51 * v],
+        (u, v) => detail(237 + 14 * sin(phase) + 51 * u, 74 + 84 * v),
       )
     }
+    // Lobes and small gold hoops.
+    surface(
+      skin,
+      16,
+      10,
+      (u, v) =>
+        orient(
+          -side * (0.067 + 0.009 * sin(PI * v) * cos(2 * PI * u)),
+          0.023 + 0.011 * sin(PI * v) * sin(2 * PI * u),
+          -0.024 - 0.032 * v,
+        ),
+      (u, v) => detail(1015 + side * (106 + 5 * cos(2 * PI * u)), 286 + 30 * v),
+    )
+    const hoop: Point[] = []
+    for (let j = 0; j <= 16; j++) {
+      const a = (j * PI) / 8
+      hoop.push(
+        orient(
+          -side * (0.071 + 0.004 * cos(a)),
+          0.035 + 0.006 * cos(a),
+          -0.052 + 0.007 * sin(a),
+        ),
+      )
+    }
+    line(brass, hoop, 0.0012)
   }
-  // V neckline, shaped bodice, waist seam and skirt spread on the coverlet.
-  shape(skin, [
-    [4.176, 0, 0.848, 0.074, 0.05],
-    [4.26, 0, 0.834, 0.108, 0.066],
-    [4.31, 0, 0.818, 0.079, 0.071],
-    [4.36, 0, 0.827, 0.051, 0.056],
-    [4.426, 0, 0.836, 0.049, 0.056],
-  ])
-  shape(
-    print,
-    [
-      [3.455, 0.004, 0.753, 0.204, 0.094],
-      [3.478, 0.004, 0.755, 0.206, 0.094],
-      [3.63, 0.007, 0.781, 0.204, 0.094],
-      [3.749, 0.009, 0.795, 0.182, 0.119],
-      [3.867, 0.006, 0.8, 0.176, 0.125],
-      [3.947, 0, 0.797, 0.151, 0.116],
-      [4.028, 0, 0.789, 0.133, 0.104],
-      [4.095, 0, 0.793, 0.135, 0.113],
-      [4.17, 0, 0.804, 0.149, 0.128],
-      [4.218, 0, 0.807, 0.153, 0.119],
-      [4.268, 0, 0.799, 0.165, 0.097],
-      [4.305, 0, 0.792, 0.17, 0.073],
-      [4.326, 0, 0.79, 0.137, 0.06],
-      [4.341, 0, 0.802, 0.07, 0.044],
-    ],
-    56,
-    0.008,
-  )
-  shape(
-    print,
-    [
-      [4.008, 0, 0.792, 0.137, 0.112],
-      [4.021, 0, 0.791, 0.138, 0.111],
-      [4.033, 0, 0.791, 0.137, 0.109],
-    ],
-    48,
-    0.002,
-  )
-  for (const side of [-1, 1])
-    line(
-      brass,
-      [
-        [side * 0.018, 0.822, 4.366],
-        [side * 0.052, 0.858, 4.332],
-        [side * 0.053, 0.872, 4.318],
-        [side * 0.048, 0.885, 4.288],
-        [side * 0.031, 0.899, 4.259],
-        [0, 0.9, 4.24],
-      ],
-      0.0011,
-    )
-  bead(brass, [0, 0.901, 4.235], 0.008, 0.002, 0.009)
-
-  // The near arm is extended. The opposite elbow bends in a little.
-  for (const side of [-1, 1]) {
-    const near = side < 0
-    const elbow = near ? -0.262 : 0.225,
-      wrist = near ? -0.307 : 0.224
-    shape(skin, [
-      [4.284, 0.153 * side, 0.788, 0.047, 0.055],
-      [4.239, 0.183 * side, 0.761, 0.056, 0.062],
-      [4.145, side * 0.213, 0.749, 0.052, 0.06],
-      [4.047, elbow, 0.736, 0.041, 0.046],
-      [4.006, elbow + 0.008 * side, 0.733, 0.044, 0.046],
-      [3.918, wrist * 0.94, 0.729, 0.04, 0.043],
-      [3.815, wrist, 0.72, 0.029, 0.027],
-      [3.773, wrist, 0.72, 0.026, 0.022],
-    ])
-    shape(
-      print,
-      [
-        [4.208, side * 0.196, 0.764, 0.06, 0.066],
-        [4.22, side * 0.192, 0.767, 0.066, 0.074],
-        [4.265, side * 0.165, 0.779, 0.064, 0.075],
-        [4.304, side * 0.15, 0.792, 0.052, 0.065],
-        [4.32, side * 0.138, 0.8, 0.04, 0.042],
-        [4.33, side * 0.127, 0.8, 0.002, 0.002],
-      ],
-      26,
-      0.004,
-    )
-    shape(skin, [
-      [3.81, wrist, 0.717, 0.027, 0.026],
-      [3.765, wrist, 0.727, 0.033, 0.023],
-      [3.713, wrist, 0.723, 0.041, 0.021],
-      [3.685, wrist, 0.719, 0.036, 0.015],
-      [3.676, wrist, 0.716, 0.027, 0.009],
-    ])
-    for (let i = 0; i < 4; i++) {
-      const x = wrist + side * (i - 1.5) * 0.018
-      const end = 3.613 + [0, -0.009, -0.003, 0.014][i]
-      shape(
-        skin,
-        [
-          [3.708, x, 0.72, 0.011, 0.012],
-          [3.673, x, 0.722, 0.009, 0.01],
-          [(end + 3.673) / 2, x + 0.003 * side, 0.716, 0.009, 0.009],
-          [end, x + 0.007 * side, 0.711, 0.007, 0.006],
-          [end - 0.005, x + 0.007 * side, 0.71, 0.001, 0.001],
-        ],
-        10,
-      )
+  // Short wisps lift the fringe away from the forehead.
+  for (let j = 0; j < 22; j++) {
+    const phase = j * 2.399,
+      side = j < 12 ? -1 : 1
+    const k = (j % 12) / 11
+    function fringe(u: number, v: number) {
+      const spread = side * (0.87 + k * 0.2),
+        t = v * (0.88 + 0.105 * cos(phase))
+      const px =
+        9 +
+        spread * (20 * k + (0.6 + k) * 28 * t * t + 19 * t) +
+        u * (1 + 7 * (1 - t))
+      const row = 84 + 112 * t
+      const [w] = skull(row)
+      const f = 0.5 + Math.asin(Math.max(-1, Math.min(1, px / w))) / PI
+      const { p, uv } = portrait(f, (row - 58) / 363)
+      p[1] += 0.0002 + (0.0021 + 0.0016 * sin(phase)) * sin(PI * v)
+      return { p, uv }
     }
+    surface(
+      skin,
+      3,
+      12,
+      (u, v) => fringe(u, v).p,
+      (u, v) => fringe(u, v).uv,
+    )
+  }
+  // The neckline, pendant and chain are continuous with her dress in the
+  // close portrait. The full-length sheet carries the print down to the hem.
+  const bodice = profile([
+    // z, width, height, depth, portrait row, half width on the sheet
+    [4.103, 0.147, 0.791, 0.119, 839, 209],
+    [4.17, 0.157, 0.803, 0.133, 713, 225],
+    [4.219, 0.168, 0.797, 0.124, 632, 228],
+    [4.269, 0.176, 0.798, 0.103, 558, 231],
+    [4.306, 0.17, 0.805, 0.085, 512, 174],
+    [4.324, 0.148, 0.811, 0.073, 487, 112],
+    [4.34, 0.089, 0.824, 0.063, 468, 85],
+    [4.363, 0.058, 0.838, 0.052, 447, 66],
+    [4.39, 0.047, 0.843, 0.042, 424, 65],
+    [4.429, 0.05, 0.834, 0.043, 415, 61],
+  ])
+  function chest(u: number, v: number) {
+    const a = 2 * PI * u,
+      z = 4.103 + 0.326 * v
+    const [w, y, h, row, width] = bodice(z)
+    const x = sin(a) * w
+    const fold = 0.006 * bump((z - 4.132) / 0.034) * sin(94 * z + 28 * abs(x))
+    const shape =
+      (0.014 * bump((abs(x) - 0.072) / 0.045) - 0.013 * bump(x / 0.039)) *
+      bump((z - 4.183) / 0.075)
+    const height = y - cos(a) * (h + shape + fold)
+    const p: Point = [x - 0.009 * clamp((z - 4.32) * 12), height, z]
+    // Keep the underside and side seams on fabric, clear of the arms.
+    const column = 1020 - width * sin(a)
+    if (abs(column - 1020) > 163 && z < 4.312)
+      return {
+        p,
+        uv: detail(
+          1020 - Math.sign(sin(a)) * (163 - (abs(column - 1020) - 163) * 0.54),
+          row,
+        ),
+      }
+    return { p, uv: detail(column, row) }
+  }
+  surface(
+    skin,
+    54,
+    43,
+    (u, v) => chest(u, v).p,
+    (u, v) => chest(u, v).uv,
+  )
+
+  const skirt = profile([
+    [3.51, 0.218, 0.759, 0.102, 611, 97],
+    [3.55, 0.218, 0.769, 0.099, 595, 82],
+    [3.69, 0.217, 0.784, 0.11, 522, 74],
+    [3.81, 0.192, 0.794, 0.126, 461, 77],
+    [3.9, 0.181, 0.792, 0.123, 418, 73],
+    [3.98, 0.158, 0.787, 0.114, 389, 68],
+    [4.039, 0.143, 0.79, 0.112, 364, 63],
+    [4.08, 0.145, 0.793, 0.114, 344, 65],
+    [4.12, 0.15, 0.793, 0.125, 325, 68],
+  ])
+  function drape(u: number, v: number) {
+    const a = 2 * PI * u,
+      side = sin(a),
+      top = -cos(a)
+    const [w, y, h, row, width] = skirt(3.51 + 0.61 * v)
+    const end = Math.pow(1 - v, 3)
+    const ripple =
+      0.51 * sin(12 * a + v * 1.5) +
+      0.29 * sin(18 * a - v * 5) +
+      0.36 * sin(7 * a + v * 2.5)
+    const gather = (0.004 + 0.011 * end) * ripple + 0.002 * sin(26 * a + v * 7)
+    const pinch =
+      (0.005 * sin(73 * v + side * 7) + 0.003 * sin(118 * v - side * 5)) *
+      bump((v - 0.831) / 0.119)
+    const drop = (0.063 + 0.019 * end) * Math.pow(abs(side), 3)
+    const x = side * (w + gather + pinch)
+    const z =
+      3.431 +
+      0.689 * v +
+      end * (0.016 * sin(4 * a + 0.7) - 0.013 * cos(7 * a) + 0.009 * side)
+    const height =
+      y +
+      top * (h + gather + pinch) -
+      drop -
+      0.011 * end * abs(side) +
+      0.006 * end * bump((abs(side) - 0.38) / 0.24) -
+      end *
+        (0.054 * square(side) + 0.024 * bump(side / 0.22)) *
+        Math.max(0, top) +
+      0.006 * bump((v - 0.16) / 0.025) * top
+    const p: Point = [x, height, z]
+    return { p, uv: figure(319 - width * side, row + gather * 142) }
+  }
+  surface(
+    sheet,
+    58,
+    54,
+    (u, v) => drape(u, v).p,
+    (u, v) => drape(u, v).uv,
+  )
+  surface(
+    sheet,
+    68,
+    3,
+    (u, v) => {
+      const { p } = drape(u, 0)
+      p[2] += v * 0.004
+      p[1] -= 0.0015 * sin(PI * v) * cos(u * 2 * PI)
+      return p
+    },
+    (u, v) => figure(319 - 105 * sin(2 * PI * u), 611 + 4 * v),
+  )
+
+  // Arms and hands. Keep the near elbow on the quilt, bracelet showing.
+  // Lay the other hand over the waist as in the Room 1A painting.
+  for (const side of [-1, 1]) {
     shape(
       skin,
       [
-        [3.775, wrist - 0.017 * side, 0.727, 0.012, 0.013],
-        [3.737, wrist - 0.041 * side, 0.729, 0.013, 0.012],
-        [3.704, wrist - 0.054 * side, 0.714, 0.01, 0.009],
-        [3.694, wrist - 0.054 * side, 0.705, 0.002, 0.003],
+        [4.195, side * 0.198, 0.768, 0.061, 0.067],
+        [4.209, side * 0.195, 0.769, 0.068, 0.079],
+        [4.258, side * 0.164, 0.787, 0.078, 0.084],
+        [4.297, side * 0.14, 0.798, 0.073, 0.08],
+        [4.322, side * 0.126, 0.798, 0.063, 0.066],
+        [4.338, side * 0.113, 0.81, 0.008, 0.012],
       ],
-      12,
+      30,
+      (u, v) =>
+        detail(1021 + side * (154 + 27 * sin(u * PI * 2)), 677 - 149 * v),
+      ([x, y, z], u, v) => [
+        x,
+        y + 0.005 * sin(12 * PI * u + 3 * v),
+        z + 0.013 * (1 - v) * sin(2 * PI * u) * side,
+      ],
     )
-    if (!near)
-      shape(brass, [
-        [3.807, wrist, 0.717, 0.032, 0.03],
-        [3.812, wrist, 0.717, 0.033, 0.03],
-        [3.816, wrist, 0.717, 0.032, 0.03],
-      ])
-    // Legs settle at slightly different angles and the shoes roll outwards.
-    const ankle = side * (near ? 0.106 : 0.133),
-      knee = 0.081 * side
-    shape(skin, [
-      [3.664, 0.088 * side, 0.761, 0.071, 0.071],
-      [3.535, knee, 0.753, 0.066, 0.064],
-      [3.467, knee, 0.754, 0.052, 0.056],
-      [3.419, knee, 0.754, 0.05, 0.054],
-      [3.359, knee, 0.749, 0.052, 0.061],
-      [3.281, ankle * 0.85, 0.736, 0.057, 0.057],
-      [3.149, ankle, 0.732, 0.036, 0.038],
-      [3.076, ankle, 0.733, 0.031, 0.035],
-      [3.034, ankle, 0.746, 0.032, 0.044],
-      [3.018, ankle, 0.743, 0.023, 0.028],
-    ])
-    const roll = near ? -0.55 : 0.38
+  }
+
+  const armLine = profile([
+    [0, 177, 238, 11],
+    [0.27, 182, 281, 13],
+    [0.46, 180, 317, 10],
+    [0.61, 175, 350, 12],
+    [0.78, 168, 388, 11],
+    [1, 165, 422, 8],
+  ])
+  const armUV: UV = (u, v) => {
+    const [x, y, width] = armLine(v)
+    return detail(x + width * sin(2 * PI * u), y)
+  }
+  shape(
+    skin,
+    [
+      [4.263, -0.18, 0.769, 0.055, 0.063],
+      [4.21, -0.199, 0.758, 0.057, 0.063],
+      [4.145, -0.214, 0.749, 0.052, 0.061],
+      [4.047, -0.262, 0.736, 0.043, 0.046],
+      [4.012, -0.269, 0.731, 0.044, 0.047],
+      [3.966, -0.277, 0.733, 0.045, 0.047],
+      [3.9, -0.29, 0.726, 0.039, 0.039],
+      [3.832, -0.303, 0.723, 0.03, 0.031],
+      [3.792, -0.307, 0.718, 0.028, 0.024],
+      [3.774, -0.307, 0.717, 0.027, 0.022],
+    ],
+    28,
+    armUV,
+  )
+  shape(brass, [
+    [3.804, -0.306, 0.719, 0.029, 0.028],
+    [3.806, -0.306, 0.719, 0.031, 0.029],
+    [3.811, -0.306, 0.719, 0.031, 0.029],
+    [3.813, -0.306, 0.719, 0.029, 0.028],
+  ])
+  for (let i = 0; i < 8; i++)
+    bead(
+      brass,
+      [
+        -0.306 + 0.031 * sin(i * 0.48 - 1.75),
+        0.719 + 0.029 * cos(i * 0.48 - 1.75),
+        3.809,
+      ],
+      0.0026,
+    )
+
+  // Rotate each cross-section into the plane perpendicular to the arm.
+  function limb(s: Surface, sections: Section[], uv: UV) {
+    const curve = new CatmullRomCurve3(
+      sections.map(([z, x, y]) => new Vector3(x, y, z)),
+      false,
+      'catmullrom',
+    )
+    const width = new CatmullRomCurve3(
+      sections.map(([, , , w, h]) => new Vector3(w, h, 0)),
+      false,
+      'catmullrom',
+    )
+    const up = new Vector3(0, 1, 0)
+    surface(
+      s,
+      22,
+      (sections.length - 1) * 4,
+      (u, v) => {
+        const tangent = curve.getTangent(v)
+        const across = new Vector3().crossVectors(tangent, up).normalize()
+        const normal = new Vector3().crossVectors(across, tangent).normalize()
+        const radii = width.getPoint(v)
+        return curve
+          .getPoint(v)
+          .addScaledVector(across, sin(2 * PI * u) * radii.x)
+          .addScaledVector(normal, -cos(2 * PI * u) * radii.y)
+          .toArray()
+      },
+      uv,
+    )
+  }
+  limb(
+    skin,
+    [
+      [4.26, 0.171, 0.783, 0.044, 0.061],
+      [4.191, 0.204, 0.766, 0.054, 0.06],
+      [4.09, 0.25, 0.75, 0.047, 0.053],
+      [4.016, 0.27, 0.754, 0.047, 0.048],
+      [3.978, 0.265, 0.774, 0.045, 0.043],
+      [3.958, 0.232, 0.826, 0.043, 0.042],
+      [3.958, 0.177, 0.885, 0.041, 0.039],
+      [3.963, 0.127, 0.901, 0.034, 0.032],
+      [3.956, 0.077, 0.925, 0.028, 0.024],
+      [3.945, 0.053, 0.928, 0.026, 0.021],
+    ],
+    armUV,
+  )
+  // Fit the fingers to the curved dress. Solve for the top of the
+  // coverlet-facing skirt at each contact without a runtime physics step.
+  function dressHeight(x: number, z: number) {
+    let u = 0.5,
+      v = (z - 3.431) / 0.689
+    for (let i = 0; i < 4; i++) {
+      const { p } = drape(u, v)
+      u += (p[0] - x) / 1.07
+      v += (z - p[2]) / 0.656
+    }
+    return drape(u, v).p[1]
+  }
+  function hand(near: boolean) {
+    function pose(x: number, y: number, l: number): Point {
+      if (near)
+        return [
+          -0.307 + x - l * 0.118,
+          0.716 + y + 0.006 * sin(l * 24) - l * 0.032,
+          3.795 - l,
+        ]
+      const dx = 0.075 - l * 0.878 + x * 0.481,
+        dz = 3.956 - l * 0.481 - x * 0.878
+      const onDress =
+        dressHeight(dx, dz) + 0.024 - 0.008 * clamp((l - 0.052) / 0.07)
+      const mix = clamp(l / 0.077)
+      return [dx, 0.926 * (1 - mix) + mix * onDress + y, dz]
+    }
+    function piece(rings: number[][], uv: UV) {
+      const cross = profile(rings)
+      surface(
+        sheet,
+        14,
+        (rings.length - 1) * 3,
+        (u, v) => {
+          const t = rings[0][0] * (1 - v) + rings.at(-1)![0] * v
+          const [x, y, w, h] = cross(t)
+          return pose(x + w * sin(2 * PI * u), y - h * cos(2 * PI * u), t)
+        },
+        uv,
+      )
+    }
+    piece(
+      [
+        [0, 0, 0, 0.026, 0.021],
+        [0.028, 0, 0, 0.032, 0.022],
+        [0.071, 0, 0, 0.042, 0.021],
+        [0.097, 0, 0, 0.037, 0.015],
+        [0.107, 0, -0.004, 0.029, 0.011],
+      ],
+      (u, v) => figure(427 - 12 * sin(2 * PI * u), 521 + 31 * v),
+    )
+    for (let i = 0; i < 4; i++) {
+      const x = (1.5 - i) * 0.0173
+      const t = [0.164, 0.173, 0.161, 0.144][i],
+        w = 0.0101 - 0.00055 * i
+      const tip = x + [0.003, 0.001, -0.001, -0.003][i]
+      const knuckle = near ? 0.002 : 0.0001
+      piece(
+        [
+          [0.077, x, 0.002, w * 1.14, 0.012],
+          [0.103, x, 0.003, w, 0.012],
+          [0.122, x * 1.02, knuckle, w, 0.01],
+          [t - 0.016, tip, knuckle - 0.006, w * 0.82, 0.008],
+          [t - 0.004, tip, knuckle - 0.009, w * 0.78, 0.006],
+          [t, tip, knuckle - 0.009, 0.001, 0.001],
+        ],
+        (u, v) => figure(417 + i * 5 + sin(2 * PI * u) * 1.6, 538 + 19 * v),
+      )
+      bead(
+        ['cream', 13, [0.995, 0.76, 0.708]],
+        pose(tip, knuckle + 0.0003, t - 0.01),
+        0.004,
+        0.001,
+        0.005,
+      )
+    }
+    piece(
+      [
+        [0.016, 0.016, 0, 0.011, 0.013],
+        [0.047, 0.032, 0, 0.014, 0.016],
+        [0.069, 0.044, -0.004, 0.012, 0.012],
+        [0.095, 0.048, -0.008, 0.009, 0.008],
+        [0.102, 0.048, -0.01, 0.002, 0.002],
+      ],
+      (u, v) => figure(424 + 5 * sin(2 * PI * u), 526 + 35 * v),
+    )
+  }
+  hand(true)
+  hand(false)
+  for (const side of [-1, 1]) {
+    const near = side < 0
+    const ankle = side * 0.087,
+      knee = 0.077 * side
+    shape(
+      sheet,
+      [
+        [3.666, 0.08 * side, 0.76, 0.07, 0.072],
+        [3.53, knee, 0.755, 0.064, 0.064],
+        [3.463, knee, 0.752, 0.058, 0.059],
+        [3.394, knee, 0.754, 0.055, 0.06],
+        [3.357, knee, 0.751, 0.053, 0.061],
+        [3.311, knee, 0.745, 0.057, 0.059],
+        [3.265, ankle * 0.93, 0.741, 0.055, 0.055],
+        [3.182, ankle, 0.744, 0.043, 0.043],
+        [3.093, ankle, 0.749, 0.031, 0.034],
+        [3.051, ankle, 0.744, 0.032, 0.036],
+        [3.023, ankle, 0.74, 0.03, 0.03],
+      ],
+      24,
+      (u, v) =>
+        figure(
+          261 - 20 * v + sin(2 * PI * u) * (19 - 10 * v),
+          624 + 250 * clamp((v - 0.154) / 0.846),
+        ),
+    )
+    const roll = near ? -0.54 : 0.28
     function shoePoint(x: number, h: number, z: number): Point {
       return [
         ankle + x * cos(roll) + h * sin(roll),
-        0.702 + h * cos(roll) - x * sin(roll),
+        0.712 + h * cos(roll) - x * sin(roll),
         z + (near ? 0 : 0.022),
       ]
     }
@@ -356,18 +789,44 @@ export function placeCrystal(add: Add, head: Float32Array) {
     ])
     foot(shoe, [
       [-0.019, 3.018, 0.003, 0.005],
-      [-0.012, 3.018, 0.031, 0.036],
+      [-0.012, 3.018, 0.032, 0.04],
       [0.012, 3.018, 0.036, 0.047],
-      [0.043, 3.016, 0.036, 0.043],
+      [0.043, 3.001, 0.036, 0.035],
       [0.065, 2.998, 0.035, 0.027],
       [0.106, 2.98, 0.035, 0.02],
-      [0.148, 2.969, 0.044, 0.032],
-      [0.168, 2.972, 0.045, 0.042],
+      [0.148, 2.969, 0.044, 0.042],
+      [0.168, 2.972, 0.045, 0.045],
       [0.193, 2.963, 0.041, 0.035],
       [0.217, 2.95, 0.031, 0.024],
-      [0.229, 2.94, 0.012, 0.014],
-      [0.231, 2.94, 0.002, 0.002],
+      [0.229, 2.94, 0.013, 0.015],
+      [0.232, 2.94, 0, 0],
     ])
+
+    // Small cream bows over the toes, as on the full-length sheet.
+    const ribbon: Surface = ['cream', 13, [1.25, 1.104, 0.889]]
+    for (const d of [-1, 1]) {
+      line(
+        ribbon,
+        [
+          shoePoint(0, 0.162, 3.02),
+          shoePoint(d * 0.019, 0.17, 3.017),
+          shoePoint(d * 0.026, 0.163, 3.014),
+          shoePoint(d * 0.019, 0.157, 3.012),
+          shoePoint(0, 0.162, 3.02),
+        ],
+        0.0027,
+      )
+      line(
+        ribbon,
+        [
+          shoePoint(0, 0.162, 3.02),
+          shoePoint(d * 0.012, 0.154, 3.014),
+          shoePoint(d * 0.019, 0.145, 3.009),
+        ],
+        0.0023,
+      )
+    }
+    bead(ribbon, shoePoint(0, 0.162, 3.02), 0.006, 0.005, 0.004)
     foot(leather, [
       [-0.009, 2.94, 0.021, 0.002],
       [0.017, 2.937, 0.025, 0.003],

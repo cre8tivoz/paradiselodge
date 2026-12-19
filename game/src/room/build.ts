@@ -1,4 +1,4 @@
-import { loadHead, placeCrystal } from './crystal.ts'
+import { placeCrystal } from './crystal.ts'
 import {
   Matrix4,
   ShapeUtils,
@@ -25,8 +25,8 @@ import { captureSun, vertexShader, fragmentShader } from './lighting.ts'
 import { targets } from './layout.ts'
 
 const files = {
-  face: '/room/crystal-face.jpg',
-  dress: '/room/crystal-dress.jpg',
+  detail: '/room/crystal-detail.jpg',
+  figure: '/room/crystal-sheet.webp',
   art: '/art/room.webp',
   photo: '/art/photo-in-frame.jpg',
   note: '/art/note.jpg',
@@ -73,8 +73,10 @@ export async function createSet(renderer: WebGLRenderer) {
   const scene = new Scene()
   const loader = new TextureLoader()
   const sheets = new Map<Sheet, Texture>()
-  const [head] = await Promise.all([
-    loadHead(),
+  const [light] = await Promise.all([
+    fetch('/room/crystal-light.bin')
+      .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null))
+      .catch(() => null),
     Promise.all(
       (Object.keys(files) as Sheet[]).map(async (key) => {
         const t = await loader.loadAsync(files[key])
@@ -744,7 +746,23 @@ export async function createSet(renderer: WebGLRenderer) {
       ]
     })
   }
-  placeCrystal(add, head)
+  // The static character is batched with the set. Apply baked contact
+  // shadow in the existing vertex colour channel without another shader pass.
+  let vertex = 0
+  placeCrystal((geometry, surface, x, y, z) => {
+    add(geometry, surface, x, y, z)
+    const tint = geometry.getAttribute('tone')
+    if (light)
+      for (let i = 0; i < tint.count; i++) {
+        const factor = (light[vertex++] ?? 255) / 255
+        tint.setXYZ(
+          i,
+          tint.getX(i) * factor,
+          tint.getY(i) * factor,
+          tint.getZ(i) * factor,
+        )
+      }
+  })
   // A rag rug with bands and a worn border.
   add(
     new PlaneGeometry(1.338, 2.292).rotateX(-pi / 2),

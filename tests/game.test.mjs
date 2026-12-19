@@ -131,3 +131,24 @@ test('Crystal’s observations are independent, survive reloading and unlock Mor
   runner.choose('bed')
   assert.match(runner.current.line, /temple/)
 })
+
+import { placeCrystal } from '../game/src/room/crystal.ts'
+test('Crystal uses both reference sheets and the baked light fits the model', () => {
+  const sources = new Set()
+  let points = 0
+  placeCrystal((mesh, [key]) => {
+    sources.add(key)
+    points += mesh.attributes.position.count
+    assert(mesh.attributes.position.array.every(Number.isFinite))
+    if (key === 'figure' || key === 'detail')
+      assert(
+        mesh.attributes.uv.array.every((value) => value >= 0 && value <= 1),
+      )
+    mesh.dispose()
+  })
+  assert(sources.has('detail') && sources.has('figure'))
+  assert.equal(
+    readFileSync('game/public/room/crystal-light.bin').length,
+    points,
+  )
+})

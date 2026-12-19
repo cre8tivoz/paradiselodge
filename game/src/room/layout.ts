@@ -19,7 +19,7 @@ export interface Pose {
   pitch: number
 }
 export const startPose: Pose = { x: -0.24, z: 3.24, yaw: -0.068, pitch: -0.176 }
-export const bedside = { x: -1.17, z: 2.26, yaw: -2.2, pitch: -0.226 }
+export const bedside = { x: -0.78, z: 2.742, yaw: -2.154, pitch: -0.259 }
 export const bedTarget = 3
 export const eye = 1.46
 export const targets = [

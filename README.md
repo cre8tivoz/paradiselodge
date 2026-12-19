@@ -20,7 +20,7 @@ Use Node 24 and npm. Run `npm ci`, then `npm run dev`. The app root is `game/`. 
 
 All 375 tracked paths from [f42d3a7](https://github.com/cre8tivoz/paradiselodge/commit/f42d3a7f46b29df0a2ebe94d9666cc5ee4cb7d7d) are preserved under `archive/v1`. To check identical files, permissions and symlinks, compare `git rev-parse HEAD:archive/v1` with `ca2a5892dbbfba82b159696eebba792b7d8b3c3f`. The original commit remains available in Git history. Untracked files, local caches and hosted services are outside this snapshot.
 
-Crystal uses the original head mesh, face atlas and dress print with a new reclining body, hair and clothing. The bedside clues come from the earlier game catalogue. The dialogue and descriptions are draft game text.
+Crystal uses the original closed-eye portrait and full-length character sheet. The reclining pose follows the Room 1A concept painting. The face, jewellery, clothing and hair are mapped onto static geometry. Run `node game/tools/bake-crystal.mjs` after changing the geometry to update the contact shadows. The bake needs Node 24 and runs outside the browser. The bedside clues come from the earlier game catalogue. The dialogue and descriptions are draft game text.
 
 The game reuses the original photograph and note textures, case file, event system, dialogue runner and save logic. The previous scene scripts, goals, models, audio and build configuration stay in the archive for selective recovery. V2 uses a separate save key. Visual references were supplied or created for this project. Fonts and Three.js have licence files in `game/public/`.
 
