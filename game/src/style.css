@@ -1008,3 +1008,117 @@ kbd {
   display: flex !important;
   visibility: hidden;
 }
+#walk {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#walk:active {
+  cursor: grabbing;
+}
+.walking #room,
+.walking #pad button {
+  display: none;
+}
+.walking .shade {
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      #0f0704bb,
+      transparent 23%,
+      transparent 68%,
+      #140a0499 88%,
+      #070403ee
+    ),
+    radial-gradient(ellipse at center, transparent 40%, #09050369);
+}
+.walking #aim {
+  transition: none;
+  outline: none;
+}
+.walking #aim:focus-visible:before {
+  border-color: #fff9e5;
+  box-shadow: 0 0 0 2px #372505;
+}
+.walking #top,
+.walking #focusbar,
+.walking #tips,
+.walking #aside {
+  pointer-events: none;
+}
+.walking #game button {
+  pointer-events: auto;
+}
+.walking #pad:before {
+  transform: translate(var(--dx, 0px), var(--dy, 0px));
+}
+.walking #pad {
+  touch-action: none;
+  background: radial-gradient(circle, #0b070377, #20130652);
+}
+.walking #pad:after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border: 1px dotted #ffe0bb77;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.walking #tips {
+  font-size: 13px;
+  gap: 0.55em;
+}
+.walking #tips kbd {
+  padding: 0.25em 0.5em;
+}
+.walking #tips button {
+  pointer-events: auto;
+}
+.walking #focusname {
+  font-size: clamp(21px, 2.7vw, 46px);
+}
+.walking #focusbar {
+  max-width: 65vw;
+}
+.walking #aim.idle {
+  display: none;
+}
+@media (max-width: 1080px) and (pointer: fine) {
+  .walking #tips span {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .walking #focusbar {
+    max-width: 95vw;
+  }
+}
+@media (max-height: 530px) {
+  .walking #focusbar {
+    max-width: 43vw;
+  }
+  .walking #focusname {
+    font-size: 18px;
+  }
+  .walking #focusname:before,
+  .walking #focusname:after {
+    display: none;
+  }
+}
+.walking #touchwords {
+  min-width: 102px;
+  padding: 0 9px;
+  letter-spacing: 0.08em;
+  background: #110d09aa;
+  border: 1px solid #ffd79070;
+  margin: 5px auto 0;
+  border-radius: 4px;
+}
+@media (max-height: 530px) {
+  .walking #touchwords {
+    min-height: 38px;
+  }
+}

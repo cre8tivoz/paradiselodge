@@ -4,9 +4,13 @@ A browser detective game set in St Kilda in 1994. [AGENTS.md](AGENTS.md) holds t
 
 ## What runs today
 
-Enter Room 1A, examine the photograph and note, speak to Moretti and reopen the case file. Evidence survives a reload. The opening, room and conversation use the approved still artwork. The framed photograph is a live mesh with a brass profile, glass reflection, backing, hinge, clips and stand. Only this object is currently 3D. It renders on input or resize and falls back to the print without WebGL. The walkable Lodge, animated cast, sound and remaining chapters are outside this build.
+Walk around Room 1A as Miller. Examine the photo and note, talk to Moretti and reopen the case file. Evidence survives a reload. The walk ends at the hall threshold. The entrance artwork and conversation portrait are stills. Moretti is a stationary photographic cutout in the hall. The bed is empty for this environment test. The rest of the Lodge, animated cast and later chapters remain outside this build.
 
-Use the arrows or A and D to look, F to examine, Q for Moretti, N for notes and Escape to return or pause. Use Tab and Enter for buttons. On a touchscreen, swipe between subjects and use the on-screen actions. Drag the frame or use its arrow controls.
+- **Desktop** — WASD to walk, arrow keys or drag to look, E to focus on evidence, F to examine, Q for Moretti, N for the case file and Escape to return or pause. Home restores the starting view. Tab and Enter operate buttons.
+- **Touch** — move with the left stick and drag the room to look. Tap a clue or use Next clue and Examine. The pause menu can return to the dresser.
+- **Fallback** — if WebGL 2 is unavailable the original still lets players swipe, use the arrows or click the evidence. The photo inspector also has a static print fallback.
+
+The set is built from geometry in metres with separate collision bounds. The renderer batches by texture and surface response, captures the static sunlight depth once, caps resolution and stops requesting frames when idle. The room uses the original wallpaper, timber, floor, bedspread, plaster, rug, magazine and two window/verandah images. The approved art supplies UV patches on individual surfaces. The whole room image is only displayed as a fallback.
 
 ## Run locally
 

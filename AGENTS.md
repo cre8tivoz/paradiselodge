@@ -23,3 +23,7 @@ Provide keyboard-only, mouse and touch paths through the same investigation. Inc
 Initial targets are under 10 MB transferred to first play, sustained 30 fps on phone and 60 fps on capable desktops. Report cold transfer size, device, browser and frame times during a sustained walk and repeated room changes. Mark missing measurements as untested. Desktop emulation checks layout and input only. Avoid idle rendering, full-scene glass passes and unnecessary lights. Run builds and profiling away from the author’s Mac. Do not use paid generation, API keys, external uploads of source art or local Blender jobs without the author’s explicit go-ahead.
 
 Run `npm test`, `npm run build` and `npm run test:browser` after changes. Keep the public game and existing saves intact until release is requested.
+
+## Pull requests
+
+Open pull requests ready for review by default. Only use a draft if the author asks for one. Verify the actual GitHub state and preview after opening. Report skipped checks separately from passed checks. Leave merging to the author.

@@ -73,3 +73,24 @@ test('one active brief, correct name and an independent game', () => {
     /Crystal Vance|archive\/v1|\.r2\.dev|MOVING-FORWARD\.md|BRIEF\.md/i,
   )
 })
+
+import { move, startPose } from '../game/src/room/layout.ts'
+test('the open doorway is wide enough to cross beside the chest', () => {
+  const p = { ...startPose, yaw: 0 }
+  move(p, -1.145, 0)
+  move(p, 0, 4)
+  assert(p.z < 0)
+  move(p, 0, -2)
+  assert(p.z > 1.5)
+})
+test('the chest, door and bed stop movement even on a long frame', () => {
+  const p = { ...startPose, yaw: 0 }
+  move(p, 0, 9)
+  assert(p.z > 0.87 && p.z < 1)
+  move(p, 0, -2)
+  move(p, 3, 0)
+  assert(p.x < 0.2)
+  const atDoor = { ...p, x: -1.45, z: 0.57 }
+  move(atDoor, -3, 0)
+  assert(atDoor.x > -1.62)
+})

@@ -54,7 +54,76 @@ try {
     await p.waitForSelector('#enter')
     assert(!requests.some((r) => r.includes('inspect-')))
     await click('#enter')
+    if (id !== 'NoGL') {
+      const draws = Number(await p.locator('#walk').getAttribute('data-draws'))
+      assert(draws > 0 && draws < 45)
+      const size = await p.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .reduce((a, b) => a + b.encodedBodySize, 0),
+      )
+      console.log(id, 'Room', draws, 'calls', size, 'bytes')
+      assert(size < 10000000)
+    }
     await shot('room')
+    if (id !== 'NoGL') {
+      const aim = p.locator('#aim')
+      const original = await aim.getAttribute('style')
+      if (mobile) {
+        const rect = await p.locator('#pad').boundingBox()
+        const cd = await p.context().newCDPSession(p)
+        await cd.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [
+            { x: rect.x + rect.width * 0.5, y: rect.y + rect.height * 0.16 },
+          ],
+        })
+        await p.waitForFunction(
+          (o) => document.getElementById('aim').getAttribute('style') !== o,
+          original,
+        )
+        await cd.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        })
+        const moved = await aim.getAttribute('style')
+        for (const [type, amount] of [
+          ['touchStart', 0.32],
+          ['touchMove', 0.34],
+          ['touchMove', 0.4],
+          ['touchEnd', 0],
+        ]) {
+          await cd.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: amount
+              ? [{ x: width * amount, y: height * 0.43 }]
+              : [],
+          })
+        }
+        await p.waitForFunction(
+          (o) => document.getElementById('aim').getAttribute('style') !== o,
+          moved,
+        )
+      } else {
+        await p.keyboard.down('w')
+        await p.waitForFunction(
+          (o) => document.getElementById('aim').getAttribute('style') !== o,
+          original,
+        )
+        await p.keyboard.up('w')
+        const moved = await aim.getAttribute('style')
+        await p.mouse.move(380, 320)
+        await p.mouse.down()
+        await p.mouse.move(420, 318)
+        await p.mouse.up()
+        await p.waitForFunction(
+          (o) => document.getElementById('aim').getAttribute('style') !== o,
+          moved,
+        )
+      }
+      await p.keyboard.press('Home')
+      assert.equal(await aim.getAttribute('style'), original)
+    }
     if (mobile) await click('#touchAct')
     else await p.keyboard.press('f')
     const canvas = p.locator('#viewport canvas')
@@ -66,7 +135,7 @@ try {
       )
       await p.waitForSelector('#viewport[data-fallback] img:visible')
     } else {
-      await p.waitForSelector('canvas[data-draws]')
+      await p.waitForSelector('#viewport canvas[data-draws]')
       const draws = Number(await canvas.getAttribute('data-draws'))
       console.log(
         id,
@@ -110,10 +179,10 @@ try {
     await p.getByText(/from here, I can see/i).waitFor()
     await click('.option')
     if (mobile) {
-      await click('[aria-label="Look right"]')
+      await click(id === 'NoGL' ? '[aria-label="Look right"]' : '#touchwords')
       await click('#touchAct')
     } else {
-      await p.keyboard.press('ArrowRight')
+      await p.keyboard.press('e')
       await p.keyboard.press('f')
     }
     await click('[data-action="casefile"].option')

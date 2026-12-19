@@ -37,6 +37,54 @@ let inspection:
   { dispose: () => void; turn: (delta: number) => void } | undefined
 let pending = 0
 
+let live: Awaited<ReturnType<typeof import('./room/walk.ts').walk>>
+const tips = el('tips').innerHTML
+function fallback() {
+  live = undefined
+  document.body.classList.remove('walking')
+  el('tips').innerHTML = tips
+  el('touchwords').textContent = 'Swipe to look around'
+  el('pad').removeAttribute('aria-label')
+  active = 1
+  aim()
+}
+function track(id: number, x: number, y: number) {
+  const unchanged = active === id
+  active = id
+  const button = el('aim')
+  button.style.left = x + 'px'
+  button.style.top = y + 'px'
+  if (unchanged && live) return
+  const out = id < 0
+  button.classList.toggle('idle', out)
+  el('ask').hidden = el('call').hidden = id === 0
+  const verb = out ? 'Return' : id === 0 ? 'Talk' : 'Examine'
+  el('verb').textContent = el('touchverb').textContent = verb
+  el('glass').setAttribute(
+    'href',
+    id === 0 ? '#chat' : out ? '#left' : '#search',
+  )
+  el('focusname').textContent = out ? 'Look around' : items[id].name
+  button.setAttribute(
+    'aria-label',
+    out ? 'Face the dresser' : verb + ' ' + items[id].name,
+  )
+}
+async function prepare() {
+  try {
+    const { walk } = await import('./room/walk.ts')
+    live = await walk(el('stage'), el('pad'), track, act, fallback)
+    if (!live) return fallback()
+    document.body.classList.add('walking')
+    el('tips').innerHTML =
+      '<kbd>WASD</kbd> Walk <span>· Drag to look</span><button data-action="next" aria-label="Next point of interest"><kbd>E</kbd> Next</button>'
+    el('touchwords').textContent = 'Next clue  ›'
+    el('pad').setAttribute('aria-label', 'Drag to walk')
+  } catch (error) {
+    console.warn('3D unavailable. Using the still scene.', error)
+    fallback()
+  }
+}
 async function load() {
   const images = [
     room,
@@ -49,13 +97,14 @@ async function load() {
   let count = 0
   try {
     await Promise.all(
-      [...images.map((i) => i.decode()), document.fonts.ready].map((p) =>
-        p.then(() => {
-          el('load').firstElementChild?.setAttribute(
-            'style',
-            'width:' + ++count * 20 + '%',
-          )
-        }),
+      [...images.map((i) => i.decode()), document.fonts.ready, prepare()].map(
+        (p) =>
+          p.then(() => {
+            el('load').firstElementChild?.setAttribute(
+              'style',
+              'width:' + ++count * (100 / 6) + '%',
+            )
+          }),
       ),
     )
     el('loading').hidden = true
@@ -69,12 +118,16 @@ void load()
 function start() {
   el('title').hidden = true
   game.inert = false
-  active = 1
+  if (!live) active = 1
+  live?.reset()
+  live?.pause(false)
   aim()
-  el('aim').focus()
+  el('aim').focus({ preventScroll: true })
 }
-// This is the approved still composition, pending a walkable set.
+// Preserve the illustrated investigation when WebGL is unavailable.
 function aim() {
+  if (live) return
+  track(active, 0, 0)
   const w = innerWidth,
     h = innerHeight,
     portrait = w / h < 0.8,
@@ -82,7 +135,7 @@ function aim() {
       ? Math.min(0.89 * h, w * 1.88)
       : Math.max(h, Math.min(h * 1.2, (w * 941) / 1672)),
     iw = (ih * 1672) / 941
-  const { name, x, y } = items[active],
+  const { x, y } = items[active],
     top = portrait ? 0.44 * h - ih / 2 : (h - ih) / 2
   const left =
     iw < w ? (w - iw) / 2 : Math.min(0, Math.max(w - iw, 0.5 * w - iw * x))
@@ -96,14 +149,13 @@ function aim() {
     left: left + iw * x + 'px',
     top: top + ih * y + 'px',
   })
-  el('focusname').textContent = name
-  const v = active ? 'Examine' : 'Talk'
-  el('verb').textContent = el('touchverb').textContent = v
-  el('aim').setAttribute('aria-label', v + ' ' + name)
-  el('ask').hidden = el('call').hidden = !active
-  el('glass').setAttribute('href', active ? '#search' : '#chat')
 }
 function change(d: number) {
+  if (live) {
+    if (active < 0) return live.reset()
+    if (active === 2 && d === 1) return live.face(1)
+    return live.face((active + items.length + d) % items.length)
+  }
   active = (active + items.length + d) % items.length
   aim()
 }
@@ -118,12 +170,14 @@ function dismiss() {
   modal.hidden = true
   modal.replaceChildren()
   game.inert = false
+  live?.pause(false)
   backFocus?.focus({ preventScroll: true })
 }
 function panel(type: string, html: string) {
   clearModel()
   if (modal.hidden) backFocus = document.activeElement as HTMLElement
   game.inert = true
+  live?.pause(true)
   modal.className = 'screen mask ' + type
   modal.hidden = false
   modal.innerHTML =
@@ -141,13 +195,12 @@ const btn = (n: number, label: string, action: string) =>
   label +
   '<svg><use href="#right"/></svg></button>'
 function act() {
+  if (active < 0) return live?.reset()
   const e = items[active].evidence
   if (!e) return talk()
   file.file(e.id, '1a.' + e.id)
   save.write({
-    version: 1,
-    current: 'scene1',
-    completed: [],
+    ...(save.read() ?? { version: 1, current: 'scene1', completed: [] }),
     evidence: file.listIds(),
   })
   const photo =
@@ -235,10 +288,15 @@ function casefile() {
 function pauseGame() {
   panel(
     '',
-    '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>Paused</h2><p>Look left or right with the arrows or a swipe. Select the photograph, the note or Moretti. Press F to examine, Q to talk and N for the case file.</p>' +
+    '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>Paused</h2><p>' +
+      (live
+        ? 'Walk with WASD or the stick. Drag or use arrow keys to look. Press E to focus on evidence and Home to return to the starting view.'
+        : 'Look left or right with the arrows or a swipe.') +
+      ' Press F to examine, Q to talk and N for the case file.</p>' +
       btn(1, 'Resume', 'dismiss') +
       btn(2, 'Case file', 'casefile') +
       btn(3, 'Return to opening', 'title') +
+      (live ? btn(4, 'Face the dresser', 'reset') : '') +
       '</div>',
   )
 }
@@ -254,9 +312,14 @@ const actions: Record<string, () => void> = {
   left: () => inspection?.turn(-0.35),
   right: () => inspection?.turn(0.35),
   reload: () => location.reload(),
+  reset() {
+    dismiss()
+    live?.reset()
+  },
   title() {
     dismiss()
     game.inert = true
+    live?.pause(true)
     el('title').hidden = false
     el('enter').focus()
   },
@@ -296,11 +359,14 @@ window.onkeydown = (e) => {
     }
     return
   }
+  if (live && ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(e.code))
+    return
   const bindings: Record<string, string> = {
     KeyA: 'previous',
     KeyD: 'next',
     ArrowLeft: 'previous',
     ArrowRight: 'next',
+    KeyE: 'next',
     KeyF: 'act',
     KeyQ: 'talk',
     KeyN: 'casefile',
@@ -315,11 +381,12 @@ window.onkeydown = (e) => {
 let down: number | undefined,
   blockClick = false
 game.onpointerdown = (e) => {
+  if (live) return
   down = e.clientX
   blockClick = false
 }
 game.onpointerup = (e) => {
-  if (down == null) return
+  if (live || down == null) return
   const dx = e.clientX - down
   down = undefined
   if (Math.abs(dx) > 32) {

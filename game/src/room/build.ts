@@ -1,0 +1,750 @@
+import {
+  Matrix4,
+  ShapeUtils,
+  BoxGeometry,
+  BufferGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  LatheGeometry,
+  Mesh,
+  PlaneGeometry,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector2,
+  Vector3,
+  TextureLoader,
+  RepeatWrapping,
+  Scene,
+  Texture,
+  type WebGLRenderer,
+} from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { captureSun, vertexShader, fragmentShader } from './lighting.ts'
+import { targets } from './layout.ts'
+
+const files = {
+  art: '/art/room.webp',
+  photo: '/art/photo-in-frame.jpg',
+  note: '/art/note.jpg',
+  paper: '/room/wallpaper-floral.jpg',
+  floor: '/room/floorboards-oak.jpg',
+  cream: '/room/render-cream.jpg',
+  timber: '/room/timber-dark.jpg',
+  rose: '/room/bedspread-rose.jpg',
+  rug: '/room/carpet-brown.jpg',
+  magazine: '/room/magazines.jpg',
+  window: '/room/1a-window.png',
+  outside: '/room/1a-verandah.png',
+}
+type Sheet = keyof typeof files
+type Tint = [number, number, number]
+type Surface = [Sheet, number, Tint?, number?, number?]
+const oak: Surface = ['timber', 4, [1.68, 1.47, 1.22]]
+const black: Surface = ['timber', 4, [0.56, 0.51, 0.54]]
+const gold: Surface = ['cream', 6, [0.74, 0.49, 0.25]]
+const white: Surface = ['cream', 2, [0.99, 0.91, 0.84]]
+const iron: Surface = ['timber', 6, [0.68, 0.61, 0.6]]
+const paper: Surface = ['paper', 1, [1.03, 0.89, 0.78]]
+const fabric: Surface = ['rose', 5, [1.28, 1.17, 1.12], 2.25, 3.8]
+const pi = Math.PI
+
+// Texture coordinates in the approved art. The drawers, trim, atomiser and
+// curtains are independently mapped parts with their own positions and depth.
+type Patch = [number, number, number, number, number?, number?]
+function crop(g: BufferGeometry, [x, y, w, h, skew = 0, slope = 0]: Patch) {
+  const uv = g.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i),
+      v = 1 - uv.getY(i)
+    uv.setXY(
+      i,
+      (x + u * w + v * skew) / 1672,
+      1 - (y + v * h + u * slope) / 941,
+    )
+  }
+  return g
+}
+
+export async function createSet(renderer: WebGLRenderer) {
+  const scene = new Scene()
+  const loader = new TextureLoader()
+  const sheets = new Map<Sheet, Texture>()
+  await Promise.all(
+    (Object.keys(files) as Sheet[]).map(async (key) => {
+      const t = await loader.loadAsync(files[key])
+      t.wrapS = t.wrapT = RepeatWrapping
+      t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+      sheets.set(key, t)
+    }),
+  )
+  const batches = new Map<
+    string,
+    { surface: Surface; parts: BufferGeometry[] }
+  >()
+  function add(
+    g: BufferGeometry,
+    [key, kind, tint = [1, 1, 1], repeatX = 1, repeatY = 1]: Surface,
+    x: number,
+    y: number,
+    z: number,
+    yaw = 0,
+  ) {
+    g.rotateY(yaw)
+    g.translate(x, y, z)
+    const uv = g.getAttribute('uv')
+    const colors = []
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * repeatX, uv.getY(i) * repeatY)
+      colors.push(...tint)
+    }
+    g.setAttribute('tone', new Float32BufferAttribute(colors, 3))
+    const id = key + kind
+    if (!batches.has(id)) batches.set(id, { surface: [key, kind], parts: [] })
+    batches.get(id)?.parts.push(g)
+  }
+  function block(
+    s: Surface,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    yaw = 0,
+  ) {
+    add(new BoxGeometry(w, h, d), s, x, y, z, yaw)
+  }
+  function panel(
+    s: Surface,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    yaw = 0,
+    patch?: Patch,
+  ) {
+    const g = new PlaneGeometry(w, h)
+    add(patch ? crop(g, patch) : g, s, x, y, z, yaw)
+  }
+  function round(
+    s: Surface,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    h = r,
+    d = r,
+  ) {
+    add(new SphereGeometry(1, 18, 12).scale(r, h, d), s, x, y, z)
+  }
+  function pole(
+    s: Surface,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    h: number,
+    rBottom = r,
+  ) {
+    add(new CylinderGeometry(r, rBottom, h, 16), s, x, y, z)
+  }
+  function rod(s: Surface, a: number[], b: number[], r: number) {
+    const from = new Vector3(...a),
+      to = new Vector3(...b),
+      mid = from.clone().lerp(to, 0.5)
+    const geo = new CylinderGeometry(r, r, from.distanceTo(to), 12)
+    geo.rotateX(pi / 2)
+    geo.lookAt(to.sub(from))
+    add(geo, s, mid.x, mid.y, mid.z)
+  }
+  function turned(
+    s: Surface,
+    x: number,
+    y: number,
+    z: number,
+    profile: number[][],
+  ) {
+    add(
+      new LatheGeometry(
+        profile.map(([r, h]) => new Vector2(r, h)),
+        20,
+      ),
+      s,
+      x,
+      y,
+      z,
+    )
+  }
+  function grid(
+    s: Surface,
+    cols: number,
+    rows: number,
+    point: (u: number, v: number) => [number, number, number],
+    patch?: Patch,
+  ) {
+    const g = new PlaneGeometry(1, 1, cols, rows),
+      uv = g.getAttribute('uv')
+    const pos = g.getAttribute('position')
+    for (let i = 0; i < pos.count; i++)
+      pos.setXYZ(i, ...point(uv.getX(i), 1 - uv.getY(i)))
+    g.computeVertexNormals()
+    add(patch ? crop(g, patch) : g, s, 0, 0, 0)
+  }
+
+  // Shell. North wall wraps around an actual open hall doorway.
+  const floor: Surface = ['floor', 3, [0.86, 0.78, 0.65], 2.05, 2.8]
+  add(
+    new PlaneGeometry(5.08, 4.28).rotateX(-pi / 2).rotateY(pi / 2),
+    floor,
+    -0.175,
+    0,
+    2.52,
+  )
+  add(
+    new PlaneGeometry(4.28, 5.08).rotateX(pi / 2),
+    ['cream', 2, [0.84, 0.78, 0.69], 2, 2],
+    -0.175,
+    3.18,
+    2.52,
+  )
+  function wall(
+    x: number,
+    z: number,
+    w: number,
+    yaw: number,
+    low = 0,
+    high = 3.18,
+  ) {
+    panel(
+      ['paper', 1, paper[2], w / 1.51, (high - low) / 1.51],
+      x,
+      (high + low) / 2,
+      z,
+      w,
+      high - low,
+      yaw,
+    )
+  }
+  wall(-2.08, 0, 0.44, 0)
+  wall(0.495, 0, 2.91, 0)
+  wall(-1.41, 0, 0.91, 0, 2.16)
+  wall(-2.3, 2.525, 5.05, pi / 2)
+  wall(-0.175, 5.05, 4.25, pi)
+  wall(1.95, 0.22, 0.44, -pi / 2)
+  wall(1.95, 3.785, 2.53, -pi / 2)
+  wall(1.95, 1.48, 2.08, -pi / 2, 0, 0.84)
+  wall(1.95, 1.48, 2.08, -pi / 2, 2.73)
+  function trim(x: number, z: number, w: number, angle: number, base = true) {
+    const details = [
+      [3.135, 0.09, 0.08],
+      [3.065, 0.069, 0.055],
+      [3.018, 0.022, 0.078],
+      [2.99, 0.032, 0.035],
+    ]
+    if (base)
+      details.push(
+        [0.094, 0.188, 0.044],
+        [0.197, 0.022, 0.061],
+        [0.216, 0.016, 0.035],
+        [0.02, 0.04, 0.058],
+      )
+    for (const [y, h, d] of details) block(white, x, y, z, w, h, d * 2, angle)
+  }
+  trim(0.495, 0, 2.91, 0)
+  trim(-2.08, 0, 0.44, 0)
+  trim(-1.41, 0, 0.9, 0, false)
+  trim(-0.175, 5.05, 4.25, 0)
+  trim(-2.3, 2.525, 5.05, pi / 2)
+  trim(1.95, 2.525, 5.05, pi / 2)
+  for (const [x, z, w, a] of [
+    [0.495, 0, 2.91, 0],
+    [-2.08, 0, 0.44, 0],
+    [-0.175, 5.05, 4.25, 0],
+    [-2.3, 2.525, 5.05, pi / 2],
+    [1.95, 0.22, 0.44, pi / 2],
+    [1.95, 3.785, 2.53, pi / 2],
+  ]) {
+    block(white, x, 1.985, z, w, 0.059, 0.066, a)
+    block(white, x, 2.016, z, w, 0.013, 0.097, a)
+    block(['cream', 2, [0.46, 0.36, 0.24]], x, 1.95, z, w, 0.012, 0.045, a)
+  }
+  // Deep architraves and the hall beyond.
+  for (const x of [-1.888, -0.933]) {
+    block(white, x, 1.096, 0, 0.115, 2.192, 0.185)
+    for (const offset of [-0.042, -0.027, 0.032, 0.05])
+      block(white, x + offset, 1.096, 0.096, 0.011, 2.192, 0.018)
+  }
+  block(white, -1.41, 2.18, 0.015, 1.077, 0.12, 0.16)
+  block(white, -1.41, 2.234, 0.02, 1.14, 0.037, 0.208)
+  const leaf: Surface = ['cream', 2, [0.76, 0.65, 0.5]]
+  block(leaf, -1.83, 1.063, 0.49, 0.056, 2.1, 0.86)
+  for (const z of [0.3, 0.686])
+    for (const y of [0.55, 1.56]) {
+      block(white, -1.794, y, z, 0.024, 0.88, 0.335)
+      block(leaf, -1.78, y, z, 0.013, 0.842, 0.3)
+    }
+  block(black, -1.792, 1, 0.837, 0.026, 0.192, 0.065)
+  rod(gold, [-1.8, 1, 0.837], [-1.715, 1, 0.837], 0.015)
+  round(gold, -1.71, 1, 0.837, 0.035)
+  add(
+    new PlaneGeometry(3.5, 4.8).rotateX(-pi / 2).rotateY(pi / 2),
+    floor,
+    -0.25,
+    -0.002,
+    -1.7,
+  )
+  block(['cream', 2], 0, 3.03, -1.53, 5, 0.04, 3.15)
+  block(oak, 2, 1.5, -1.5, 0.04, 3, 3.05)
+  block(['timber', 4], 0, 1.5, -3.1, 6, 3, 0.06)
+  block(['cream', 2, [0.35, 0.29, 0.29]], -2.3, 1.5, -1.5, 0.04, 3, 3)
+  block(oak, -1.36, 1.23, -2.99, 1.11, 2.46, 0.12)
+  for (let i = 0; i < 4; i++)
+    block(
+      ['cream', 8, [0.97, 0.58, 0.26]],
+      -1.7 + i * 0.223,
+      2.23,
+      -2.92,
+      0.186,
+      0.228,
+      0.03,
+    )
+  for (let i = 0; i < 3; i++)
+    block(
+      ['cream', 8, [0.75, 0.42, 0.21]],
+      -1.18,
+      1.45 - i * 0.226,
+      -2.92,
+      0.133,
+      0.208,
+      0.03,
+    )
+  // A stationary, silhouette-cut photographic stand-in for the officer.
+  const outline = [
+    [184, 139],
+    [189, 84],
+    [201, 58],
+    [227, 50],
+    [257, 60],
+    [269, 85],
+    [254, 145],
+    [246, 158],
+    [263, 192],
+    [268, 275],
+    [264, 300],
+    [284, 388],
+    [297, 425],
+    [292, 446],
+    [275, 454],
+    [275, 422],
+    [267, 396],
+    [268, 488],
+    [245, 661],
+    [254, 710],
+    [285, 730],
+    [299, 750],
+    [288, 756],
+    [204, 749],
+    [201, 724],
+    [190, 727],
+    [204, 774],
+    [198, 782],
+    [142, 775],
+    [131, 751],
+    [129, 681],
+    [145, 544],
+    [121, 508],
+    [125, 421],
+    [139, 401],
+    [120, 334],
+    [113, 270],
+    [119, 204],
+    [138, 175],
+  ]
+  const actor = new BufferGeometry()
+  const pos: number[] = [],
+    uv: number[] = [],
+    index: number[] = []
+  for (const [u, v] of outline) {
+    pos.push((u - 209) * 0.00253, (782 - v) * 0.00253, 0)
+    uv.push(u / 1672, 1 - v / 941)
+  }
+  for (const face of ShapeUtils.triangulateShape(
+    outline.map(([x, y]) => new Vector2(x, y)),
+    [],
+  ))
+    index.push(...face)
+  actor.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  actor.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  actor.deleteAttribute('normal')
+  actor.setIndex(index)
+  actor.computeVertexNormals()
+  add(actor, ['art', 8], targets[0][0], 0, -0.57)
+  // Chest. Each applied face is a separate mesh surface on solid joinery.
+  const varnish: Surface = ['art', 7, [1.02, 0.97, 0.92]]
+  block(oak, 0.51, 0.531, 0.353, 1.491, 0.752, 0.556)
+  block(black, 0.51, 0.524, 0.633, 1.369, 0.74, 0.012)
+  block(oak, 0.51, 0.918, 0.363, 1.53, 0.06, 0.595)
+  block(oak, 0.51, 0.957, 0.369, 1.56, 0.034, 0.628)
+  block(gold, 0.51, 0.932, 0.669, 1.53, 0.005, 0.007)
+  block(oak, 0.51, 0.155, 0.364, 1.51, 0.051, 0.59)
+  panel(
+    varnish,
+    0.51,
+    0.957,
+    0.684,
+    1.56,
+    0.033,
+    0,
+    [786, 524, 627, 11, 0, -24],
+  )
+  for (const x of [-0.191, 1.211]) {
+    for (const z of [0.145, 0.594])
+      turned(oak, x, 0, z, [
+        [0.025, 0],
+        [0.042, 0.008],
+        [0.036, 0.019],
+        [0.056, 0.06],
+        [0.056, 0.086],
+        [0.04, 0.103],
+        [0.05, 0.14],
+      ])
+    block(oak, x, 0.515, 0.634, 0.079, 0.742, 0.053)
+    turned(oak, x, 0.17, 0.645, [
+      [0.046, 0],
+      [0.052, 0.036],
+      [0.041, 0.073],
+      [0.04, 0.63],
+      [0.052, 0.644],
+      [0.04, 0.673],
+      [0.05, 0.727],
+    ])
+  }
+  for (let j = 0; j < 3; j++) {
+    const y = 0.772 - j * 0.234
+    block(oak, 0.51, y, 0.648, 1.31, 0.226, 0.033)
+    panel(varnish, 0.51, y, 0.666, 1.304, 0.223, 0, [
+      827,
+      549 + 94 * j,
+      546,
+      87,
+      0,
+      -21,
+    ])
+    for (const x of [0.135, 0.898]) {
+      round(black, x, y, 0.669, 0.044, 0.044, 0.008)
+      rod(oak, [x, y, 0.669], [x, y, 0.709], 0.018)
+      round(['timber', 6, [0.78, 0.65, 0.58]], x, y, 0.719, 0.037, 0.037, 0.032)
+      round(['timber', 6, [0.75, 0.6, 0.46]], x, y, 0.746, 0.018, 0.018, 0.01)
+    }
+  }
+  // Atomiser. The textured front sits just proud of the amber bottle.
+  turned(gold, -0.096, 0.976, 0.44, [
+    [0.043, 0],
+    [0.05, 0.015],
+    [0.05, 0.168],
+    [0.028, 0.188],
+    [0.026, 0.238],
+    [0.014, 0.246],
+    [0.014, 0.279],
+    [0, 0.28],
+  ])
+  panel(['art', 8], -0.096, 1.08, 0.491, 0.103, 0.208, 0, [781, 391, 43, 90])
+  rod(gold, [-0.095, 1.232, 0.44], [-0.158, 1.215, 0.44], 0.006)
+  round(['rug', 5, [1.8, 1.47, 1]], -0.18, 1.19, 0.44, 0.056, 0.044, 0.045)
+  // Desk photograph is inclined slightly back on its stand.
+  const px = 0.3,
+    py = 1.196,
+    pz = 0.392
+  function mount(
+    s: Surface,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) {
+    add(
+      new BoxGeometry(w, h, d).rotateX(-0.125),
+      s,
+      px + x,
+      py + y + 0.124 * z,
+      pz + z - 0.125 * y,
+    )
+  }
+  mount(black, 0, 0, -0.019, 0.514, 0.429, 0.028)
+  add(
+    new PlaneGeometry(0.487, 0.39).rotateX(-0.125),
+    ['photo', 7, [1.12, 1.09, 1.06]],
+    px,
+    py,
+    pz,
+  )
+  for (const t of [-1, 1]) {
+    mount(gold, 0.249 * t, 0, 0.004, 0.019, 0.436, 0.03)
+    mount(gold, 0, 0.207 * t, 0.004, 0.507, 0.021, 0.03)
+    mount(iron, 0, 0.196 * t, 0.009, 0.485, 0.003, 0.019)
+  }
+  add(new BoxGeometry(0.102, 0.293, 0.012).rotateX(0.58), oak, px, 1.101, 0.282)
+  for (let i = 0; i < 4; i++) {
+    const a = -0.156 + i * 0.103
+    block(white, 1.01, 0.98 + i * 0.014, 0.275, 0.35, 0.013, 0.355, a)
+    add(
+      new PlaneGeometry(0.349, 0.354).rotateX(-pi / 2),
+      ['magazine', 7],
+      1.01,
+      0.987 + i * 0.014,
+      0.275,
+      a,
+    )
+  }
+  add(
+    new PlaneGeometry(0.194, 0.191).rotateX(-pi / 2),
+    ['note', 7, [1.12, 1.11, 1.05]],
+    0.77,
+    0.978,
+    0.532,
+    -0.18,
+  )
+  // Sash and sill. The street is a view beyond the window, behind the balcony.
+  panel(['window', 10], 3.68, 1.56, 1.5, 6.5, 4.7, -pi / 2)
+  for (const z of [0.43, 1.48, 2.53]) {
+    block(white, 1.944, 1.788, z, 0.18, 1.983, 0.102)
+    block(white, 1.845, 1.788, z, 0.029, 1.98, 0.042)
+  }
+  block(white, 1.888, 0.84, 1.48, 0.295, 0.076, 2.28)
+  block(white, 1.92, 0.793, 1.48, 0.147, 0.036, 2.24)
+  block(white, 1.953, 1.682, 1.48, 0.126, 0.061, 2.08)
+  block(white, 1.937, 2.752, 1.48, 0.187, 0.103, 2.24)
+  for (const z of [0.938, 2.012])
+    block(white, 1.93, 1.74, z, 0.044, 1.83, 0.025)
+  for (let j = 0; j < 2; j++) {
+    const origin = j === 0 ? 0.3 : 1.955
+    grid(
+      ['art', 9],
+      64,
+      21,
+      (u, v) => [
+        1.722 + 0.056 * Math.sin(u * 29 + v * 0.86) + 0.021 * Math.cos(u * 57),
+        2.812 - 2.154 * v + 0.023 * Math.cos(u * 29) * v,
+        origin + 0.77 * u + 0.032 * Math.sin(v * 6 + u),
+      ],
+      [1436, 8, 181, 534, 0, 18],
+    )
+  }
+  rod(iron, [1.715, 2.837, 0.24], [1.715, 2.837, 2.78], 0.018)
+  for (const z of [0.2, 2.82]) round(gold, 1.715, 2.837, z, 0.057)
+  // A documented knitted throw, continuous over the mattress sides.
+  const bx = 1.11
+  block(black, bx, 0.39, 3.81, 1.37, 0.144, 2.12)
+  block(white, bx, 0.542, 3.81, 1.353, 0.245, 2.12)
+  for (const z of [2.708, 4.86]) {
+    const height = z > 3 ? 1.39 : 0.986
+    for (const x of [0.427, 1.793]) {
+      pole(iron, x, height * 0.5, z, 0.033, height)
+      for (const y of [0.09, 0.406, height - 0.108, height - 0.035])
+        pole(gold, x, y, z, 0.044, 0.023)
+      round(gold, x, height + 0.024, z, 0.062)
+    }
+    const arch = (t: number) => height - 0.095 - 0.138 * Math.sin(t * pi)
+    for (let i = 0; i < 24; i++) {
+      const u = i / 24,
+        v = (i + 1) / 24
+      rod(
+        iron,
+        [0.427 + 1.366 * u, arch(u), z],
+        [0.427 + 1.366 * v, arch(v), z],
+        0.018,
+      )
+    }
+    rod(iron, [0.42, 0.441, z], [1.8, 0.441, z], 0.024)
+    for (let i = 1; i <= 9; i++) {
+      const t = i / 10,
+        x = 0.427 + 1.366 * t,
+        y = arch(t)
+      pole(iron, x, (y + 0.448) / 2, z, 0.011, y - 0.448)
+      round(gold, x, y - 0.059, z, 0.019, 0.04, 0.019)
+    }
+  }
+  grid(fabric, 112, 92, (u, v) => {
+    const a = (u - 0.5) * 2.365,
+      side = Math.sign(a),
+      fall = Math.max(0, Math.abs(a) - 0.625)
+    const ripple =
+      Math.sin(v * 45 + Math.sin(v * 17) + 0.5 * a) * 0.035 +
+      Math.sin(v * 92 + 1.6 * a) * 0.016
+    const fold =
+      Math.sin(17 * a + 9 * v) +
+      0.5 * Math.sin(33 * a - 16 * v) +
+      0.33 * Math.sin(41 * v + 24 * a)
+    const puff = 0.074 * Math.exp(-((v - 0.72) ** 2) / 0.004)
+    return [
+      bx +
+        side *
+          (Math.min(0.625, Math.abs(a)) +
+            0.093 * (1 - Math.exp(-fall * 17)) +
+            fall * ripple * 2),
+      0.695 +
+        0.016 * fold +
+        puff -
+        fall * 0.91 +
+        0.053 * (1 - Math.exp(-fall * 18)),
+      2.777 + 2.018 * v + 0.017 * Math.cos(19 * a),
+    ]
+  })
+  for (const x of [0.775, 1.435]) {
+    grid(['rose', 5, [1.55, 1.57, 1.51]], 46, 31, (u, v) => {
+      const h = Math.pow(Math.max(0, Math.sin(pi * u) * Math.sin(pi * v)), 0.43)
+      return [
+        x + (u - 0.5) * 0.65,
+        0.697 +
+          h * 0.16 +
+          0.014 * Math.sin(u * 42) * Math.cos(v * 7) +
+          v * 0.078,
+        4.174 + 0.585 * v + 0.033 * Math.sin(pi * u),
+      ]
+    })
+  }
+  // A rag rug with bands and a worn border.
+  add(
+    new PlaneGeometry(1.338, 2.292).rotateX(-pi / 2),
+    ['rug', 3, [1.45, 1.08, 0.92], 1.4, 2.6],
+    -0.428,
+    0.005,
+    2.65,
+  )
+  for (const d of [-1, 1])
+    for (const [width, off] of [
+      [0.032, 0.032],
+      [0.014, 0.077],
+      [0.01, 0.112],
+    ]) {
+      const yarn: Surface = ['rug', 3, [2.56, 2.2, 1.56]]
+      block(
+        yarn,
+        -0.428 + (0.669 - off) * d,
+        0.007,
+        2.65,
+        width,
+        0.003,
+        2.292 - off * 2,
+      )
+      block(
+        yarn,
+        -0.428,
+        0.007,
+        2.65 + (1.146 - off) * d,
+        1.338 - off * 2,
+        0.003,
+        width,
+      )
+    }
+  // Bedside cabinet, worn wardrobe, wooden chair and a framed print.
+  block(oak, 0.077, 0.392, 4.681, 0.496, 0.612, 0.526)
+  block(oak, 0.077, 0.705, 4.681, 0.536, 0.04, 0.565)
+  for (const y of [0.211, 0.405, 0.589]) {
+    block(oak, 0.077, y, 4.407, 0.432, 0.16, 0.028)
+    round(gold, 0.077, y, 4.38, 0.027)
+  }
+  turned(gold, 0.071, 0.725, 4.649, [
+    [0.105, 0],
+    [0.105, 0.02],
+    [0.049, 0.04],
+    [0.022, 0.22],
+    [0.06, 0.26],
+    [0.014, 0.314],
+    [0.012, 0.49],
+  ])
+  pole(
+    ['cream', 8, [1.48, 1.03, 0.6]],
+    0.071,
+    1.188,
+    4.649,
+    0.112,
+    0.236,
+    0.192,
+  )
+  block(black, -1.979, 0.06, 4.155, 0.58, 0.12, 1.355)
+  block(black, 0.077, 0.046, 4.681, 0.46, 0.092, 0.5)
+  block(oak, -1.979, 1.084, 4.155, 0.58, 2.058, 1.355)
+  for (const z of [3.838, 4.474]) {
+    block(black, -1.675, 1.13, z, 0.035, 1.832, 0.603)
+    block(oak, -1.646, 1.13, z, 0.043, 1.81, 0.582)
+    for (const y of [0.742, 1.597])
+      block(
+        ['timber', 4, [1.68, 1.43, 1.28]],
+        -1.619,
+        y,
+        z,
+        0.016,
+        0.752,
+        0.461,
+      )
+    round(gold, -1.582, 1.04, z < 4 ? 4.078 : 4.23, 0.033)
+  }
+  for (const [y, d] of [
+    [0.142, 0.65],
+    [2.13, 0.653],
+    [2.18, 0.696],
+  ])
+    block(oak, -1.979, y, 4.155, d, 0.082, 1.44)
+  block(oak, -1.91, 0.463, 2, 0.508, 0.061, 0.494)
+  for (const z of [1.8, 2.2]) {
+    for (const x of [-2.112, -1.708])
+      pole(oak, x, 0.231, z, 0.023, 0.462, 0.015)
+    pole(oak, -2.112, 0.733, z, 0.021, 0.54)
+    round(oak, -2.112, 1.012, z, 0.028)
+  }
+  for (let i = -2; i <= 2; i++)
+    pole(oak, -2.114, 0.697, 2 + i * 0.067, 0.01, 0.462)
+  block(oak, -2.112, 0.935, 2, 0.036, 0.103, 0.409)
+  block(oak, -2.25, 1.63, 2.14, 0.074, 0.579, 0.746)
+  panel(['outside', 7], -2.21, 1.63, 2.14, 0.648, 0.491, pi / 2)
+
+  const uniforms = {
+    sunDepth: { value: null as Texture | null },
+    sunMatrix: { value: new Matrix4() },
+  }
+  const nonCasters: Mesh[] = []
+  for (const {
+    surface: [key, kind],
+    parts,
+  } of batches.values()) {
+    const geo = mergeGeometries(parts)
+    for (const part of parts) part.dispose()
+    const mat = new ShaderMaterial({
+      uniforms: {
+        ...uniforms,
+        surface: { value: sheets.get(key) },
+        kind: { value: kind },
+      },
+      vertexShader,
+      fragmentShader,
+      side: DoubleSide,
+    })
+    const batch = new Mesh(geo, mat)
+    scene.add(batch)
+    if (kind >= 9) {
+      batch.visible = false
+      nonCasters.push(batch)
+    }
+  }
+  const sun = captureSun(renderer, scene)
+  uniforms.sunDepth.value = sun.target.depthTexture
+  uniforms.sunMatrix.value = sun.uniforms.sunMatrix.value
+  for (const mesh of nonCasters) mesh.visible = true
+  return {
+    scene,
+    dispose() {
+      for (const t of sheets.values()) t.dispose()
+      for (const obj of scene.children)
+        if (obj instanceof Mesh) {
+          obj.geometry.dispose()
+          obj.material.dispose()
+        }
+      sun.target.dispose()
+    },
+  }
+}
