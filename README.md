@@ -4,11 +4,11 @@ A browser detective game set in St Kilda in 1994. [AGENTS.md](AGENTS.md) holds t
 
 ## What runs today
 
-Walk around Room 1A as Miller. Examine the photo and note, talk to Moretti and reopen the case file. Evidence survives a reload. The walk ends at the hall and balcony thresholds. The French doors stand slightly open onto the shared verandah. The deck and railing are geometry, with an imagined view of Grey Street behind them. The entrance artwork and conversation portrait are stills. Moretti is a stationary photographic cutout in the hall. The bed is empty for this environment test. The rest of the Lodge, animated cast and later chapters remain outside this build.
+Enter Room 1A as Miller facing Crystal Beckham on the bed. Examine the syringe, rubber tie and left temple, then ask Moretti who has moved her. The photograph and note are on the dresser. Evidence survives a reload. The walk ends at the hall and balcony thresholds. The French doors stand slightly open onto the shared verandah. The deck and railing are geometry, with an imagined view of Grey Street behind them. The entrance artwork and conversation portrait are stills. Moretti is a stationary photographic cutout in the hall. Crystal is a stationary 3D character. The bedside inspection uses stills rendered from the same model. The rest of the Lodge, animated cast and later chapters remain outside this build.
 
-- **Desktop** — WASD to walk, arrow keys or drag to look, E to focus on evidence, F to examine, Q for Moretti, N for the case file and Escape to return or pause. Home restores the starting view. Tab and Enter operate buttons.
-- **Touch** — move with the left stick and swipe right to look right, left to look left, up to look up and down to look down. Tap a clue or use Next clue and Examine. The pause menu can return to the dresser.
-- **Fallback** — if WebGL 2 is unavailable the original still lets players swipe, use the arrows or click the evidence. The photo inspector also has a static print fallback.
+- **Desktop** — WASD to walk, arrow keys or drag to look, E to focus on evidence, F to examine, Q for Moretti, N for the case file and Escape to return or pause. Home faces the dresser. Use the number keys to choose an observation. Tab and Enter operate buttons.
+- **Touch** — move with the left stick and swipe right to look right, left to look left, up to look up and down to look down. Tap Crystal or use Next clue and Examine. The pause menu can return to the dresser.
+- **Fallback** — if WebGL 2 is unavailable players can swipe between views of the bed and dresser, use the arrows or click the evidence. The photo inspector also has a static print fallback.
 
 The set is built from geometry in metres with separate collision bounds. The renderer batches by texture and surface response, captures the static sunlight depth once, caps resolution and stops requesting frames when idle. The room uses the original wallpaper, timber, floor, bedspread, plaster, rug, magazine and framed verandah photograph. The approved art supplies UV patches on individual surfaces. The whole room image is only displayed as a fallback.
 
@@ -19,6 +19,8 @@ Use Node 24 and npm. Run `npm ci`, then `npm run dev`. The app root is `game/`. 
 ## Recovery and provenance
 
 All 375 tracked paths from [f42d3a7](https://github.com/cre8tivoz/paradiselodge/commit/f42d3a7f46b29df0a2ebe94d9666cc5ee4cb7d7d) are preserved under `archive/v1`. To check identical files, permissions and symlinks, compare `git rev-parse HEAD:archive/v1` with `ca2a5892dbbfba82b159696eebba792b7d8b3c3f`. The original commit remains available in Git history. Untracked files, local caches and hosted services are outside this snapshot.
+
+Crystal uses the original head mesh, face atlas and dress print with a new reclining body, hair and clothing. The bedside clues come from the earlier game catalogue. The dialogue and descriptions are draft game text.
 
 The game reuses the original photograph and note textures, case file, event system, dialogue runner and save logic. The previous scene scripts, goals, models, audio and build configuration stay in the archive for selective recovery. V2 uses a separate save key. Visual references were supplied or created for this project. Fonts and Three.js have licence files in `game/public/`.
 

@@ -116,3 +116,18 @@ test('the French doors are approachable between the curtains at the foot of the 
   move(p, -2, 0)
   assert.ok(p.x < 0)
 })
+
+test('Crystal’s observations are independent, survive reloading and unlock Moretti’s response', () => {
+  const file = new CaseFile()
+  file.file('needle', '1a.needle')
+  file.file('sling', '1a.sling')
+  file.file('temple', '1a.temple')
+  assert.equal(file.file('needle', '1a.needle'), undefined)
+  assert.deepEqual(file.listIds(), ['needle', 'sling', 'temple'])
+  const restored = new CaseFile()
+  for (const id of file.listIds()) restored.file(id, 'prior_save')
+  const runner = new DialogueRunner()
+  runner.start(atDresser(restored))
+  runner.choose('bed')
+  assert.match(runner.current.line, /temple/)
+})

@@ -32,6 +32,7 @@ body {
     sans-serif;
 }
 button {
+  -webkit-tap-highlight-color: transparent;
   cursor: pointer;
   color: inherit;
   font: inherit;
@@ -1131,5 +1132,27 @@ kbd {
 @media (max-height: 480px) {
   #title #mode {
     margin-bottom: 0.35rem;
+  }
+}
+
+.bed-shot {
+  display: block;
+  width: 100%;
+  max-height: 66vh;
+  object-fit: contain;
+  box-shadow: 0 14px 48px #0007;
+}
+@media (max-aspect-ratio: 1/1) {
+  .bed-shot {
+    margin: 0 auto 1.5em;
+    max-height: 32vh;
+  }
+  .bedside .sheet {
+    padding-top: 3em;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .bedside .sheet {
+    padding-right: 48px;
   }
 }

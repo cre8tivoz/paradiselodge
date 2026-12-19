@@ -1,3 +1,4 @@
+import { loadHead, placeCrystal } from './crystal.ts'
 import {
   Matrix4,
   ShapeUtils,
@@ -24,6 +25,8 @@ import { captureSun, vertexShader, fragmentShader } from './lighting.ts'
 import { targets } from './layout.ts'
 
 const files = {
+  face: '/room/crystal-face.jpg',
+  dress: '/room/crystal-dress.jpg',
   art: '/art/room.webp',
   photo: '/art/photo-in-frame.jpg',
   note: '/art/note.jpg',
@@ -39,7 +42,7 @@ const files = {
 }
 type Sheet = keyof typeof files
 type Tint = [number, number, number]
-type Surface = [Sheet, number, Tint?, number?, number?]
+export type Surface = [Sheet, number, Tint?, number?, number?]
 const oak: Surface = ['timber', 4, [1.68, 1.47, 1.22]]
 const black: Surface = ['timber', 4, [0.56, 0.51, 0.54]]
 const gold: Surface = ['cream', 6, [0.74, 0.49, 0.25]]
@@ -70,14 +73,17 @@ export async function createSet(renderer: WebGLRenderer) {
   const scene = new Scene()
   const loader = new TextureLoader()
   const sheets = new Map<Sheet, Texture>()
-  await Promise.all(
-    (Object.keys(files) as Sheet[]).map(async (key) => {
-      const t = await loader.loadAsync(files[key])
-      t.wrapS = t.wrapT = RepeatWrapping
-      t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
-      sheets.set(key, t)
-    }),
-  )
+  const [head] = await Promise.all([
+    loadHead(),
+    Promise.all(
+      (Object.keys(files) as Sheet[]).map(async (key) => {
+        const t = await loader.loadAsync(files[key])
+        t.wrapS = t.wrapT = RepeatWrapping
+        t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+        sheets.set(key, t)
+      }),
+    ),
+  ])
   const batches = new Map<
     string,
     { surface: Surface; parts: BufferGeometry[] }
@@ -660,8 +666,8 @@ export async function createSet(renderer: WebGLRenderer) {
   for (const z of [0.2, 2.82]) round(gold, 1.715, 2.837, z, 0.057)
   // A documented knitted throw, continuous over the mattress sides.
   const bx = 1.11
-  block(black, bx, 0.39, 3.81, 1.37, 0.144, 2.12)
-  block(white, bx, 0.542, 3.81, 1.353, 0.245, 2.12)
+  block(black, bx, 0.39, 3.81, 1.35, 0.144, 2.07)
+  block(white, bx, 0.542, 3.81, 1.335, 0.245, 2.025)
   for (const z of [2.708, 4.86]) {
     const height = z > 3 ? 1.39 : 0.986
     for (const x of [0.427, 1.793]) {
@@ -701,34 +707,44 @@ export async function createSet(renderer: WebGLRenderer) {
       Math.sin(17 * a + 9 * v) +
       0.5 * Math.sin(33 * a - 16 * v) +
       0.33 * Math.sin(41 * v + 24 * a)
-    const puff = 0.074 * Math.exp(-((v - 0.72) ** 2) / 0.004)
+    const puff = 0.013 * Math.exp(-((v - 0.72) ** 2) / 0.004)
     return [
       bx +
         side *
           (Math.min(0.625, Math.abs(a)) +
-            0.093 * (1 - Math.exp(-fall * 17)) +
-            fall * ripple * 2),
+            0.107 * (1 - Math.exp(-fall * 18)) +
+            fall * ripple * 1.45),
       0.695 +
-        0.016 * fold +
+        0.006 * fold +
+        0.011 * Math.exp(-((a / 0.49) ** 4)) +
         puff -
         fall * 0.91 +
         0.053 * (1 - Math.exp(-fall * 18)),
       2.777 + 2.018 * v + 0.017 * Math.cos(19 * a),
     ]
   })
-  for (const x of [0.775, 1.435]) {
-    grid(['rose', 5, [1.55, 1.57, 1.51]], 46, 31, (u, v) => {
+  for (const x of [1.06]) {
+    grid(['rose', 5, [1.55, 1.57, 1.51]], 68, 38, (u, v) => {
       const h = Math.pow(Math.max(0, Math.sin(pi * u) * Math.sin(pi * v)), 0.43)
       return [
-        x + (u - 0.5) * 0.65,
-        0.697 +
-          h * 0.16 +
-          0.014 * Math.sin(u * 42) * Math.cos(v * 7) +
-          v * 0.078,
-        4.174 + 0.585 * v + 0.033 * Math.sin(pi * u),
+        x + (u - 0.5) * 0.89,
+        0.681 +
+          h *
+            (0.124 -
+              0.067 *
+                Math.exp(
+                  -(
+                    ((x + (u - 0.5) * 0.89 - 1.025) / 0.163) ** 2 +
+                    ((v - 0.52) / 0.32) ** 2
+                  ),
+                )) +
+          0.006 * Math.sin(u * 42) * Math.cos(v * 7) +
+          v * 0.045,
+        4.246 + 0.537 * v + 0.033 * Math.sin(pi * u),
       ]
     })
   }
+  placeCrystal(add, head)
   // A rag rug with bands and a worn border.
   add(
     new PlaneGeometry(1.338, 2.292).rotateX(-pi / 2),
@@ -850,8 +866,9 @@ export async function createSet(renderer: WebGLRenderer) {
       forceSinglePass: true,
     })
     const batch = new Mesh(geo, mat)
+    if (kind === 13 || kind === 14) batch.userData.crystal = true
     scene.add(batch)
-    if (kind >= 9) {
+    if (kind >= 9 && kind <= 12) {
       batch.visible = false
       nonCasters.push(batch)
     }

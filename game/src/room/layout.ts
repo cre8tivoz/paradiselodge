@@ -19,11 +19,14 @@ export interface Pose {
   pitch: number
 }
 export const startPose: Pose = { x: -0.24, z: 3.24, yaw: -0.068, pitch: -0.176 }
+export const bedside = { x: -1.17, z: 2.26, yaw: -2.2, pitch: -0.226 }
+export const bedTarget = 3
 export const eye = 1.46
 export const targets = [
   [-1.58, 1.42, -0.57],
   [0.3, 1.195, 0.392],
   [0.77, 0.99, 0.532],
+  [0.776, 0.819, 4.0],
 ]
 export const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(max, x))
@@ -45,7 +48,7 @@ export function move(p: Pose, side: number, forward: number) {
   }
 }
 
-// The player and the three interaction targets are above the low furniture.
+// The player and the interaction targets are above the low furniture.
 // Clip the line segment in plan against the tall solids, including both jambs.
 const occluders = [door, [-2.3, -1.823, -0.1, 0.1], [-0.986, 1.95, -0.1, 0.1]]
 export function hasSightLine(p: Pick<Pose, 'x' | 'z'>, id: number) {

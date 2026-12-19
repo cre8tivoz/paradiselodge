@@ -1,5 +1,11 @@
 import { CaseFile } from './case/casefile.ts'
-import { frame, note } from './case/evidence.ts'
+import { bedTarget } from './room/layout.ts'
+import {
+  bedsideEvidence,
+  frame,
+  note,
+  type EvidenceDef,
+} from './case/evidence.ts'
 import { Save } from './core/save.ts'
 import { atDresser } from './dialogue/moretti.ts'
 import { DialogueRunner } from './dialogue/runner.ts'
@@ -12,6 +18,11 @@ const file = new CaseFile(),
   save = new Save(),
   dialogue = new DialogueRunner()
 for (const id of save.read()?.evidence ?? []) file.file(id, 'prior_save')
+const bedImage = '/room/bed-wide.webp'
+const dresserImage = room.getAttribute('src')!
+const dresserAlt = room.alt
+const bedAlt =
+  'Crystal Beckham lies on the bed in a cream floral dress. A lamp is lit beside her.'
 const items = [
   { name: 'Constable Moretti', x: 0.123, y: 0.332, width: 0.071, height: 0.38 },
   {
@@ -30,6 +41,7 @@ const items = [
     height: 0.05,
     evidence: note,
   },
+  { name: 'Crystal Beckham', x: 0.572, y: 0.538, width: 0.234, height: 0.132 },
 ]
 let active = 1,
   backFocus: HTMLElement | null = null
@@ -46,7 +58,7 @@ function fallback() {
   el('tips').innerHTML = tips
   el('touchwords').textContent = 'Swipe to look around'
   el('pad').removeAttribute('aria-label')
-  active = 1
+  active = active === bedTarget ? bedTarget : 1
   aim()
 }
 function track(id: number, x: number, y: number) {
@@ -90,7 +102,7 @@ async function prepare() {
 async function load() {
   const images = [
     room,
-    ...['/art/lodge.webp', frame.image, note.image].map((src) => {
+    ...['/art/lodge.webp', frame.image, note.image, bedImage].map((src) => {
       const img = new Image()
       img.src = src
       return img
@@ -104,7 +116,7 @@ async function load() {
           p.then(() => {
             el('load').firstElementChild?.setAttribute(
               'style',
-              'width:' + ++count * (100 / 6) + '%',
+              'width:' + ++count * (100 / 7) + '%',
             )
           }),
       ),
@@ -121,8 +133,8 @@ void load()
 function start() {
   el('title').hidden = true
   game.inert = false
-  if (!live) active = 1
-  live?.reset()
+  if (!live) active = bedTarget
+  live?.faceBed()
   live?.pause(false)
   aim()
   el('aim').focus({ preventScroll: true })
@@ -130,6 +142,10 @@ function start() {
 // Preserve the illustrated investigation when WebGL is unavailable.
 function aim() {
   if (live) return
+  const bed = active === bedTarget
+  const src = bed ? bedImage : dresserImage
+  if (room.getAttribute('src') !== src) room.src = src
+  room.alt = bed ? bedAlt : dresserAlt
   track(active, 0, 0)
   const w = innerWidth,
     h = innerHeight,
@@ -156,10 +172,12 @@ function aim() {
 function change(d: number) {
   if (live) {
     if (active < 0) return live.reset()
-    if (active === 2 && d === 1) return live.face(1)
+    if (active === bedTarget && d === 1) return live.reset()
+    if (active === 2 && d === 1) return live.faceBed()
     return live.face((active + items.length + d) % items.length)
   }
-  active = (active + items.length + d) % items.length
+  const order = [0, bedTarget, 1, 2]
+  active = order[(order.indexOf(active) + order.length + d) % order.length]
   aim()
 }
 function clearModel() {
@@ -197,15 +215,55 @@ const btn = (n: number, label: string, action: string) =>
   '</span>' +
   label +
   '<svg><use href="#right"/></svg></button>'
-function act() {
-  if (active < 0) return live?.reset()
-  const e = items[active].evidence
-  if (!e) return talk()
+function record(e: EvidenceDef) {
   file.file(e.id, '1a.' + e.id)
   save.write({
     ...(save.read() ?? { version: 1, current: 'scene1', completed: [] }),
     evidence: file.listIds(),
   })
+}
+
+function examineBed(detail?: EvidenceDef) {
+  if (detail) record(detail)
+  const count = bedsideEvidence.filter((e) => file.has(e.id)).length
+  const view = detail ?? {
+    image: bedImage,
+    alt: bedAlt,
+    label: 'Crystal Beckham',
+    examine: 'Still in her shoes. On top of the bedspread.',
+  }
+  const options = detail
+    ? btn(1, 'Examine another detail', 'bed') +
+      btn(2, 'Ask Moretti', 'talk') +
+      btn(3, 'Open case file', 'casefile')
+    : bedsideEvidence
+        .map((e, i) =>
+          btn(i + 1, e.label + (file.has(e.id) ? '  ✓' : ''), 'bed-' + e.id),
+        )
+        .join('') + btn(4, 'Look at the dresser', 'dresser')
+  panel(
+    'inspect bedside',
+    '<section class="sheet"><img class="bed-shot" alt="' +
+      view.alt +
+      '" src="' +
+      view.image +
+      '"><div><div class="small">Room 1A &nbsp; / &nbsp; ' +
+      count +
+      ' of 3 recorded</div><h2>' +
+      view.label +
+      '</h2><p>' +
+      view.examine +
+      '</p>' +
+      options +
+      '</div></section>',
+  )
+}
+function act() {
+  if (active < 0) return live?.reset()
+  if (active === bedTarget) return examineBed()
+  const e = items[active].evidence
+  if (!e) return talk()
+  record(e)
   const photo =
     '<img class="exhibit" alt="' + e.alt + '" src="' + e.image + '">'
   const viewer =
@@ -293,7 +351,7 @@ function pauseGame() {
     '',
     '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>Paused</h2><p>' +
       (live
-        ? 'Walk with WASD or the stick. Drag or use arrow keys to look. Press E to focus on evidence and Home to return to the starting view.'
+        ? 'Walk with WASD or the stick. Drag or use arrow keys to look. Press E to focus on evidence and Home to face the dresser.'
         : 'Illustrated mode. Look left or right with the arrows or a swipe.') +
       ' Press F to examine, Q to talk and N for the case file.</p>' +
       btn(1, 'Resume', 'dismiss') +
@@ -310,6 +368,15 @@ const actions: Record<string, () => void> = {
   act,
   pauseGame,
   dismiss,
+  bed: () => examineBed(),
+  dresser() {
+    dismiss()
+    if (live) live.reset()
+    else {
+      active = 1
+      aim()
+    }
+  },
   previous: () => change(-1),
   next: () => change(1),
   left: () => inspection?.turn(-0.35),
@@ -331,7 +398,9 @@ document.addEventListener('click', (event) => {
   const action = (event.target as Element).closest<HTMLElement>('button')
     ?.dataset.action
   if (!action) return
-  if (action.startsWith('choose-')) dialogue.choose(action.slice(7))
+  if (action.startsWith('bed-'))
+    examineBed(bedsideEvidence.find((e) => 'bed-' + e.id === action))
+  else if (action.startsWith('choose-')) dialogue.choose(action.slice(7))
   else actions[action]?.()
 })
 window.onresize = aim
@@ -404,7 +473,10 @@ game.onpointerup = (e) => {
     x = (e.clientX - b.left) / b.width,
     y = (e.clientY - b.top) / b.height
   const i = items.findIndex(
-    (a) => Math.abs(a.x - x) < a.width && Math.abs(a.y - y) < a.height,
+    (a, i) =>
+      (i === bedTarget) === (active === bedTarget) &&
+      Math.abs(a.x - x) < a.width &&
+      Math.abs(a.y - y) < a.height,
   )
   if (i >= 0) {
     active = i
