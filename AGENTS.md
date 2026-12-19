@@ -8,6 +8,8 @@ A short first-person browser investigation in St Kilda, Melbourne, starting 26 F
 
 ## The look
 
+The author approved the walkable Room 1A in [56884b7](https://github.com/cre8tivoz/paradiselodge/commit/56884b72b1cf7e9e8422a72cbb1388a896d26931) as the visual reference for Chapter One. Preserve its lighting, materials, French doors and touch direction. Swiping right turns Miller right. Build the remaining Chapter One scenes to this standard, then polish the whole chapter together.
+
 Use the approved images in `game/public/art/` as the visual targets.
 
 - `lodge.webp` sets the silhouette, depth from the street, gate, garden, worn marble approach and failing iron verandahs of a once grand, almost Gothic Victorian mansion. Keep the neon local to the entrance.
