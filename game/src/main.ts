@@ -394,7 +394,8 @@ game.onpointerup = (e) => {
   down = undefined
   if (Math.abs(dx) > 32) {
     blockClick = true
-    change(dx < 0 ? 1 : -1)
+    const right = e.pointerType === 'touch' ? dx > 0 : dx < 0
+    change(right ? 1 : -1)
     e.preventDefault()
     return
   }
@@ -421,6 +422,20 @@ game.addEventListener(
     blockClick = false
   },
   true,
+)
+// Stop browser kinetic scrolling from consuming the next tap after a swipe.
+game.addEventListener(
+  'touchmove',
+  (event) => {
+    if (
+      !live &&
+      down !== undefined &&
+      event.cancelable &&
+      Math.abs(event.touches[0].clientX - down) > 10
+    )
+      event.preventDefault()
+  },
+  { passive: false },
 )
 game.onpointercancel = () => (down = undefined)
 aim()

@@ -9,6 +9,8 @@ export const obstacles = [
   [-0.18, 0.35, 4.36, 4.99], // bedside table
   [-2.3, -1.62, 3.38, 4.92], // wardrobe
   [-2.19, -1.638, 1.74, 2.26], // chair
+  [1.65, 1.95, 0.25, 0.81], // curtains flanking the French doors
+  [1.65, 1.95, 2.1, 2.66],
 ]
 export interface Pose {
   x: number

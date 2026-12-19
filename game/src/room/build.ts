@@ -34,7 +34,7 @@ const files = {
   rose: '/room/bedspread-rose.jpg',
   rug: '/room/carpet-brown.jpg',
   magazine: '/room/magazines.jpg',
-  window: '/room/1a-window.png',
+  street: '/room/grey-street.webp',
   outside: '/room/1a-verandah.png',
 }
 type Sheet = keyof typeof files
@@ -234,7 +234,6 @@ export async function createSet(renderer: WebGLRenderer) {
   wall(-0.175, 5.05, 4.25, pi)
   wall(1.95, 0.22, 0.44, -pi / 2)
   wall(1.95, 3.785, 2.53, -pi / 2)
-  wall(1.95, 1.48, 2.08, -pi / 2, 0, 0.84)
   wall(1.95, 1.48, 2.08, -pi / 2, 2.73)
   function trim(x: number, z: number, w: number, angle: number, base = true) {
     const details = [
@@ -257,7 +256,9 @@ export async function createSet(renderer: WebGLRenderer) {
   trim(-1.41, 0, 0.9, 0, false)
   trim(-0.175, 5.05, 4.25, 0)
   trim(-2.3, 2.525, 5.05, pi / 2)
-  trim(1.95, 2.525, 5.05, pi / 2)
+  trim(1.95, 0.22, 0.44, pi / 2)
+  trim(1.95, 1.48, 2.08, pi / 2, false)
+  trim(1.95, 3.785, 2.53, pi / 2)
   for (const [x, z, w, a] of [
     [0.495, 0, 2.91, 0],
     [-2.08, 0, 0.44, 0],
@@ -508,28 +509,149 @@ export async function createSet(renderer: WebGLRenderer) {
     0.532,
     -0.18,
   )
-  // Sash and sill. The street is a view beyond the window, behind the balcony.
-  panel(['window', 10], 3.68, 1.56, 1.5, 6.5, 4.7, -pi / 2)
-  for (const z of [0.43, 1.48, 2.53]) {
-    block(white, 1.944, 1.788, z, 0.18, 1.983, 0.102)
-    block(white, 1.845, 1.788, z, 0.029, 1.98, 0.042)
+  // The pair of French doors is cracked open outwards. Nothing crosses the
+  // approach from the room, and the narrow gap stops at the threshold.
+  const enamel: Surface = ['cream', 2, [0.89, 0.81, 0.64], 1.2, 2.4]
+  const glazing: Surface = ['cream', 11]
+  for (const z of [0.435, 2.525]) {
+    block(enamel, 1.97, 1.373, z, 0.232, 2.746, 0.116)
+    for (const offset of [-0.048, -0.029, 0.027, 0.05])
+      block(white, 1.843, 1.373, z + offset, 0.022, 2.746, 0.013)
+    block(white, 1.947, 0.13, z, 0.25, 0.26, 0.143)
   }
-  block(white, 1.888, 0.84, 1.48, 0.295, 0.076, 2.28)
-  block(white, 1.92, 0.793, 1.48, 0.147, 0.036, 2.24)
-  block(white, 1.953, 1.682, 1.48, 0.126, 0.061, 2.08)
+  block(oak, 1.981, 0.019, 1.48, 0.29, 0.038, 1.99)
+  block(gold, 1.875, 0.041, 1.48, 0.028, 0.006, 1.99)
   block(white, 1.937, 2.752, 1.48, 0.187, 0.103, 2.24)
-  for (const z of [0.938, 2.012])
-    block(white, 1.93, 1.74, z, 0.044, 1.83, 0.025)
+  block(white, 1.943, 2.366, 1.48, 0.171, 0.082, 2.02)
+  block(enamel, 1.879, 2.395, 1.48, 0.069, 0.022, 2.02)
+  for (const z of [0.99, 1.48, 1.97])
+    block(white, 1.971, 2.555, z, 0.042, 0.299, 0.026)
+  panel(glazing, 1.97, 2.555, 1.48, 1.98, 0.294, -pi / 2)
+  for (const side of [1, -1]) {
+    const angle = side * (side === 1 ? 0.17 : 0.51)
+    const hinge = 1.48 - side * 0.987
+    function at(u: number, y: number, depth = 0): [number, number, number] {
+      return [
+        2.012 + side * u * Math.sin(angle) - depth * Math.cos(angle),
+        y,
+        hinge + side * u * Math.cos(angle) + depth * Math.sin(angle),
+      ]
+    }
+    function piece(
+      s: Surface,
+      u: number,
+      y: number,
+      w: number,
+      h: number,
+      d: number,
+      depth = 0,
+    ) {
+      block(s, ...at(u, y, depth), d, h, w, angle)
+    }
+    // Stiles, kick rail, two fielded lower panels and six lights.
+    for (const u of [0.052, 0.932]) piece(enamel, u, 1.184, 0.104, 2.272, 0.058)
+    for (const [y, h] of [
+      [0.129, 0.162],
+      [0.683, 0.114],
+      [2.271, 0.098],
+    ])
+      piece(enamel, 0.492, y, 0.78, h, 0.058)
+    piece(enamel, 0.492, 0.418, 0.78, 0.416, 0.024)
+    piece(white, 0.492, 0.418, 0.045, 0.416, 0.055)
+    for (const u of [0.286, 0.698]) {
+      piece(white, u, 0.418, 0.32, 0.364, 0.049)
+      piece(enamel, u, 0.418, 0.286, 0.329, 0.062)
+    }
+    for (const u of [0.109, 0.492, 0.875])
+      piece(white, u, 1.481, 0.026, 1.482, 0.044)
+    for (const y of [0.75, 1.229, 1.722, 2.211])
+      piece(white, 0.492, y, 0.78, 0.027, 0.044)
+    panel(glazing, ...at(0.492, 1.481), 0.777, 1.482, angle - pi / 2)
+    for (const y of [0.285, 1.14, 2.08])
+      pole(gold, ...at(0.014, y, -0.03), 0.009, 0.097)
+    piece(black, 0.927, 1.041, 0.062, 0.225, 0.009, 0.034)
+    piece(gold, 0.927, 1.041, 0.054, 0.213, 0.011, 0.04)
+    round(black, ...at(0.927, 0.994, 0.048), 0.008, 0.014, 0.008)
+    rod(gold, at(0.927, 1.079, 0.042), at(0.927, 1.079, 0.097), 0.014)
+    round(gold, ...at(0.927, 1.079, 0.11), 0.035)
+  }
+
+  // Recessed verandah with a separate timber deck, columns and iron scrolls.
+  // The distant view wraps around the front so it also covers oblique views.
+  grid(['street', 10], 64, 10, (u, v) => {
+    const a = (u - 0.5) * pi
+    return [
+      1.95 + 11.5 * Math.cos(a),
+      8.68 - 14.45 * v + 2.25 * (1 - 2 * v) ** 7,
+      1.48 + 11.5 * Math.sin(a),
+    ]
+  })
+  const deck: Surface = ['floor', 3, [1.1, 0.98, 0.88], 4.7, 1.1]
+  add(
+    new PlaneGeometry(11, 1.945).rotateX(-pi / 2).rotateY(pi / 2),
+    deck,
+    2.92,
+    -0.04,
+    1.48,
+  )
+  block(
+    ['timber', 12, [1.28, 1.04, 0.8], 1, 8],
+    2.93,
+    3.14,
+    1.48,
+    1.99,
+    0.12,
+    11,
+  )
+  const rail: Surface = ['timber', 4, [0.47, 0.49, 0.44]]
+  block(rail, 3.807, 2.98, 1.48, 0.17, 0.22, 11)
+  block(iron, 3.802, 2.86, 1.48, 0.205, 0.034, 11)
+  for (const y of [0.085, 0.21, 0.853, 0.983])
+    block(rail, 3.738, y, 1.48, 0.044, 0.033, 10.8)
+  block(iron, 3.738, 1.025, 1.48, 0.091, 0.06, 10.8)
+  for (let j = -3; j <= 3; j++) {
+    const z = 1.48 + j * 1.8 + 0.9
+    pole(iron, 3.738, 1.514, z, 0.039, 3.14, 0.058)
+    for (const y of [0.11, 0.32, 0.956, 1.102, 2.73, 2.91])
+      pole(iron, 3.738, y, z, 0.078, 0.058)
+  }
+  // Each openwork baluster is built from low-poly tubes, batched with the rail.
+  for (let j = -18; j < 18; j++) {
+    const z = 1.48 + (j + 0.5) * 0.3
+    block(rail, 3.738, 0.53, z, 0.021, 0.88, 0.023)
+    if (Math.abs(j) > 10) continue
+    for (const y of [0.154, 0.535, 0.915])
+      add(
+        new SphereGeometry(1, 8, 5).scale(0.025, 0.047, 0.036),
+        iron,
+        3.738,
+        y,
+        z,
+      )
+    for (const a of [-1, 1])
+      for (const b of [-1, 1]) {
+        grid(iron, 12, 5, (u, v) => {
+          const t = 4.72 * u,
+            r = 0.012 + 0.138 * u
+          const lateral = 0.01 * Math.sin(v * 2 * pi)
+          return [
+            3.738 + 0.01 * Math.cos(v * 2 * pi),
+            0.535 + a * (0.166 + (1.095 * r + lateral) * Math.cos(t)),
+            z + b * (0.075 + (0.79 * r + lateral) * Math.sin(t)),
+          ]
+        })
+      }
+  }
   for (let j = 0; j < 2; j++) {
-    const origin = j === 0 ? 0.3 : 1.955
+    const origin = j === 0 ? 0.278 : 2.13
     grid(
       ['art', 9],
       64,
       21,
       (u, v) => [
         1.722 + 0.056 * Math.sin(u * 29 + v * 0.86) + 0.021 * Math.cos(u * 57),
-        2.812 - 2.154 * v + 0.023 * Math.cos(u * 29) * v,
-        origin + 0.77 * u + 0.032 * Math.sin(v * 6 + u),
+        2.812 - 2.68 * v + 0.023 * Math.cos(u * 29) * v,
+        origin + 0.5 * u + 0.032 * Math.sin(v * 6 + u),
       ],
       [1436, 8, 181, 534, 0, 18],
     )
@@ -723,6 +845,9 @@ export async function createSet(renderer: WebGLRenderer) {
       vertexShader,
       fragmentShader,
       side: DoubleSide,
+      transparent: kind === 11,
+      depthWrite: kind !== 11,
+      forceSinglePass: true,
     })
     const batch = new Mesh(geo, mat)
     scene.add(batch)

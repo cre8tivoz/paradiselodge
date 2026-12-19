@@ -102,3 +102,17 @@ test('the open door and jambs occlude the officer and clues behind them', () => 
   assert.equal(hasSightLine({ x: -1.36, z: 0.66 }, 0), true)
   for (const i of [0, 1, 2]) assert.equal(hasSightLine(startPose, i), true)
 })
+
+test('the French doors are approachable between the curtains at the foot of the bed', () => {
+  const p = { ...startPose, yaw: 0 }
+  move(p, 0, 1.76)
+  move(p, 4, 0)
+  assert.equal(p.x, 1.7)
+  assert.ok(Math.abs(p.z - 1.48) < 0.001)
+  move(p, 0, 1.25)
+  assert.ok(p.z > 0.98)
+  move(p, 0, -2)
+  assert.ok(p.z < 1.93)
+  move(p, -2, 0)
+  assert.ok(p.x < 0)
+})

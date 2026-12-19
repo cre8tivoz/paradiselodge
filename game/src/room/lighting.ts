@@ -84,7 +84,8 @@ void main(){
  float dist=1.95-p.x;
  float wz=p.z+.55625*dist;
  float wy=p.y+.70625*dist;
- float through=fade(min(min(wz-.44,2.52-wz),min(wy-.84,2.73-wy)),.14);
+ float through=fade(min(min(wz-.44,2.52-wz),min(wy-.04,2.73-wy)),.14);
+ through=mix(through,1.,smoothstep(1.97,2.46,p.x));
  float lit=max(dot(N,L),0.);
  if(through>0. && lit>.01 && kind<8.) {
    float fold=.75+.14*sin(wz*35.+wy*1.5)+.11*sin(wz*19.-wy*3.);
@@ -134,6 +135,10 @@ void main(){
    sun*=.54;
    if(p.y<.93 && p.z<.75)strength*=.68+.32*fade(.93-p.y,.11);
  }
+ if(p.x>1.832&&p.z>.35&&p.z<2.63&&p.y<.13)ao=.76;
+ float exterior=smoothstep(1.92,2.43,p.x);
+ ao=mix(ao,.86,exterior);
+ strength=mix(strength,.82+.16*N.y,exterior);
  float gloss=kind==3.?.22:(kind==4.?.34:(kind==6.?.62:.04));
  float ref=pow(max(dot(R,L),0.),20.)*.6;
  float pane=smoothstep(.84,.99,R.x)*daylight;
@@ -142,10 +147,16 @@ void main(){
  if(kind==5.)rgb*=.56+.60*max(dot(N,normalize(vec3(.85,.9,-.2))),0.);
  if(kind==6.)rgb+=vec3(1.,.76,.44)*(.4*pow(1.-abs(dot(N,V)),3.)+.42*pow(max(dot(N,normalize(vec3(.58,.62,.43))),0.),24.));
  if(kind==7.)rgb=albedo*(.83+.27*daylight)+vec3(.095,.05,.014)*pane;
- if(kind==8.)rgb=albedo;
+ if(kind==8.||kind==12.)rgb=albedo;
  if(kind==8. && p.z<-.5 && p.z>-.7)rgb*=.64+.36*fade(p.y,.12);
  if(kind==9.)rgb=vec3(1.,.67,.34)*(.55+.5*tex.r+.19*N.x)+tex*.28;
- if(kind==10.)rgb=albedo*vec3(1.22,1.04,.84)+vec3(.29,.18,.09);
+ if(kind==10.)rgb=albedo*vec3(1.09,1.04,.93)+vec3(.15,.13,.1);
+ if(kind==11.) {
+   float grazing=pow(1.-abs(dot(N,V)),3.);
+   float grime=1.-smoothstep(.0,.08,min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y)));
+   gl_FragColor=vec4(mix(vec3(.6,.49,.34),tex,0.65),.075+.23*grazing+.08*grime);
+   return;
+ }
 
  if(p.z<.75&&p.x<1.35&&p.x>-.3&&p.y>.962&&p.y<.978&&N.y>.95) {
   float dust=box(p.xz-vec2(.312,.53),vec2(.228,.085));

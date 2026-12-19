@@ -60,6 +60,7 @@ try {
     await shot('title')
     await click('#enter')
     if (id !== 'NoGL') {
+      assert(requests.some((path) => path.endsWith('/room/grey-street.webp')))
       const draws = Number(await p.locator('#walk').getAttribute('data-draws'))
       assert(draws > 0 && draws < 45)
       const size = await p.evaluate(() =>
@@ -71,6 +72,29 @@ try {
       assert(size < 10000000)
     }
     await shot('room')
+    async function swipe(delta) {
+      const cd = await p.context().newCDPSession(p)
+      const x = width * 0.24,
+        y = height * 0.43
+      for (const [type, dx] of [
+        ['touchStart', 0],
+        ['touchMove', delta * 0.5],
+        ['touchMove', delta],
+        ['touchEnd', 0],
+      ]) {
+        await cd.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y }],
+        })
+      }
+      await cd.detach()
+    }
+    if (id === 'NoGL') {
+      await swipe(75)
+      await p.getByText('Handwritten note', { exact: true }).waitFor()
+      await swipe(-75)
+      await p.getByText('Framed photograph', { exact: true }).waitFor()
+    }
     if (id !== 'NoGL') {
       const aim = p.locator('#aim')
       const original = await aim.getAttribute('style')
@@ -91,24 +115,30 @@ try {
           type: 'touchEnd',
           touchPoints: [],
         })
-        const moved = await aim.getAttribute('style')
-        for (const [type, amount] of [
-          ['touchStart', 0.32],
-          ['touchMove', 0.34],
-          ['touchMove', 0.4],
-          ['touchEnd', 0],
-        ]) {
-          await cd.send('Input.dispatchTouchEvent', {
-            type,
-            touchPoints: amount
-              ? [{ x: width * amount, y: height * 0.43 }]
-              : [],
-          })
-        }
+        await p.keyboard.press('Home')
+        // When looking right a fixed object must travel left on the screen.
+        const marker = () => aim.evaluate((el) => parseFloat(el.style.left))
+        const centre = await marker()
+        await swipe(16)
         await p.waitForFunction(
-          (o) => document.getElementById('aim').getAttribute('style') !== o,
-          moved,
+          (x) => parseFloat(document.getElementById('aim').style.left) < x - 4,
+          centre,
         )
+        assert.equal(
+          await p.locator('#focusname').textContent(),
+          'Framed photograph',
+        )
+        await swipe(-16)
+        await p.waitForFunction(
+          (x) =>
+            Math.abs(
+              parseFloat(document.getElementById('aim').style.left) - x,
+            ) < 2,
+          centre,
+        )
+        await swipe((width > height ? 0.57 : 0.435) * Math.min(width, height))
+        await p.getByText('Look around', { exact: true }).first().waitFor()
+        await shot('verandah')
       } else {
         await p.keyboard.down('w')
         await p.waitForFunction(

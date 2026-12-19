@@ -11,7 +11,7 @@ A short first-person browser investigation in St Kilda, Melbourne, starting 26 F
 Use the approved images in `game/public/art/` as the visual targets.
 
 - `lodge.webp` sets the silhouette, depth from the street, gate, garden, worn marble approach and failing iron verandahs of a once grand, almost Gothic Victorian mansion. Keep the neon local to the entrance.
-- `room.webp` sets the raking amber light, flowered wallpaper, worn timber and clear opening to the dark hall. Keep the chest to the right, clear of the door swing. Check its footprint, the approach and the view from the bed in 3D.
+- `room.webp` sets the raking amber light, flowered wallpaper, worn timber and clear opening to the dark hall. Keep the chest to the right, clear of the door swing. Check its footprint, the approach and the view from the bed in 3D. A pair of glazed French doors, slightly ajar between the curtains, faces the shared iron verandah over Grey Street.
 - `moretti.webp` sets Joey’s face, hair, build and uniform. Treat characters as individuals. Preserve Miller’s first-person view.
 
 ## How to judge the game

@@ -262,7 +262,10 @@ export async function walk(
     drag.y = e.clientY
     if (drag.distance < 5) return
     preferred = undefined
-    const sensitivity = 1.9 / Math.max(390, Math.min(innerWidth, innerHeight))
+    // Touch steers the camera like the arrow keys. Mouse drags the scene.
+    const direction = e.pointerType === 'touch' ? -1 : 1
+    const sensitivity =
+      (direction * 1.9) / Math.max(390, Math.min(innerWidth, innerHeight))
     pose.yaw += dx * sensitivity
     pose.pitch = clamp(pose.pitch + dy * sensitivity, -1.23, 1.12)
     invalidate()
