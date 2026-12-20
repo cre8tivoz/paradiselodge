@@ -294,6 +294,55 @@ try {
     await shot('Rosie-Farewell')
     await option('casefile')
     assert.equal(await p.locator('.case article').count(), 11)
+    const fileView = p.locator('.case-scroll')
+    const checkTop = async () => {
+      const top = await p
+        .locator('.case header')
+        .evaluate((el) => el.getBoundingClientRect().top)
+      assert(
+        top >= 0 && top < height / 2,
+        'Case heading must be reachable at scrollTop 0',
+      )
+    }
+    await checkTop()
+    await shot('Case-file')
+    await fileView.evaluate((el) => (el.scrollTop = el.scrollHeight))
+    await p.locator('.case .option').waitFor()
+    assert(
+      await p
+        .locator('.case .option')
+        .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    )
+    assert(
+      await p
+        .locator('#modal .close')
+        .evaluate((el) => el.getBoundingClientRect().top >= 0),
+    )
+    if (id === 'Phone') {
+      const cd = await p.context().newCDPSession(p)
+      const before = await fileView.evaluate((el) => el.scrollTop)
+      for (const [type, y] of [
+        ['touchStart', 190],
+        ['touchMove', 320],
+        ['touchMove', 610],
+        ['touchEnd', 0],
+      ]) {
+        await cd.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: y ? [{ x: width / 2, y }] : [],
+        })
+      }
+      await p.waitForFunction(
+        (top) => document.querySelector('.case-scroll').scrollTop < top - 40,
+        before,
+      )
+      await cd.detach()
+    }
+    await fileView.evaluate((el) => (el.scrollTop = 0))
+    await checkTop()
+    await click('#modal .close')
+    await click('#tools [data-action="casefile"]')
+    await checkTop()
     await close()
     await next()
     await settle('Front steps')

@@ -36,6 +36,14 @@ async function rig(id: string) {
       alphaTest: m.name.includes('hair') ? 0.44 : 0,
       emissive: original.emissive,
     })
+    if (m.name === 'hair_cards') {
+      m.material.transparent = true
+      m.material.depthWrite = false
+      m.material.alphaTest = 0.025
+      m.material.opacity = 0.71
+      m.material.color.setHex(0xcfc1b0)
+      m.material.forceSinglePass = true
+    }
     original.dispose()
   })
   return gltf
@@ -71,6 +79,13 @@ export async function loadActors(scene: Scene) {
   const idle = new AnimationMixer(woman)
   idle.clipAction(lodge.animations[0]).play()
   const head = woman.getObjectByName('mixamorigHead')!
+  const spine = woman.getObjectByName('mixamorigSpine2')!
+  const collar = woman.getObjectByName('mixamorigNeck')!
+  const joints = [spine, collar, head].map((bone) => ({
+    bone,
+    base: bone.quaternion.clone(),
+  }))
+  let gaze = 0
   const bone = (id: string) => man.getObjectByName(id)!
   const legs = ['l', 'r'].map((tag) => {
     const shoulder = bone('arm_' + tag + '_0')
@@ -89,6 +104,9 @@ export async function loadActors(scene: Scene) {
   const axis = new Vector3(1, 0, 0),
     turn = new Quaternion()
   const street = groundY - 2.55
+  // Each step has a fixed landing, including the first and last tread.
+  const stepX = (n: number) =>
+    n < 0 ? 9.61 - n * 0.66 : n > 17 ? 4 - (n - 17) * 0.66 : 9.61 - n * 0.33
   const rise = (x: number) =>
     street + 0.15 * clamp(Math.ceil((9.61 - x) / 0.33), 0, 17)
   // Each foot stays on its tread while the opposite leg swings. Solve the
@@ -96,7 +114,7 @@ export async function loadActors(scene: Scene) {
   function stride(x: number, z: number) {
     const stair =
       clamp((10.15 - x) / 0.54, 0, 1) * clamp((x - 3.56) / 0.44, 0, 1)
-    const step = 0.66 - 0.33 * stair
+
     const phase =
       x > 9.61
         ? (9.61 - x) / 0.66
@@ -109,23 +127,24 @@ export async function loadActors(scene: Scene) {
       0.92 -
       0.045 * stair +
       0.027 * Math.sin(pi * (phase - 0.18)) ** 2
-    man.position.set(x, hipY - 0.98, z)
+    man.position.set(x, hipY - 0.98, z + 0.027 * Math.sin(pi * phase))
     man.rotation.y = pi / 2
     hips.rotation.z = 0.035 * Math.sin(phase * pi)
-    chest.rotation.set(0.055 + 0.115 * stair, 0.118 * Math.cos(phase * pi), 0)
+    chest.rotation.set(0.055 + 0.115 * stair, 0.086 * Math.cos(phase * pi), 0)
     neck.rotation.set(-0.085, 0.035 * Math.cos(phase * pi), 0)
     for (const [i, leg] of legs.entries()) {
       const cycle = (((phase + i) % 2) + 2) % 2,
         u = clamp(cycle - 1, 0, 1),
         ease = u * u * (3 - 2 * u)
       const lift = Math.sin(u * pi)
-      const planted = x + (cycle - 0.5) * step
+      const planted = stepX(phase - cycle + 0.5),
+        landing = stepX(phase - cycle + 2.5)
       const ankle =
         rise(planted) +
-        (rise(planted - 2 * step) - rise(planted)) * ease +
+        (rise(landing) - rise(planted)) * ease +
         0.092 +
-        (0.165 * stair + 0.122) * lift
-      const forward = x - planted + 2 * step * ease,
+        (0.115 * stair + 0.088) * lift
+      const forward = x - planted + (planted - landing) * ease,
         down = hipY - 0.02 - ankle
       const d = clamp(Math.hypot(down, forward), 0.08, 0.8899)
       const flex =
@@ -136,11 +155,17 @@ export async function loadActors(scene: Scene) {
         Math.acos(clamp((d * d + 0.45 ** 2 - 0.44 ** 2) / (0.9 * d), -1, 1))
       leg.hip.rotation.x = swing
       leg.knee.rotation.x = -flex
-      leg.foot.rotation.x = flex - swing - 0.26 * lift
+      leg.foot.rotation.x =
+        flex - swing - (0.21 + 0.095 * Math.cos(u * pi)) * lift
       leg.shoulder.quaternion
-        .copy(turn.setFromAxisAngle(axis, -0.39 * Math.cos(cycle * pi)))
+        .copy(
+          turn.setFromAxisAngle(
+            axis,
+            -(0.31 - 0.095 * stair) * Math.cos((cycle - 0.12) * pi),
+          ),
+        )
         .multiply(leg.bind)
-      leg.elbow.rotation.x = 0.19 + 0.19 * lift
+      leg.elbow.rotation.x = 0.235 + 0.13 * stair + 0.09 * Math.sin(pi * cycle)
     }
     feet.position.set(x, rise(x) + 0.014, z)
   }
@@ -168,13 +193,24 @@ export async function loadActors(scene: Scene) {
         }
         hips.rotation.z = 0.015
         chest.rotation.set(0.04 + 0.012 * Math.sin(clock * 2.2), -0.06, 0)
-        neck.rotation.set(-0.17, 0.06 * Math.sin(clock * 1.2), 0)
+        const turnToPlayer = Math.atan2(p.x + 1.79, p.z + 0.59)
+        neck.rotation.set(
+          -0.115 + 0.03 * Math.sin(clock * 1.72),
+          0.05 * Math.sin(clock * 1.2) +
+            0.55 * clamp(turnToPlayer - 0.25, -0.83, 0.83),
+          0,
+        )
         feet.position.set(-1.79, 0.009, -0.59)
       }
       woman.visible = shadow.visible =
         p.level === 'ground' && p.x < 3.9 && p.x > -4.5
-      key.position.set(outdoors ? 6 : 2, 5, met && !outdoors ? -3 : 3)
-      fill.intensity = outdoors ? 2.05 : 1.72
+      key.position.set(
+        outdoors ? 6 : met ? 3.6 : -3.8,
+        outdoors ? 5 : 3.4,
+        met && !outdoors ? -3 : 3,
+      )
+      key.intensity = outdoors ? 1.62 : 2.08
+      fill.intensity = outdoors ? 2.05 : 1.39
       if (woman.visible) {
         woman.position.set(
           met ? 0.74 : 0.46,
@@ -184,13 +220,23 @@ export async function loadActors(scene: Scene) {
         woman.rotation.y = met ? pi + 0.37 : 0
         shadow.position.copy(woman.position)
         shadow.position.y += 0.004
+        for (const { bone, base } of joints) bone.quaternion.copy(base)
         idle.update(dt)
+        for (const { bone, base } of joints) base.copy(bone.quaternion)
         const diff =
           Math.atan2(p.x - woman.position.x, p.z - woman.position.z) -
           woman.rotation.y
-        head.rotateY(
-          0.45 * clamp(Math.atan2(Math.sin(diff), Math.cos(diff)), -0.78, 0.78),
+        const target = clamp(
+          Math.atan2(Math.sin(diff), Math.cos(diff)),
+          -1.04,
+          1.04,
         )
+        gaze += (target - gaze) * (1 - Math.exp(-dt * 6))
+        spine.rotateY(0.23 * gaze)
+        spine.rotateX(0.024 + 0.015 * Math.sin(clock * 1.81))
+        collar.rotateY(0.18 * gaze)
+        head.rotateY(0.39 * gaze + 0.022 * Math.sin(2.6 * clock))
+        head.rotateX(0.07 + 0.038 * Math.cos(clock * 1.93))
       }
     },
     dispose() {

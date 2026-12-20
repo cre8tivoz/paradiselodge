@@ -81,7 +81,7 @@ function patch(
     uv.setXY(i, u + du * uv.getX(i), 1 - v - dv * (1 - uv.getY(i)))
   return g
 }
-export function buildChapter({ add, block, pole, round, rod }: Kit) {
+export function buildChapter({ add, block, pole, round, rod, grid }: Kit) {
   const sign = (
     i: number,
     x: number,
@@ -123,7 +123,19 @@ export function buildChapter({ add, block, pole, round, rod }: Kit) {
   facade(561, 850, 0, 478)
   facade(519, 561, 0, 250)
   const street = y - 2.55
-  floor(['marble', 20, [0.52, 0.48, 0.47], 6, 3], 14, street, 1, 9, 12)
+  floor(['marble', 20, [0.39, 0.38, 0.365], 7, 12], 12, street, 1, 9.5, 22)
+  floor(
+    ['marble', 20, [0.273, 0.285, 0.294], 9, 15],
+    21.5,
+    street - 0.006,
+    1,
+    9.6,
+    22,
+  )
+  block(stone, 16.567, street - 0.038, 1, 0.26, 0.08, 22)
+  for (const z of [-6, -3, 0, 3, 6, 9])
+    block(['timber', 20], 15.2, street + 0.002, z, 2.81, 0.004, 0.017)
+  block(stone, 13.822, street - 0.036, 1, 0.15, 0.079, 22)
   for (let j = 0; j < 17; j++) {
     const x = 4 + (j + 0.5) * 0.33,
       h = y - j * 0.15
@@ -168,12 +180,64 @@ export function buildChapter({ add, block, pole, round, rod }: Kit) {
     )
   }
   // Front porch, return views of the street and parked Commodore.
-  for (const z of [-0.01, 2.01]) block(stone, 3, y + 1.3, z, 2, 2.6, 0.27)
-  block(stone, 3, y + 2.5, 1, 2, 0.11, 2)
+  const frame: Surface = ['timber', 20, [0.97, 0.76, 0.64]]
+  const bevel: Surface = ['timber', 20, [1.85, 1.31, 0.87]]
+  for (const z of [-0.01, 2.01]) {
+    block(frame, 3, y + 1.3, z, 2, 2.6, 0.27)
+    const face = z < 0 ? 0.135 : 1.865
+    for (const x of [2.27, 3.07, 3.868]) {
+      block(bevel, x, y + 1.193, face, 0.085, 2.39, 0.056)
+      for (const h of [0.157, 0.885, 2.08, 2.32])
+        block(frame, x, y + h, face, 0.129, 0.076, 0.089)
+    }
+    for (const h of [0.139, 0.932, 2.111])
+      block(bevel, 3, y + h, face, 2, 0.057, 0.035)
+    block(frame, 4.054, y + 1.244, z, 0.16, 2.52, 0.226)
+    block(bevel, 4.145, y + 1.18, z, 0.028, 2.36, 0.093)
+    for (const h of [0.139, 2.305])
+      block(bevel, 4.061, y + h, z, 0.225, 0.14, 0.306)
+  }
+  block(frame, 3, y + 2.5, 1, 2, 0.11, 2)
+  block(frame, 4.057, y + 2.403, 1, 0.17, 0.201, 2.165)
+  block(bevel, 4.148, y + 2.352, 1, 0.04, 0.033, 2.165)
+  // Glazed fanlight over the vestibule, with its radial timber muntins.
+  const hub = [4.124, y + 2.474, 1]
+  for (let i = 0; i <= 10; i++) {
+    const a = (pi * i) / 10
+    const spoke = [
+      4.124,
+      y + 2.474 + 0.866 * Math.sin(a),
+      1 + 0.902 * Math.cos(a),
+    ]
+    rod(frame, hub, spoke, 0.018)
+    const end = a + pi / 10
+    if (i < 10)
+      rod(
+        bevel,
+        spoke,
+        [4.124, y + 2.474 + 0.866 * Math.sin(end), 1 + 0.902 * Math.cos(end)],
+        0.047,
+      )
+  }
   floor(stone, 3.025, y, 1, 2.04, 1.9)
-  for (const z of [-4.87, 6.87])
-    add(new PlaneGeometry(18, 15), ['street', 20], 12, street + 3.1, z)
-  add(new PlaneGeometry(18, 12), ['street', 20], 19, street + 2.95, 1, pi / 2)
+  floor(['rug', 20, [0.57, 0.46, 0.31]], 3.249, y + 0.005, 1, 0.735, 1.165)
+  // A continuous street panorama avoids hard corners behind the parked car.
+  grid(['street', 20], 80, 4, (u, v) => {
+    const a = (u - 0.5) * pi
+    return [
+      14.65 + 9.15 * Math.cos(a),
+      street + 10.29 - 10.76 * v,
+      1 + 9.15 * Math.sin(a),
+    ]
+  })
+  for (const z of [-8.15, 10.15])
+    add(
+      new PlaneGeometry(10.7, 10.76),
+      ['street', 20, [0.84, 0.84, 0.84], 0.34, 1],
+      9.32,
+      street + 4.91,
+      z,
+    )
   // The shell below the bedroom has a central spine. Leave both ends open.
   floor(
     ['floor', 17, [0.84, 0.69, 0.58], 4.4, 4.3],
@@ -340,8 +404,8 @@ export function buildChapter({ add, block, pole, round, rod }: Kit) {
   }
   for (const h of [0.124, 0.942, 1.045])
     block(brass, 0.42, y + h, -1.645, 2.939, 0.016, 0.022)
-  block(dark, 0.42, y + 1.184, -1.762, 0.883, 0.158, 0.04)
-  sign(1, 0.42, y + 1.184, -1.738, 0.852, 0.134)
+  block(dark, 0.045, y + 1.151, -1.949, 0.54, 0.117, 0.04)
+  sign(1, 0.045, y + 1.151, -1.926, 0.521, 0.098)
   block(dark, 0.45, y + 1.855, -3.35, 2.61, 1.755, 0.16)
   for (let i = 0; i < 8; i++)
     block(wood, -0.845 + i * 0.37, y + 1.855, -3.218, 0.032, 1.75, 0.151)
@@ -355,10 +419,54 @@ export function buildChapter({ add, block, pole, round, rod }: Kit) {
       round(brass, x, h + 0.073, -3.11, 0.031)
       block(brass, x + 0.02, h - 0.065, -3.111, 0.042, 0.023, 0.014)
     }
+  // Folded mail, key tags, brass bell and a register with a pen.
+  for (const [col, row] of [
+    [0, 2],
+    [1, 4],
+    [2, 3],
+    [5, 2],
+    [6, 4],
+    [4, 1],
+  ]) {
+    const x = -0.665 + col * 0.37,
+      h = y + 1.044 + row * 0.34
+    for (let i = 0; i <= col % 3; i++)
+      add(
+        new BoxGeometry(0.27, 0.132, 0.011)
+          .rotateX(-0.23)
+          .rotateZ(0.056 * i - 0.08),
+        ivory,
+        x,
+        h + 0.064,
+        -3.173 + 0.019 * i,
+      )
+    block(brass, x, h + 0.095, -3.096, 0.058, 0.035, 0.008)
+  }
+  for (const [r, h, t] of [
+    [0.088, 1.099, 0.021],
+    [0.073, 1.114, 0.01],
+    [0.008, 1.178, 0.03],
+    [0.022, 1.196, 0.009],
+  ])
+    pole(brass, 0.698, y + h, -1.866, r, t)
+  round(brass, 0.698, y + 1.129, -1.866, 0.071, 0.046, 0.071)
   block(dark, -0.69, y + 1.149, -1.954, 0.331, 0.121, 0.241)
   rod(dark, [-0.872, y + 1.264, -1.994], [-0.516, y + 1.264, -1.994], 0.037)
   for (const x of [-0.84, -0.55]) round(dark, x, y + 1.232, -1.994, 0.061)
   block(ivory, 1.018, y + 1.114, -1.976, 0.495, 0.052, 0.321, -0.16)
+  block(dark, 1.018, y + 1.091, -1.976, 0.518, 0.009, 0.339, -0.16)
+  for (let i = 0; i < 10; i++)
+    block(
+      ['timber', 17, [2.57, 2.21, 1.74]],
+      1.018 - 0.0041 * (i - 5),
+      y + 1.141,
+      -2.104 + i * 0.026,
+      0.454,
+      0.001,
+      0.002,
+      -0.16,
+    )
+  rod(dark, [0.967, y + 1.151, -1.957], [1.151, y + 1.151, -2.041], 0.007)
   sign(3, 1.409, y + 1.54, -3.081, 0.551, 0.162)
   // Parlour. Facing the door from the kitchen it is on the right.
   floor(
@@ -428,7 +536,7 @@ export function buildChapter({ add, block, pole, round, rod }: Kit) {
     block(enamel, -6.76, y + h, 0.329, 0.957, 0.93, 0.024)
   }
   round(brass, -6.248, y + 1.04, 0.395, 0.045)
-  sign(7, -7.544, y + 2.58, 1, 0.898, 0.146, -pi / 2)
+  sign(7, -7.612, y + 2.58, 1, 0.898, 0.146, -pi / 2)
   // The kitchen has a clear path down its centre.
   for (const z of [-0.49, 2.625]) {
     block(enamel, -5.986, y + 0.434, z, 2.624, 0.876, 0.681)

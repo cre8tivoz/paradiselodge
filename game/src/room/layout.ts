@@ -121,7 +121,7 @@ export const viewpoints: Record<number, Pose> = {
   8: view(8, 3.48, 1.48),
   9: { x: 15.55, z: 1.14, level: 'ground', yaw: 1.585, pitch: 0.217 },
   10: view(10, 8.48, 1, 'ground', 0.26),
-  11: view(11, 0.42, -0.46, 'ground', -0.12),
+  11: view(11, 0.35, -0.84, 'ground', -0.092),
   12: view(12, -2.9, 1.08, 'ground', 0.29),
   13: view(13, -1.4, -2.23),
   14: view(14, -3.8, 5.99, 'upper', -0.54),

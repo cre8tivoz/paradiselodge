@@ -120,20 +120,77 @@ void main(){
      if(kind>=21.)colour=vec3(1.12,.923,.765)*(.86+.18*surround);
      c*=colour;
      if(kind==17.&&N.y>.85)c+=vec3(.125,.079,.043)*bulbs;
+
+   }else if(kind==24.){
+     // Ground contact and soft, offset shadows for the shed, run and stairs.
+     vec2 yard=p.xz;
+     float shed=box(yard-vec2(-12.78,-.45),vec2(1.43,2.42));
+     float coop=box(yard-vec2(-10.55,.37),vec2(.87,1.89));
+     float building=box(yard-vec2(-5.,.5),vec2(2.56,4.71));
+     float steps=box(yard-vec2(-7.3,6.),vec2(2.08,.84));
+     float border=min(11.8-p.z,p.z+3.02);
+     float contact=min(min(shed,coop),min(building,min(steps,border)));
+     float shade=min(box(yard-vec2(-12.39,-.17),vec2(1.85,2.76)),box(yard-vec2(-10.26,.61),vec2(1.07,2.09)));
+     c*=vec3(1.08,1.035,.95);
+     c*=.42+.58*fade(contact,.47);
+     c*=.61+.39*fade(shade,.34);
+     c*=.67+.33*fade(steps,.68);
+     c*=.72+.28*fade(11.84-p.z,.92);
+     c+=.012;
+   }else if(kind==28.){
+     vec2 leaf=2.*vUv-1.;
+     if(dot(leaf,leaf)>1.-.11*noise(floor(vUv*48.)))discard;
+     c=texture2D(surface,vec2(.129+.121*leaf.x,.891+.097*leaf.y)).rgb;
+     if(c.b>c.r*.98&&c.b>.42)discard;
+     c*=.88+.17*leaf.y;
+   }else if(kind==27.){
+     c=vec3(.685,.769,.819);
+   }else if(kind==25.||kind==26.){
+     // Wrap the brick beyond the shed, where the source photo's clothesline
+     // would otherwise end halfway across the wall.
+     if(kind==26.&&vUv.x<.323&&vUv.y<.665){
+       float x=.323-abs(mod(.323-vUv.x,.188)-.094)+.094;
+       c=mix(texture2D(surface,vec2(x,vUv.y)).rgb,c,smoothstep(.621,.665,vUv.y));
+     }
+     float haze=kind==26.?smoothstep(1.6,2.93,p.y):smoothstep(3.2,5.83,p.y);
+     c=mix(c*vec3(1.06,1.029,.963)+.035,vec3(.685,.769,.819),haze);
    }else if(kind==19.||kind==23.){
      float amount=max(dot(N,normalize(vec3(.54,.7,.68))),0.);
      float dapple=sin(p.x*5.+sin(p.z*2.5)+p.y*3.1)*cos(p.y*5.3+p.z*3.);
      c*=vec3(.56,.519,.474)+amount*vec3(.78,.559,.317)*(.84+.15*dapple);
      c*=.59+.41*fade(q.y,.34);
-     if(kind==23.)c*=1.28;
+     if(kind==23.)c*=1.34;
+     if(kind==19.){
+
+       float weather=.94+.06*sin(31.*p.x+sin(p.z*22.));
+       c*=weather*(.91+.14*dapple);
+       if(p.y> -1.25&&p.x< -7.7)c*=.79+.21*max(N.y,.0);
+       if(p.x> -7.8&&p.z<5.28)c*=.64+.36*fade(-p.y,.93);
+     }
    }else if(kind==20.){
      c*=vec3(1.,.962,.938)*(.88+.21*abs(N.y)+.085*abs(N.x));
+     if(p.x>4.16&&p.x<9.68&&abs(p.z-1.)<2.21){
+       float side=abs(p.z-1.);
+       float stain=.5+.5*sin(p.x*3.27+p.z*4.2+sin(6.*p.z+1.73*p.x));
+       float wall=1.-smoothstep(1.23,1.62,side);
+       float corners=.52+.48*fade(abs(side-1.62),.38);
+       c*=mix(vec3(.58,.51,.45),vec3(1.,.93,.86),.74*stain+.26*wall)*corners;
+       if(N.x>.81)c*=.62;
+     }
+     if(p.x>9.5&&p.y< -5.96){
+       float pool=length((p.xz-vec2(17.59,1.))*vec2(.9,.38));
+       c*=.42+.58*fade(pool-.72,.64);
+       float shade=min(length(p.xz-vec2(10.78,-.27)),length(p.xz-vec2(10.78,2.27)));
+       c*=.38+.62*fade(shade,.72);
+       c*=.91+.09*cos(2.*p.x+p.z*3.+sin(p.z*6.));
+     }
    }
    gl_FragColor=vec4(max(c-.019,vec3(.003))/(1.+max(c-.85,vec3(0.))*.63),1.);
    return;
  }
  if(kind==16. || kind==10.){
     vec3 backdrop=kind==10.?albedo*vec3(1.09,1.04,.93)+vec3(.15,.13,.1):albedo*vec3(1.08,1.035,.95)+.044;
+    if(kind==10.)backdrop=mix(backdrop,vec3(.685,.769,.819),smoothstep(11.8,13.1,-p.x)*smoothstep(1.,3.4,p.y));
     gl_FragColor=vec4(mix(backdrop,vec3(.79,.849,.91),smoothstep(5.4,7.15,p.y)),1.);
     return;
  }
@@ -151,6 +208,10 @@ void main(){
    float sunspot=.86+.14*sin(p.x*4.-p.z*6.+sin(8.*p.y+2.*p.z));
    vec3 diffuse=vec3(.68,.634,.606)*(.88+.15*N.y+.16*fade(wall,1.5));
    vec3 light=diffuse+vec3(1.48,1.12,.73)*a*vis*sunspot;
+   if(p.x< -4.29&&p.z>5.15&&p.z<6.89){
+     float patchLight=.5+.5*cos(p.x*4.1+sin(7.*p.z)+cos(p.y*4.));
+     light+=vec3(.86,.61,.37)*patchLight*max(0.,N.y*.85+N.z*.25);
+   }
    vec3 color=albedo*light*fleck*occlusion;
    color+=vec3(1.,.76,.49)*vis*(.16*pow(1.-abs(dot(N,V)),3.)+.38*pow(max(dot(R,L),0.),18.));
    gl_FragColor=vec4(max(vec3(0.),color-.022)/(1.+max(color-.84,vec3(0.))*.68),1.);

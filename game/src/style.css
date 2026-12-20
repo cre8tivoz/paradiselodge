@@ -379,6 +379,23 @@ kbd {
   margin: 0.45em auto 0.8em;
   text-wrap: balance;
 }
+/* Keep the close control outside a top-anchored scroll area. A centred
+   flex item can extend above scrollTop 0 when a phone file grows. */
+#modal.dossier {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+.case-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: max(72px, calc(62px + env(safe-area-inset-top)))
+    max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  outline-offset: -3px;
+}
 .case {
   background:
     linear-gradient(88deg, #d1bc91, transparent 5%, transparent 94%, #dec9a1),
@@ -387,7 +404,7 @@ kbd {
   color: #33281d;
   padding: clamp(20px, 4vw, 68px);
   margin: auto;
-  width: min(900px, 94vw);
+  width: min(900px, 100%);
   text-align: left;
   position: relative;
   border-radius: 2px;
@@ -690,9 +707,7 @@ kbd {
   .case img {
     width: 42%;
   }
-  .case {
-    margin: 40px auto;
-  }
+
   .case h3 {
     font-size: 1.35em;
   }
@@ -834,6 +849,8 @@ kbd {
 }
 .case img {
   flex-shrink: 0;
+  aspect-ratio: 4 / 3;
+  height: min(15vh, 22vw);
   object-fit: contain;
   width: auto;
   max-width: 36%;

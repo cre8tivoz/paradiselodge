@@ -749,7 +749,7 @@ export async function createSet(renderer: WebGLRenderer) {
     if (kind === 23) batch.userData.hammer = true
     if (kind === 13 || kind === 14) batch.userData.crystal = true
     scene.add(batch)
-    if (kind !== 16 || key !== 'yard') areas.set(batch, kind)
+    areas.set(batch, kind)
     if (kind < 10 || kind === 11 || kind === 13 || kind === 14)
       interior.push(batch)
     if ((kind >= 9 && kind <= 12) || kind >= 16) {
@@ -774,7 +774,11 @@ export async function createSet(renderer: WebGLRenderer) {
       const yard = p.level === 'rear' || (p.level === 'ground' && p.x < -4.4)
       for (const [mesh, kind] of areas) {
         if (kind === 20) mesh.visible = p.level === 'ground' && p.x > -7.44
-        if (kind === 19 || kind === 23) mesh.visible = yard || upper
+        if (kind === 19 || kind === 23 || kind >= 24)
+          mesh.visible =
+            yard ||
+            (upper && (p.z > 5.1 || p.x > 1.95)) ||
+            (kind === 26 && p.level === 'ground')
         if (kind === 15 || kind === 10 || kind === 16) mesh.visible = !front
       }
       vehicle.show(front)

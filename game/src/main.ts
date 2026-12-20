@@ -600,7 +600,9 @@ function panel(type: string, html: string) {
     '<button aria-label="Close" class="close" data-action="dismiss"><svg><use href="#cross"/></svg></button>' +
     html
   modal.scrollTop = 0
-  modal.querySelector<HTMLElement>('.option')?.focus({ preventScroll: true })
+  modal
+    .querySelector<HTMLElement>('.case-scroll, .option')
+    ?.focus({ preventScroll: true })
 }
 const btn = (n: number, label: string, action: string) =>
   '<button class="option" data-action="' +
@@ -885,8 +887,8 @@ function casefile() {
     )
     .join('')
   panel(
-    '',
-    '<section class="case"><header><div class="small">St Kilda CID &nbsp; / &nbsp; 26 FEB 1994</div><h2>Crystal Beckham</h2><div class="small">Det. Graham Miller &nbsp; · &nbsp; ' +
+    'dossier',
+    '<div class="case-scroll" role="region" aria-label="Case file" tabindex="0"><section class="case"><header><div class="small">St Kilda CID &nbsp; / &nbsp; 26 FEB 1994</div><h2>Crystal Beckham</h2><div class="small">Det. Graham Miller &nbsp; · &nbsp; ' +
       zone +
       ' · Room 1A · ' +
       (roomClues.length - missingRoom().length) +
@@ -899,7 +901,7 @@ function casefile() {
       '</article>' +
       entries +
       btn(1, 'Back to the investigation', 'dismiss') +
-      '</section>',
+      '</section></div>',
   )
 }
 function pauseGame() {
@@ -993,9 +995,9 @@ window.onkeydown = (e) => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
       inspection?.turn(e.key === 'ArrowLeft' ? -0.23 : 0.23)
     if (e.key === 'Tab') {
-      const a = [...modal.querySelectorAll('button')].filter(
-          (b) => b.offsetWidth,
-        ),
+      const a = [
+          ...modal.querySelectorAll<HTMLElement>('button, .case-scroll'),
+        ].filter((b) => b.offsetWidth),
         i = a.indexOf(document.activeElement as HTMLButtonElement)
       e.preventDefault()
       a[(i + (e.shiftKey ? -1 : 1) + a.length) % a.length].focus()

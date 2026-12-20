@@ -162,7 +162,7 @@ export async function walk(
     let travel =
       dt *
       (pose.level === 'ground' && pose.x > 4 && pose.x < 12
-        ? 1.1
+        ? 0.84
         : pose.level === 'inner' || pose.level === 'rear'
           ? 1.65
           : 2.08)

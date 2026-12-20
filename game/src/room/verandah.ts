@@ -1,3 +1,4 @@
+import { rearGarden } from './yard.ts'
 import {
   BoxGeometry,
   PlaneGeometry,
@@ -36,22 +37,23 @@ const trim: Surface = ['cream', 15, [1.04, 0.97, 0.81]]
 const green: Surface = ['timber', 15, [0.67, 0.82, 0.69]]
 const pi = Math.PI
 
-export function verandah({ add, block, pole, grid }: Kit) {
+export function verandah(kit: Kit) {
+  const { add, block, pole, grid } = kit
+  rearGarden(kit)
   // Continue the front panorama around the return. Split the rear plate at
   // the foot of the fence so the path recedes on the ground under the stairs.
   grid(['street', 10], 64, 10, (u, v) => {
-    const a = -pi / 2 + u * 4.53
+    const a = -pi / 2 + u * 4.65
     // Straighten the last stretch so the terrace row joins the yard behind
     // the trees rather than repeating at the corner of the verandah.
     const tail = Math.max(0, a - pi / 2)
     return [
       1.95 + 11.5 * (Math.cos(Math.min(a, pi / 2)) - tail),
-      7.19 - 10.65 * v,
+      7.19 - 10.65 * v - Math.min(1, tail) * 1.84 * v,
       1.48 + 11.5 * Math.sin(Math.min(a, pi / 2)),
     ]
   })
-  const yard: Surface = ['yard', 16]
-  const rear = new PlaneGeometry(19, 8.26)
+  const rear = new PlaneGeometry(19, 6.39)
   const path = new PlaneGeometry(19, 8.04, 1, 16)
     .rotateX(-pi / 2)
     .rotateY(pi / 2)
@@ -64,7 +66,9 @@ export function verandah({ add, block, pole, grid }: Kit) {
       else uv.setXY(i, 1 - u, 0.403 * v)
     }
   }
-  add(rear, yard, -15.4, 0.67, 5.97, -pi / 2)
+  // Continue the sky above the horizon without repeating roofs.
+  add(new PlaneGeometry(23, 5.5), ['cream', 27], -15.42, 5.66, 5.97, -pi / 2)
+  add(rear, ['yard', 26], -15.4, -0.265, 5.97, -pi / 2)
   // Continue the far edge into the return fence.
   block(green, -8.7, -2.44, 11.9, 8.95, 2.1, 0.125)
   for (let j = 0; j < 58; j++)
@@ -79,7 +83,7 @@ export function verandah({ add, block, pole, grid }: Kit) {
     )
   for (const x of [-11.6, -9.13, -6.8, -4.46])
     block(green, x, -2.4, 11.728, 0.13, 2.21, 0.15)
-  add(path, yard, -11.38, -3.465, 5.97)
+  add(path, ['yard', 24], -11.38, -3.465, 5.97)
   // Surrounds under the street and above the roofline.
   add(
     new PlaneGeometry(38, 32).rotateX(-pi / 2),
@@ -262,11 +266,11 @@ export function verandah({ add, block, pole, grid }: Kit) {
     block(timber, x, y - 0.037, 5.99, 0.282, 0.074, 1.67)
     block(green, x + 0.133, y + 0.054, 5.99, 0.035, 0.14, 1.59)
     block(trim, x - 0.135, y - 0.024, 5.99, 0.017, 0.039, 1.67)
-    for (const z of [5.225, 6.755])
+    for (const z of [5.316, 6.755])
       block(timber, x, y + 0.476, z, 0.042, 1.066, 0.044)
   }
   const angle = Math.atan2(rise, going)
-  for (const z of [5.225, 6.755]) {
+  for (const z of [5.316, 6.755]) {
     for (const y of [-0.224, 0.89]) {
       add(
         new BoxGeometry(
