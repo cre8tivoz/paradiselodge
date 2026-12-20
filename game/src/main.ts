@@ -289,6 +289,7 @@ function suggest() {
       return bedTarget
   }
 }
+const rosiePortrait = new Image()
 function track(
   id: number,
   x: number,
@@ -310,6 +311,8 @@ function track(
   button.style.left = x + 'px'
   button.style.top = y + 'px'
   button.classList.toggle('idle', !markerVisible)
+  if ((active === entry || active === reception) && !rosiePortrait.src)
+    rosiePortrait.src = '/art/rosie.webp'
   const item = items[active]
   const talkable = active === 0 || active === rosie || active === reception
   const verb = moving
@@ -656,11 +659,7 @@ function examineBed(detail?: EvidenceDef) {
 }
 function speakToRosie(atDesk: boolean) {
   if (atDesk) greeted = true
-  else {
-    interviewed = true
-    const portrait = new Image()
-    portrait.src = items[rosie].image!
-  }
+  else interviewed = true
   const line = atDesk
     ? 'I went up to 1A and there she was, lying on the bed. First floor, Detective. I’ll wait for you in the parlour.'
     : 'Her diary’s on the coffee table, Detective. Have a look at what she wrote for Tuesday.'

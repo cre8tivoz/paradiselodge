@@ -146,9 +146,27 @@ try {
     await shot('Marble-Steps')
     await use()
     await settle('Rosie at reception')
+    const rosieCard = async (name) => {
+      const card = p.locator('#modal.rosie')
+      await card.waitFor()
+      const bg = await card.evaluate(
+        (el) => getComputedStyle(el).backgroundImage,
+      )
+      assert(bg.includes('/art/rosie.webp') && !bg.includes('moretti'))
+      const imageWidth = await card.evaluate(async () => {
+        const portrait = new Image()
+        portrait.src = '/art/rosie.webp'
+        await portrait.decode()
+        return portrait.naturalWidth
+      })
+      assert(imageWidth >= 1600)
+      await shot(name)
+    }
     await shot('Reception')
-    await use()
-    await p.waitForSelector('.rosie')
+    if (id === 'Desktop') await p.mouse.click(width * 0.5, height * 0.38)
+    else if (id === 'Phone') await p.touchscreen.tap(width * 0.5, height * 0.41)
+    else await use()
+    await rosieCard('Rosie-Reception')
     await option('go-12')
     await settle('Main stairs')
     if (id === 'Landscape' || id === 'iPad') {
@@ -285,13 +303,14 @@ try {
     await use()
     await settle('Rosie Lodge')
     await use()
+    await rosieCard('Rosie-Parlour')
     await option('go-20')
     await settle('Diary page')
     await use()
     await p.getByText(/meeting M for lunch/).waitFor()
     await option('file')
     await p.getByText(/She definitely didn’t OD/).waitFor()
-    await shot('Rosie-Farewell')
+    await rosieCard('Rosie-Farewell')
     await option('casefile')
     assert.equal(await p.locator('.case article').count(), 11)
     const fileView = p.locator('.case-scroll')

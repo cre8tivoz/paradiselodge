@@ -9,13 +9,13 @@ import {
   MeshLambertMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
-  Quaternion,
-  Vector3,
+  SkinnedMesh,
   type Scene,
   type Object3D,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clamp, groundY, type Position } from './layout.ts'
+import { fitUniform, morettiGait } from './stride.ts'
 const pi = Math.PI
 async function rig(id: string) {
   const response = await fetch('/chapter/' + id + '.bin')
@@ -27,6 +27,9 @@ async function rig(id: string) {
   gltf.scene.traverse((m) => {
     if (!(m instanceof Mesh) || !(m.material instanceof MeshStandardMaterial))
       return
+    if (id === 'rosie-rigged') m.userData.rosie = true
+    if (m instanceof SkinnedMesh && m.material.name === 'moretti_body')
+      fitUniform(m)
     const original = m.material
     m.frustumCulled = false
     m.material = new MeshLambertMaterial({
@@ -86,89 +89,7 @@ export async function loadActors(scene: Scene) {
     base: bone.quaternion.clone(),
   }))
   let gaze = 0
-  const bone = (id: string) => man.getObjectByName(id)!
-  const legs = ['l', 'r'].map((tag) => {
-    const shoulder = bone('arm_' + tag + '_0')
-    return {
-      hip: bone('leg_' + tag + '_0'),
-      knee: bone('leg_' + tag + '_1'),
-      foot: bone('foot_' + tag),
-      shoulder,
-      bind: shoulder.quaternion.clone(),
-      elbow: bone('arm_' + tag + '_1'),
-    }
-  })
-  const hips = bone('hips'),
-    chest = bone('chest'),
-    neck = bone('head')
-  const axis = new Vector3(1, 0, 0),
-    turn = new Quaternion()
-  const street = groundY - 2.55
-  // Each step has a fixed landing, including the first and last tread.
-  const stepX = (n: number) =>
-    n < 0 ? 9.61 - n * 0.66 : n > 17 ? 4 - (n - 17) * 0.66 : 9.61 - n * 0.33
-  const rise = (x: number) =>
-    street + 0.15 * clamp(Math.ceil((9.61 - x) / 0.33), 0, 17)
-  // Each foot stays on its tread while the opposite leg swings. Solve the
-  // two links of each leg from the ankle up to a shared moving pelvis.
-  function stride(x: number, z: number) {
-    const stair =
-      clamp((10.15 - x) / 0.54, 0, 1) * clamp((x - 3.56) / 0.44, 0, 1)
-
-    const phase =
-      x > 9.61
-        ? (9.61 - x) / 0.66
-        : x < 4
-          ? 17 + (4 - x) / 0.66
-          : (9.61 - x) / 0.33
-    const hipY =
-      street +
-      clamp((9.61 - x) / 5.61, 0, 1) * 2.55 +
-      0.92 -
-      0.045 * stair +
-      0.027 * Math.sin(pi * (phase - 0.18)) ** 2
-    man.position.set(x, hipY - 0.98, z + 0.027 * Math.sin(pi * phase))
-    man.rotation.y = pi / 2
-    hips.rotation.z = 0.035 * Math.sin(phase * pi)
-    chest.rotation.set(0.055 + 0.115 * stair, 0.086 * Math.cos(phase * pi), 0)
-    neck.rotation.set(-0.085, 0.035 * Math.cos(phase * pi), 0)
-    for (const [i, leg] of legs.entries()) {
-      const cycle = (((phase + i) % 2) + 2) % 2,
-        u = clamp(cycle - 1, 0, 1),
-        ease = u * u * (3 - 2 * u)
-      const lift = Math.sin(u * pi)
-      const planted = stepX(phase - cycle + 0.5),
-        landing = stepX(phase - cycle + 2.5)
-      const ankle =
-        rise(planted) +
-        (rise(landing) - rise(planted)) * ease +
-        0.092 +
-        (0.115 * stair + 0.088) * lift
-      const forward = x - planted + (planted - landing) * ease,
-        down = hipY - 0.02 - ankle
-      const d = clamp(Math.hypot(down, forward), 0.08, 0.8899)
-      const flex =
-        pi -
-        Math.acos(clamp((0.45 ** 2 + 0.44 ** 2 - d * d) / (0.9 * 0.44), -1, 1))
-      const swing =
-        Math.atan2(forward, down) +
-        Math.acos(clamp((d * d + 0.45 ** 2 - 0.44 ** 2) / (0.9 * d), -1, 1))
-      leg.hip.rotation.x = swing
-      leg.knee.rotation.x = -flex
-      leg.foot.rotation.x =
-        flex - swing - (0.21 + 0.095 * Math.cos(u * pi)) * lift
-      leg.shoulder.quaternion
-        .copy(
-          turn.setFromAxisAngle(
-            axis,
-            -(0.31 - 0.095 * stair) * Math.cos((cycle - 0.12) * pi),
-          ),
-        )
-        .multiply(leg.bind)
-      leg.elbow.rotation.x = 0.235 + 0.13 * stair + 0.09 * Math.sin(pi * cycle)
-    }
-    feet.position.set(x, rise(x) + 0.014, z)
-  }
+  const gait = morettiGait(man)
   let clock = 0
   return {
     update(p: Position, met: boolean, dt: number, departing: boolean) {
@@ -182,24 +103,17 @@ export async function loadActors(scene: Scene) {
       man.visible = feet.visible =
         (outdoors && !departing && x > 1.82) || inside
       if (outdoors && man.visible) {
-        stride(x, -0.25 + 0.78 * clamp((15.45 - p.x) / 2, 0, 1))
-      } else if (inside) {
-        man.position.set(-1.79, 0.009, -0.59)
-        man.rotation.y = pi + 0.25
-        for (const leg of legs) {
-          leg.hip.rotation.x = leg.knee.rotation.x = leg.foot.rotation.x = 0
-          leg.shoulder.quaternion.copy(leg.bind)
-          leg.elbow.rotation.x = 0.19
-        }
-        hips.rotation.z = 0.015
-        chest.rotation.set(0.04 + 0.012 * Math.sin(clock * 2.2), -0.06, 0)
-        const turnToPlayer = Math.atan2(p.x + 1.79, p.z + 0.59)
-        neck.rotation.set(
-          -0.115 + 0.03 * Math.sin(clock * 1.72),
-          0.05 * Math.sin(clock * 1.2) +
-            0.55 * clamp(turnToPlayer - 0.25, -0.83, 0.83),
-          0,
+        gait.walk(x, -0.25 + 0.78 * clamp((15.45 - p.x) / 2, 0, 1))
+        feet.position.set(
+          x,
+          groundY -
+            2.55 +
+            0.15 * clamp(Math.ceil((9.61 - x) / 0.33), 0, 17) +
+            0.014,
+          man.position.z,
         )
+      } else if (inside) {
+        gait.stand(p.x, p.z, clock)
         feet.position.set(-1.79, 0.009, -0.59)
       }
       woman.visible = shadow.visible =

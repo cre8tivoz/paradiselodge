@@ -365,7 +365,7 @@ kbd {
 #modal.conversation {
   background:
     linear-gradient(0deg, #080503fa 0%, #110b06ca 24%, transparent 60%),
-    url(/art/moretti.webp) center 25% / cover;
+    var(--portrait, url(/art/moretti.webp)) center 25% / cover;
   align-items: end;
 }
 .interview {
@@ -1180,16 +1180,7 @@ kbd {
   }
 }
 #modal.conversation.rosie {
-  backdrop-filter: none;
-  background: linear-gradient(
-    0deg,
-    #080503fa 0%,
-    #110b06df 32%,
-    transparent 75%
-  );
-}
-#modal.conversation.rosie::before {
-  display: none;
+  --portrait: url(/art/rosie.webp);
 }
 #game[inert] > :not(#stage) {
   visibility: hidden;
@@ -1198,11 +1189,6 @@ kbd {
   width: 100%;
   max-height: 60vh;
   object-fit: contain;
-}
-#modal.conversation.farewell {
-  background:
-    linear-gradient(0deg, #080503fc 0%, #110b06df 30%, transparent 72%),
-    url('/chapter/view-19.webp') center 30% / cover;
 }
 #modal.ending {
   background: #060504;

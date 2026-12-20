@@ -415,11 +415,14 @@ export async function walk(
     }
     // The marker can be off screen at the bedside. Test the actual mesh on
     // tap, taking the closest visible surface so solid furniture blocks hits.
+    const speaker = moved() ? rosie : reception
     const target = departing()
       ? car
-      : location(pose) === 'Backyard'
-        ? hammer
-        : bedTarget
+      : hasSightLine(pose, speaker)
+        ? speaker
+        : location(pose) === 'Backyard'
+          ? hammer
+          : bedTarget
     if (!hasSightLine(pose, target)) return
     const ray = new Raycaster()
     ray.setFromCamera(
@@ -431,11 +434,17 @@ export async function walk(
     )
     const [hit] = ray.intersectObjects(
       world.scene.children.filter((m) => m.visible),
-      false,
+      target === speaker,
     )
     if (
       hit?.object.userData[
-        target === car ? 'car' : target === hammer ? 'hammer' : 'crystal'
+        target === speaker
+          ? 'rosie'
+          : target === car
+            ? 'car'
+            : target === hammer
+              ? 'hammer'
+              : 'crystal'
       ]
     ) {
       const marker = locations.find((a) => a.id === target)
