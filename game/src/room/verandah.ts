@@ -7,7 +7,17 @@ import {
 import type { Surface } from './build.ts'
 
 type Point = [number, number, number]
-interface Kit {
+export interface Kit {
+  rod(s: Surface, a: number[], b: number[], r: number): void
+  round(
+    s: Surface,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    h?: number,
+    d?: number,
+  ): void
   add(g: BufferGeometry, s: Surface, ...args: [...Point, number?]): void
   block(s: Surface, ...args: [...Point, number, number, number, number?]): void
   pole(s: Surface, ...args: [...Point, number, number, number?]): void
@@ -41,8 +51,10 @@ export function verandah({ add, block, pole, grid }: Kit) {
     ]
   })
   const yard: Surface = ['yard', 16]
-  const rear = new PlaneGeometry(24, 10.65)
-  const path = new PlaneGeometry(24, 10, 1, 16).rotateX(-pi / 2).rotateY(pi / 2)
+  const rear = new PlaneGeometry(19, 8.26)
+  const path = new PlaneGeometry(19, 8.04, 1, 16)
+    .rotateX(-pi / 2)
+    .rotateY(pi / 2)
   for (const g of [rear, path]) {
     const uv = g.getAttribute('uv')
     for (let i = 0; i < uv.count; i++) {
@@ -52,7 +64,7 @@ export function verandah({ add, block, pole, grid }: Kit) {
       else uv.setXY(i, 1 - u, 0.403 * v)
     }
   }
-  add(rear, yard, -13.1, 1.865, 5.97, -pi / 2)
+  add(rear, yard, -15.4, 0.67, 5.97, -pi / 2)
   // Continue the far edge into the return fence.
   block(green, -8.7, -2.44, 11.9, 8.95, 2.1, 0.125)
   for (let j = 0; j < 58; j++)
@@ -67,7 +79,7 @@ export function verandah({ add, block, pole, grid }: Kit) {
     )
   for (const x of [-11.6, -9.13, -6.8, -4.46])
     block(green, x, -2.4, 11.728, 0.13, 2.21, 0.15)
-  add(path, yard, -8.1, -3.46, 5.97)
+  add(path, yard, -11.38, -3.465, 5.97)
   // Surrounds under the street and above the roofline.
   add(
     new PlaneGeometry(38, 32).rotateX(-pi / 2),
@@ -77,13 +89,15 @@ export function verandah({ add, block, pole, grid }: Kit) {
     1,
   )
   add(new PlaneGeometry(39, 35).rotateX(pi / 2), ['cream', 16], 1, 7.16, 1)
-  block(render, -0.99, -1.78, 1.4, 6.08, 3.36, 7.4)
-  block(render, -4.14, -0.19, 0.58, 0.3, 6.62, 9.04)
-  block(render, 2, -0.15, -1.76, 0.1, 6.62, 4.41)
-  block(render, 2, -0.15, 3.8, 0.1, 6.62, 2.57)
-  block(render, 2, 2.945, 1.48, 0.1, 0.43, 2.1)
-  block(render, 2, -1.77, 1.48, 0.1, 3.46, 2.1)
-  block(['cream', 15, render[2], 3, 3], -1.12, -0.15, 5.09, 6.34, 6.62, 0.08)
+  // Keep the exterior skin clear of the wallpaper even at oblique angles.
+  block(render, -4.14, 1.51, 0.58, 0.3, 3.14, 9.04)
+  for (const [z, d] of [
+    [-1.76, 4.41],
+    [3.8, 2.57],
+  ])
+    block(render, 2.025, 1.51, z, 0.05, 3.14, d)
+  block(render, 2.025, 2.945, 1.48, 0.05, 0.43, 2.1)
+  block(['cream', 15, render[2], 3, 3], -1.12, 1.51, 5.1, 6.34, 3.14, 0.06)
   // Return the house at the blind end of the front run.
   block(render, 2.96, 1.5, -3.94, 1.98, 3.26, 0.16)
   const floor: Surface = ['floor', 15, [1.07, 1, 0.88], 4.7, 1.1]
@@ -238,8 +252,7 @@ export function verandah({ add, block, pole, grid }: Kit) {
   }
   run(true, 6)
   run(false, 5)
-  // The first flight drops below the sill. Its bottom is in the yard,
-  // which Miller can see but cannot enter in this part of the chapter.
+  // Match the walkable incline in layout.ts.
   const rise = 0.18,
     going = 0.267,
     steps = 19

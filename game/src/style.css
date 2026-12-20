@@ -1162,3 +1162,14 @@ kbd {
     padding-right: 48px;
   }
 }
+#modal.conversation.rosie {
+  background: linear-gradient(
+    0deg,
+    #080503fa 0%,
+    #110b06df 32%,
+    transparent 75%
+  );
+}
+#modal.conversation.rosie::before {
+  display: none;
+}

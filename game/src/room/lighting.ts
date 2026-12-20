@@ -89,6 +89,49 @@ void main(){
  vec3 albedo=tex*tint;
  vec3 L=normalize(vec3(1.,.70625,.55625));
  vec3 R=reflect(-V,N);
+ if(kind>=17.){
+   vec3 c=albedo;
+   vec3 q=p-vec3(0.,-3.46,0.);
+   if(kind==17.||kind==21.||kind==22.){
+     float stair=1.-smoothstep(-2.21,-1.96,p.x);
+     float hall=1.-smoothstep(.6,1.4,abs(p.z-1.));
+     float surround=smoothstep(-.03,.56,q.y)*(1.-smoothstep(2.63,3.68,q.y));
+     float inc=.42+.21*N.y+.08*N.x;
+     float bulbs=0.;
+     for(int i=0;i<6;i++){
+        vec3 emitter=i==0?vec3(-6.14,2.44,1.):i==1?vec3(-2.9,2.44,.99):i==2?vec3(.52,2.44,1.):i==3?vec3(.35,2.44,-1.9):i==4?vec3(1.49,1.59,4.61):vec3(-1.54,1.59,4.54);
+        vec3 v=emitter-q;
+        bulbs+=(.22+.78*max(dot(N,normalize(v)),0.))/(1.+1.45*dot(v,v));
+     }
+     vec3 colour=vec3(.35,.307,.295)*(inc+.22)+vec3(1.27,.895,.56)*bulbs*(1.34+.38*surround);
+     float spill=exp(-.61*abs(p.x+7.4))+exp(-.79*abs(p.x-2.03));
+     colour+=vec3(.97,.756,.566)*spill*(.24+.7*hall);
+     if(q.y<.04){
+       float nearWall=max(.0,abs(p.z-1.)-.67);
+       float contact=box(p.xz-vec2(-.57,3.78),vec2(.62,.34));
+       colour*=.52+.48*fade(contact,.51);
+       colour*=.69+.31*fade(abs(p.z+1.69),.43);
+       if(hall>.1)colour*=1.-.47*smoothstep(0.,.36,nearWall);
+     }
+     float upper=smoothstep(-1.4,-.1,p.y);
+     float lift=exp(-.26*abs(p.z+3.9));
+     colour=mix(colour,vec3(.69,.512,.347)*(.42+lift+.37*N.y),upper);
+     colour+=vec3(.31,.218,.15)*stair*exp(-.23*abs(p.z+3.));
+     if(kind>=21.)colour=vec3(1.12,.923,.765)*(.86+.18*surround);
+     c*=colour;
+     if(kind==17.&&N.y>.85)c+=vec3(.125,.079,.043)*bulbs;
+   }else if(kind==19.||kind==23.){
+     float amount=max(dot(N,normalize(vec3(.54,.7,.68))),0.);
+     float dapple=sin(p.x*5.+sin(p.z*2.5)+p.y*3.1)*cos(p.y*5.3+p.z*3.);
+     c*=vec3(.56,.519,.474)+amount*vec3(.78,.559,.317)*(.84+.15*dapple);
+     c*=.59+.41*fade(q.y,.34);
+     if(kind==23.)c*=1.28;
+   }else if(kind==20.){
+     c*=vec3(1.,.962,.938)*(.88+.21*abs(N.y)+.085*abs(N.x));
+   }
+   gl_FragColor=vec4(max(c-.019,vec3(.003))/(1.+max(c-.85,vec3(0.))*.63),1.);
+   return;
+ }
  if(kind==16. || kind==10.){
     vec3 backdrop=kind==10.?albedo*vec3(1.09,1.04,.93)+vec3(.15,.13,.1):albedo*vec3(1.08,1.035,.95)+.044;
     gl_FragColor=vec4(mix(backdrop,vec3(.79,.849,.91),smoothstep(5.4,7.15,p.y)),1.);

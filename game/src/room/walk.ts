@@ -13,18 +13,33 @@ import {
   clamp,
   eye,
   move,
-  startPose,
+  tape,
+  reception,
+  rosie,
+  height,
+  inReach,
+  distance,
+  location,
+  stepsTo,
+  type Position,
   targets,
-  onDeck,
   viewpoints,
 } from './layout.ts'
 
 export async function walk(
   host: HTMLElement,
   pad: HTMLElement,
-  focus: (id: number, x: number, y: number, outside: boolean) => void,
+  focus: (
+    id: number,
+    x: number,
+    y: number,
+    zone: string,
+    walking: boolean,
+    close: boolean,
+  ) => void,
   select: () => void,
   lost: () => void,
+  moved: () => boolean,
 ) {
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('webgl2', { alpha: false, antialias: true })
@@ -40,17 +55,15 @@ export async function walk(
     renderer.forceContextLoss()
     throw error
   })
-  const camera = new PerspectiveCamera(43, 1, 0.027, 24)
-  const pose = { ...startPose }
+  const camera = new PerspectiveCamera(43, 1, 0.049, 52)
+  const pose = { ...viewpoints[tape], x: 16.64, z: 1.16, pitch: -0.12 }
   const keys = new Set<string>()
   // A quick press can end before the next animation frame on a slow device.
   const taps = new Set<string>()
   const markers = targets.map((t) => new Vector3(...t))
   const centre = new Vector3()
-  let fullRatio = 1,
-    slowFrames = 0,
-    reduced = false,
-    previousFrame = 0
+  let guided: { id: number; path: Position[]; index: number } | undefined
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
   let xAxis = 0,
     yAxis = 0,
     joy = -1,
@@ -59,26 +72,43 @@ export async function walk(
     stopped = true,
     dead = false
   let drag: { id: number; x: number; y: number; distance: number } | undefined
-  let preferred: number | undefined = 1
+  let preferred: number | undefined = tape
   const locations: { id: number; x: number; y: number; score: number }[] = []
   canvas.id = 'walk'
   canvas.setAttribute(
     'aria-label',
-    'Room 1A and verandah. Use WASD to walk and the arrow keys to look around.',
+    'The Paradise Lodge. Use WASD to walk and the arrow keys to look around.',
   )
   host.prepend(canvas)
 
   function draw() {
     if (dead) return
-    camera.position.set(pose.x, eye, pose.z)
+    const zone = location(pose)
+    const seat = clamp((pose.x - 15.55) / 1.09, 0, 1)
+    camera.position.set(pose.x, height(pose) + eye - seat * 0.43, pose.z)
+    const fov = camera.aspect < 0.8 ? 60 : camera.aspect < 1.5 ? 54 : 43
+    camera.fov =
+      fov + (camera.aspect < 0.8 ? 12 : 15) * clamp((pose.x - 5) / 6, 0, 1)
+    camera.updateProjectionMatrix()
+    canvas.dataset.zone = zone
+    canvas.dataset.moving = String(!!guided)
+    canvas.dataset.position = [pose.x, pose.z, height(pose)]
+      .map((n) => n.toFixed(3))
+      .join(',')
     camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
-    world.showInterior(pose.z < 5.13 || pose.x > 1.95)
+    world.update(pose, moved())
     renderer.render(world.scene, camera)
     canvas.dataset.draws = String(renderer.info.render.calls)
     canvas.dataset.triangles = String(renderer.info.render.triangles)
     locations.length = 0
+    if (guided) return focus(guided.id, 0, 0, zone, true, false)
     markers.forEach((v, id) => {
-      if (!hasSightLine(pose, id)) return
+      if (
+        !hasSightLine(pose, id) ||
+        (id === reception && moved()) ||
+        (id === rosie && !moved())
+      )
+        return
       centre.copy(v).project(camera)
       if (
         Math.abs(centre.x) > 0.946 ||
@@ -94,8 +124,9 @@ export async function walk(
     const best =
       locations.find((a) => a.id === preferred) ??
       locations.sort((a, b) => a.score - b.score)[0]
-    if (best) focus(best.id, best.x, best.y, onDeck(pose))
-    else focus(-1, innerWidth / 2, innerHeight / 2, onDeck(pose))
+    if (best)
+      focus(best.id, best.x, best.y, zone, false, inReach(pose, best.id))
+    else focus(-1, 0, 0, zone, false, false)
   }
   // Keep both the face and the near arm within narrow portrait screens.
   const bedYaw = () => bedside.yaw - (camera.aspect < 0.8 ? 0.104 : 0)
@@ -108,46 +139,71 @@ export async function walk(
     const budget = matchMedia('(pointer:coarse)').matches
       ? 1_020_000
       : 2_100_000
-    fullRatio = Math.min(
+    const fullRatio = Math.min(
       devicePixelRatio,
       1.65,
       Math.sqrt(budget / (innerWidth * innerHeight)),
     )
-    reduced = false
-    slowFrames = previousFrame = 0
+
     renderer.setDrawingBufferSize(innerWidth, innerHeight, fullRatio)
     draw()
   }
-  // Only reduce scene resolution after repeated slow frames during motion.
-  // Text and interaction targets are DOM elements at native resolution.
-  function adaptResolution(t: number, moving: boolean) {
-    if (!moving) {
-      previousFrame = slowFrames = 0
-      if (!reduced || dead) return
-      reduced = false
-      renderer.setPixelRatio(fullRatio)
-      return
+  // Keep the same render scale while moving and at rest.
+  function follow(dt: number) {
+    if (!guided) return
+    const { id, path } = guided,
+      goal = viewpoints[id]
+    let travel =
+      dt * (pose.level === 'inner' || pose.level === 'rear' ? 1.65 : 2.08)
+    const next = path[Math.min(path.length - 1, guided.index + 14)]
+    const final = guided.index >= path.length - 14
+    const yaw = final
+      ? id === bedTarget
+        ? bedYaw()
+        : goal.yaw
+      : Math.atan2(pose.x - next.x, pose.z - next.z)
+    const pitch = final
+      ? goal.pitch
+      : Math.atan2(height(next) - height(pose), distance(next, pose)) * 0.63 -
+        0.045
+    const delta = Math.atan2(Math.sin(yaw - pose.yaw), Math.cos(yaw - pose.yaw))
+    const rate = dt * (reducedMotion ? 1.95 : 3.14)
+    pose.yaw += clamp(delta, -rate, rate)
+    pose.pitch += clamp(pitch - pose.pitch, -dt * 1.48, dt * 1.48)
+    if (!final && Math.abs(delta) > 1.06) return
+    while (travel > 0 && guided.index < path.length) {
+      const point = path[guided.index],
+        d = distance(pose, point)
+      if (d > travel) {
+        pose.x += ((point.x - pose.x) * travel) / d
+        pose.z += ((point.z - pose.z) * travel) / d
+        break
+      }
+      Object.assign(pose, point)
+      travel -= d
+      guided.index++
     }
-    if (reduced) return
-    const interval = t - previousFrame
-    slowFrames =
-      previousFrame && interval > 40 && interval < 500 ? slowFrames + 1 : 0
-    previousFrame = t
-    if (slowFrames >= 3) {
-      reduced = true
-      renderer.setPixelRatio(fullRatio * 0.5)
+    if (
+      guided.index === path.length &&
+      Math.abs(delta) <= rate &&
+      Math.abs(pose.pitch - pitch) < 0.001
+    ) {
+      pose.yaw = yaw
+      preferred = id
+      guided = undefined
     }
   }
   function advance(t: number) {
     request = 0
     if (stopped || dead) return
-    const dt = clamp((t - last) / 1000, 0.008, 0.055)
+    const dt = clamp((t - last) / 1000, 0.008, 0.1)
     last = t
     const held = (k: string) => (keys.has(k) || taps.has(k) ? 1 : 0)
     const side = xAxis + held('KeyD') - held('KeyA')
     const forward = yAxis + held('KeyW') - held('KeyS')
     const speed = (dt * 1.42) / Math.max(1, Math.hypot(side, forward))
     if (side || forward || keys.size || taps.size) {
+      guided = undefined
       preferred = undefined
       move(pose, side * speed, forward * speed)
       pose.yaw += dt * 1.65 * (held('ArrowLeft') - held('ArrowRight'))
@@ -159,7 +215,10 @@ export async function walk(
       taps.clear()
       request = requestAnimationFrame(advance)
     }
-    adaptResolution(t, !!request || !!drag)
+    if (guided) {
+      follow(dt)
+      if (guided) request = requestAnimationFrame(advance)
+    }
     draw()
   }
   function invalidate() {
@@ -178,39 +237,19 @@ export async function walk(
     pad.style.removeProperty('--dy')
     cancelAnimationFrame(request)
     request = 0
-    if (reduced && !dead) {
-      adaptResolution(0, false)
-      draw()
-    } else previousFrame = slowFrames = 0
+    const redraw = !!guided
+    guided = undefined
+    if (redraw && !dead) draw()
   }
-  function face(id: number) {
-    if (id < 0) return
-    if (viewpoints[id]) {
-      release()
-      Object.assign(pose, viewpoints[id])
-      preferred = id
-      return draw()
-    }
-    if (!hasSightLine(pose, id)) reset()
-    const dx = targets[id][0] - pose.x,
-      dz = targets[id][2] - pose.z
-    pose.yaw = Math.atan2(-dx, -dz)
-    pose.pitch = Math.atan2(targets[id][1] - eye, Math.hypot(dx, dz))
-    preferred = id
-    draw()
-  }
-  function faceBed() {
+  function walkTo(id: number) {
     release()
-    Object.assign(pose, bedside)
-    pose.yaw = bedYaw()
-    preferred = bedTarget
-    draw()
-  }
-  function reset() {
-    release()
-    Object.assign(pose, startPose)
-    preferred = 1
-    draw()
+    const path = stepsTo(pose, viewpoints[id])
+    if (!path.length) return false
+    guided = { id, path, index: 0 }
+    canvas.dataset.moving = 'true'
+    preferred = undefined
+    invalidate()
+    return true
   }
   const abort = new AbortController(),
     signal = abort.signal
@@ -236,7 +275,9 @@ export async function walk(
       }
       if (e.code === 'Home') {
         e.preventDefault()
-        reset()
+        release()
+        pose.pitch = 0
+        invalidate()
       }
     },
     { signal },
@@ -296,6 +337,7 @@ export async function walk(
     drag.x = e.clientX
     drag.y = e.clientY
     if (drag.distance < 5) return
+    guided = undefined
     preferred = undefined
     // Touch steers the camera like the arrow keys. Mouse drags the scene.
     const direction = e.pointerType === 'touch' ? -1 : 1
@@ -313,11 +355,19 @@ export async function walk(
       invalidate()
       return
     }
+    if (guided) return release()
     const nearby = locations
       .map((a) => ({ ...a, d: Math.hypot(a.x - e.clientX, a.y - e.clientY) }))
       .sort((a, b) => a.d - b.d)[0]
     if (nearby && nearby.d < Math.max(36, innerHeight * 0.086)) {
-      focus(nearby.id, nearby.x, nearby.y, onDeck(pose))
+      focus(
+        nearby.id,
+        nearby.x,
+        nearby.y,
+        location(pose),
+        false,
+        inReach(pose, nearby.id),
+      )
       preferred = nearby.id
       select()
       return
@@ -337,7 +387,14 @@ export async function walk(
     if (hit?.object.userData.crystal) {
       const marker = locations.find((a) => a.id === bedTarget)
       preferred = bedTarget
-      focus(bedTarget, marker?.x ?? e.clientX, marker?.y ?? e.clientY, false)
+      focus(
+        bedTarget,
+        marker?.x ?? e.clientX,
+        marker?.y ?? e.clientY,
+        location(pose),
+        false,
+        inReach(pose, bedTarget),
+      )
       select()
     }
   }
@@ -370,9 +427,15 @@ export async function walk(
   )
   resize()
   return {
-    face,
-    reset,
-    faceBed,
+    walkTo,
+    stop: release,
+    begin() {
+      Object.assign(pose, viewpoints[tape])
+      if (!reducedMotion)
+        Object.assign(pose, { x: 16.64, z: 1.16, pitch: -0.12 })
+      stopped = false
+      walkTo(tape)
+    },
     pause(on: boolean) {
       stopped = on
       if (on) release()

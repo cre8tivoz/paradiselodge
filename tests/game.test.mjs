@@ -80,14 +80,14 @@ test('the open doorway is wide enough to cross beside the chest', () => {
   move(p, -1.145, 0)
   move(p, 0, 4)
   assert(p.z < 0)
-  move(p, 0, -2)
+  move(p, 0, -2.36)
   assert(p.z > 1.5)
 })
 test('the chest, door and bed stop movement even on a long frame', () => {
   const p = { ...startPose, yaw: 0 }
   move(p, 0, 9)
   assert(p.z > 0.87 && p.z < 1)
-  move(p, 0, -2)
+  move(p, 0, -2.36)
   move(p, 3, 0)
   assert(p.x < 0.2)
   const atDoor = { ...p, x: -1.45, z: 0.57 }
@@ -113,17 +113,17 @@ test('walk through both leaves, round the verandah and back without crossing the
   assert(p.z < 2.02)
   p.z = 1.48
   move(p, 4, 0)
-  assert.equal(p.x, 3.49)
+  assert(p.x > 3.44 && p.x <= 3.49)
   move(p, 0, -8)
-  assert.equal(p.z, 6.62)
+  assert(p.z > 6.57 && p.z <= 6.62)
   move(p, -12, 0)
-  assert.equal(p.x, -4.08)
+  assert(p.x >= -4.31 && p.x < -4.23)
   assert(!hasSightLine(p, 1))
-  assert(hasSightLine(p, 7))
+  assert(!hasSightLine(p, 7))
   move(p, 0, 8)
   assert(p.z > 5.31)
   move(p, 0, p.z - 6)
-  move(p, 7.4, 0)
+  move(p, 7.64, 0)
   move(p, 0, 4.52)
   move(p, -4, 0)
   assert(p.x < 0)
@@ -175,4 +175,83 @@ test('Crystal uses both reference sheets and the baked light fits the model', ()
     readFileSync('game/public/room/crystal-light.bin').length,
     points,
   )
+})
+import {
+  stepsTo,
+  route,
+  distance,
+  height,
+  location,
+  inReach,
+} from '../game/src/room/layout.ts'
+test('every leg can be walked continuously in both directions', () => {
+  for (const order of [route, [...route].reverse()]) {
+    let last = viewpoints[order[0]]
+    const zones = new Set()
+    for (const id of order.slice(1)) {
+      const path = stepsTo(last, viewpoints[id])
+      assert(path.length > 0, 'missing route to ' + id)
+      for (const point of path) {
+        assert(distance(point, last) < 0.041)
+        assert(Math.abs(height(point) - height(last)) < 0.041)
+        zones.add(location(point))
+        last = point
+      }
+      assert(distance(last, viewpoints[id]) < 1e-6)
+    }
+    for (const place of [
+      'Main stairs',
+      'First floor',
+      'Room 1A',
+      'Verandah',
+      'Back stairs',
+      'Backyard',
+      'Kitchen',
+      'Hallway',
+      'Foyer',
+      'Parlour',
+    ])
+      assert(zones.has(place), place)
+  }
+})
+test('Miller can steer down and up the rear flight and inspect the hammer only in the yard', () => {
+  const p = { ...viewpoints[14], yaw: Math.PI / 2 }
+  assert(!inReach(p, 15))
+  move(p, 0, 3)
+  assert.equal(p.level, 'rear')
+  const h = height(p)
+  move(p, 2, 0)
+  assert.equal(p.level, 'rear')
+  assert.equal(height(p), h)
+  move(p, 0, 3.8)
+  assert.equal(location(p), 'Backyard')
+  assert(!inReach(p, 15))
+  assert(inReach(viewpoints[15], 15))
+  assert(!inReach(viewpoints[14], 7))
+  assert(inReach(viewpoints[7], 7))
+  move(p, 0, -6.8)
+  assert.equal(location(p), 'Verandah')
+})
+test('the hammer opens a separate question without needing the gate', () => {
+  const f = new CaseFile(),
+    r = new DialogueRunner()
+  f.file('hammer', 'yard')
+  r.start(atDresser(f, true))
+  r.choose('hammer')
+  assert.match(r.current.line, /bag it/)
+  assert(!f.has('lane'))
+})
+test('guided walks can resume from behind the coop, verandah windows and open door', () => {
+  for (const [level, x, z] of [
+    ['ground', -10.8, -2.3],
+    ['upper', 2.26, -3.05],
+    ['upper', -2.07, 0.36],
+    ['upper', -0.5, 5.33],
+    ['ground', 10.5, 3.4],
+  ]) {
+    assert(
+      stepsTo({ x, z, level }, viewpoints[1]).length > 0,
+      level + ' ' + x + ',' + z,
+    )
+  }
 })

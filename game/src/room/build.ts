@@ -1,6 +1,9 @@
+import { buildChapter, cast, lettering } from './chapter.ts'
+import type { Position } from './layout.ts'
 import { verandah } from './verandah.ts'
 import { placeCrystal } from './crystal.ts'
 import {
+  Color,
   Matrix4,
   ShapeUtils,
   BoxGeometry,
@@ -26,6 +29,13 @@ import { captureSun, vertexShader, fragmentShader } from './lighting.ts'
 import { targets } from './layout.ts'
 
 const files = {
+  lodge: '/art/lodge.webp',
+  officers: '/chapter/officers.webp',
+  rosie: '/chapter/rosie-sheet.webp',
+  marble: '/chapter/marble-step.webp',
+  diary: '/chapter/diary-page.webp',
+  parlour: '/chapter/05-the-parlour.webp',
+  signs: '',
   yard: '/room/yard.webp',
   detail: '/room/crystal-detail.jpg',
   figure: '/room/crystal-sheet.webp',
@@ -73,6 +83,7 @@ function crop(g: BufferGeometry, [x, y, w, h, skew = 0, slope = 0]: Patch) {
 
 export async function createSet(renderer: WebGLRenderer) {
   const scene = new Scene()
+  scene.background = new Color(0xadc2d0)
   const loader = new TextureLoader()
   const sheets = new Map<Sheet, Texture>()
   const [light] = await Promise.all([
@@ -81,7 +92,8 @@ export async function createSet(renderer: WebGLRenderer) {
       .catch(() => null),
     Promise.all(
       (Object.keys(files) as Sheet[]).map(async (key) => {
-        const t = await loader.loadAsync(files[key])
+        const t =
+          key === 'signs' ? lettering() : await loader.loadAsync(files[key])
         t.wrapS = t.wrapT = RepeatWrapping
         t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
         sheets.set(key, t)
@@ -299,38 +311,6 @@ export async function createSet(renderer: WebGLRenderer) {
   block(black, -1.792, 1, 0.837, 0.026, 0.192, 0.065)
   rod(gold, [-1.8, 1, 0.837], [-1.715, 1, 0.837], 0.015)
   round(gold, -1.71, 1, 0.837, 0.035)
-  add(
-    new PlaneGeometry(3.5, 4.8).rotateX(-pi / 2).rotateY(pi / 2),
-    floor,
-    -0.25,
-    -0.002,
-    -1.7,
-  )
-  block(['cream', 2], 0, 3.03, -1.53, 5, 0.04, 3.15)
-  block(oak, 2, 1.5, -1.5, 0.04, 3, 3.05)
-  block(['timber', 4], 0, 1.5, -3.1, 6, 3, 0.06)
-  block(['cream', 2, [0.35, 0.29, 0.29]], -2.3, 1.5, -1.5, 0.04, 3, 3)
-  block(oak, -1.36, 1.23, -2.99, 1.11, 2.46, 0.12)
-  for (let i = 0; i < 4; i++)
-    block(
-      ['cream', 8, [0.97, 0.58, 0.26]],
-      -1.7 + i * 0.223,
-      2.23,
-      -2.92,
-      0.186,
-      0.228,
-      0.03,
-    )
-  for (let i = 0; i < 3; i++)
-    block(
-      ['cream', 8, [0.75, 0.42, 0.21]],
-      -1.18,
-      1.45 - i * 0.226,
-      -2.92,
-      0.133,
-      0.208,
-      0.03,
-    )
   // A stationary, silhouette-cut photographic stand-in for the officer.
   const outline = [
     [184, 139],
@@ -585,7 +565,8 @@ export async function createSet(renderer: WebGLRenderer) {
     round(gold, ...at(0.927, 1.079, 0.11), 0.035)
   }
 
-  verandah({ add, block, pole, grid })
+  verandah({ add, block, pole, grid, rod, round })
+  buildChapter({ add, block, pole, grid, rod, round })
   for (let j = 0; j < 2; j++) {
     const origin = j === 0 ? 0.278 : 2.13
     grid(
@@ -805,6 +786,7 @@ export async function createSet(renderer: WebGLRenderer) {
   }
   const nonCasters: Mesh[] = []
   const interior: Mesh[] = []
+  const areas = new Map<Mesh, number>()
   for (const {
     surface: [key, kind],
     parts,
@@ -827,9 +809,10 @@ export async function createSet(renderer: WebGLRenderer) {
     const batch = new Mesh(geo, mat)
     if (kind === 13 || kind === 14) batch.userData.crystal = true
     scene.add(batch)
+    if (kind !== 16 || key !== 'yard') areas.set(batch, kind)
     if (kind < 10 || kind === 11 || kind === 13 || kind === 14)
       interior.push(batch)
-    if ((kind >= 9 && kind <= 12) || kind === 16) {
+    if ((kind >= 9 && kind <= 12) || kind >= 16) {
       batch.visible = false
       nonCasters.push(batch)
     }
@@ -841,11 +824,24 @@ export async function createSet(renderer: WebGLRenderer) {
   outside.sunDepth.value = sky.target.depthTexture
   outside.sunMatrix.value = sky.uniforms.sunMatrix.value
   for (const mesh of nonCasters) mesh.visible = true
+  const officers = cast(scene, sheets.get('officers')!, sheets.get('signs')!)
   return {
     scene,
-    // Past the corner the solid side wall hides every room mesh.
-    showInterior(visible: boolean) {
-      for (const mesh of interior) mesh.visible = visible
+    update(p: Position, met: boolean) {
+      const upper = !p.level || p.level === 'upper',
+        front = p.level === 'ground' && p.x > 1.94
+      const yard = p.level === 'rear' || (p.level === 'ground' && p.x < -4.4)
+      for (const [mesh, kind] of areas) {
+        if (kind === 20) mesh.visible = p.level === 'ground' && p.x > -7.44
+        if (kind === 19 || kind === 23) mesh.visible = yard || upper
+        if (kind === 15 || kind === 10 || kind === 16) mesh.visible = !front
+        if (kind === 21) mesh.visible = !met && !upper
+        if (kind === 22) mesh.visible = met && !upper
+      }
+      officers(p, front)
+      for (const mesh of interior)
+        mesh.visible =
+          (upper && (p.z < 5.13 || p.x > 1.95)) || p.level === 'inner'
     },
     dispose() {
       for (const t of sheets.values()) t.dispose()

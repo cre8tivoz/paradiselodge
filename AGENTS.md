@@ -6,6 +6,12 @@ This is the single working brief for Codex and Claude. Keep changes to direction
 
 A short first-person browser investigation in St Kilda, Melbourne, starting 26 February 1994. Play Detective Graham Miller with Constable Joey Moretti. Crystal Beckham was murdered elsewhere. Someone brought her body back to Room 1A and staged an overdose. Troy and Maddie once lived there. This is author knowledge. Let the player discover what happened through evidence. Check the book before treating draft lines, clues, later chapters or suspects as canon. Use Australian English.
 
+## Chapter One route
+
+Miller gets out of the car on Grey Street and looks up at the Lodge. Two uniforms lift the tape for him and Moretti. Climb the marble steps. Speak to Rosie at reception before going upstairs to 1A. Follow the French doors round the shared verandah and walk down the rear stairs. Examine the hammer beside the shed and chook run, consult Moretti and check the lane gate from ground level.
+
+The ground-floor back door opens into the kitchen. Keep the route through it clear and optional to explore. Facing the front entrance from the kitchen, the stairs to 1A are on the left, then reception on the left and the parlour on the right. Rosie waits in the parlour for the return interview. Keep clue inspection separate from interruptible walking. Never jump the live camera to a marker.
+
 ## The look
 
 The author approved the walkable Room 1A in [56884b7](https://github.com/cre8tivoz/paradiselodge/commit/56884b72b1cf7e9e8422a72cbb1388a896d26931) as the visual reference for Chapter One. The author approved Crystal Beckham in [#11](https://github.com/cre8tivoz/paradiselodge/pull/11). Keep her likeness, dress, pose and bedside inspection as the baseline for the chapter polish pass. Preserve the room’s lighting, materials, French doors and touch direction. Swiping right turns Miller right. Build the remaining Chapter One scenes to this standard, then polish the whole chapter together.
