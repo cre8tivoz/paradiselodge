@@ -1163,6 +1163,7 @@ kbd {
   }
 }
 #modal.conversation.rosie {
+  backdrop-filter: none;
   background: linear-gradient(
     0deg,
     #080503fa 0%,
@@ -1172,4 +1173,7 @@ kbd {
 }
 #modal.conversation.rosie::before {
   display: none;
+}
+#game[inert] > :not(#stage) {
+  visibility: hidden;
 }
