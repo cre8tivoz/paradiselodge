@@ -1182,6 +1182,12 @@ kbd {
 #modal.conversation.rosie {
   --portrait: url(/art/rosie.webp);
 }
+@media (orientation: landscape) and (max-height: 365px) {
+  #modal.conversation.rosie {
+    padding-top: max(48px, calc(32px + env(safe-area-inset-top)));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
 #game[inert] > :not(#stage) {
   visibility: hidden;
 }
