@@ -113,3 +113,24 @@ export function atDresser(
     },
   }
 }
+
+// Observations available before filing as well as afterwards.
+export const observations: Record<string, string> = {
+  needle:
+    'Just the one mark, sir. I’ll ask the pathologist about it before we put anything down as an overdose.',
+  sling:
+    'If she did that herself, how’d she tuck the end in? Try it with one hand.',
+  temple:
+    'Under her fringe? I see it. I’ll get the photographer up here before they move her.',
+  frame:
+    'From here, I can see the side of it. You’d have to be on the bed to see their faces.',
+  note: 'Six weeks away. I’ll ask Rosie if Crystal left a ticket or a receipt downstairs.',
+  lighter:
+    'Mahoney’s is just up the road. Someone behind the bar might remember who she drank with.',
+  sill: 'Mind where you step, sir. We’ll need a scale beside that heel before we photograph it.',
+  hammer:
+    'I’ll get a photo showing exactly where it was, sir. Then I’ll bag it separately and have the lab check the stain.',
+  lane: 'I’ll ask Rosie. And I’ll get someone round to the lane before the bins go out.',
+  diary:
+    'Mahoney’s again. I’ll find out who was working Tuesday afternoon. Someone might remember M.',
+}

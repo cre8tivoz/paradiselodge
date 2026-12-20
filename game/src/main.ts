@@ -1,6 +1,10 @@
 import { CaseFile } from './case/casefile.ts'
 import {
   bedTarget,
+  doors,
+  corner,
+  exitSteps,
+  car,
   landing,
   gate,
   route,
@@ -30,13 +34,12 @@ import {
   diaryClue,
   lighterClue,
   sillClue,
-  statement,
   frame,
   note,
   type EvidenceDef,
 } from './case/evidence.ts'
 import { Save } from './core/save.ts'
-import { atDresser } from './dialogue/moretti.ts'
+import { atDresser, observations } from './dialogue/moretti.ts'
 import { DialogueRunner } from './dialogue/runner.ts'
 
 const el = (id: string) => document.getElementById(id) as HTMLElement
@@ -46,6 +49,8 @@ const modal = el('modal'),
 const file = new CaseFile(),
   save = new Save(),
   dialogue = new DialogueRunner()
+const replay = new Save('paradise-lodge.v2.replay')
+const replaying = () => save.read()?.completed.includes('scene1') ?? false
 for (const id of save.read()?.evidence ?? []) file.file(id, 'prior_save')
 const bedImage = '/room/bed-wide.webp'
 const dresserImage = room.getAttribute('src')!
@@ -209,7 +214,26 @@ const items = [
     'Approach',
     'The shed and chicken wire seen from the foot of the stairs.',
   ),
+  stop(
+    exitSteps,
+    'Front steps',
+    'Go down',
+    'The marble steps lead down to Grey Street.',
+  ),
+  stop(
+    car,
+    'Miller’s car',
+    'Get in',
+    'The sedan waits by the kerb on Grey Street.',
+  ),
 ]
+let cleared = false,
+  interviewed = false,
+  departing = false
+let currentClue: EvidenceDef | undefined
+const roomClues = [...bedsideEvidence, frame, note, lighterClue, sillClue]
+const missingRoom = () => roomClues.filter((e) => !file.has(e.id))
+const yardDone = () => file.has('hammer') && file.has('lane')
 let zone = 'Grey Street',
   moving = false,
   near = false,
@@ -237,6 +261,8 @@ function fallback() {
   aim()
 }
 function suggest() {
+  if (departing)
+    return zone === 'Grey Street' || zone === 'Front steps' ? car : exitSteps
   switch (zone) {
     case 'Grey Street':
       return tape
@@ -245,7 +271,7 @@ function suggest() {
     case 'Reception':
     case 'Foyer':
     case 'Hallway':
-      return !greeted ? reception : movedRosie() ? parlour : stairs
+      return !greeted ? reception : cleared && yardDone() ? parlour : stairs
     case 'Main stairs':
     case 'First floor':
       return roomDoor
@@ -258,7 +284,7 @@ function suggest() {
     case 'Kitchen':
       return hall
     case 'Parlour':
-      return movedRosie() ? rosie : reception
+      return interviewed ? diary : movedRosie() ? rosie : reception
     default:
       return bedTarget
   }
@@ -290,7 +316,8 @@ function track(
     ? 'Stop'
     : !markerVisible
       ? 'Walk to'
-      : !near && (item.evidence || talkable || active === bedTarget)
+      : !near &&
+          (item.evidence || talkable || active === bedTarget || active === car)
         ? 'Approach'
         : active === 0
           ? 'Talk'
@@ -329,6 +356,8 @@ async function prepare() {
       marker,
       fallback,
       movedRosie,
+      () => departing,
+      blocked,
     )
     if (!live) return fallback()
     document.body.classList.add('walking')
@@ -367,6 +396,8 @@ async function load() {
     )
     el('loading').hidden = true
     el('mode').hidden = false
+    if (save.read()?.completed.includes('scene1'))
+      el('enter').firstChild!.textContent = 'Replay Chapter One '
     el('enter').hidden = false
   } catch {
     el('loading').innerHTML =
@@ -377,7 +408,14 @@ void load()
 function start() {
   el('title').hidden = true
   game.inert = false
-  greeted = upstairs = false
+  greeted = upstairs = cleared = interviewed = departing = false
+  if (replaying()) {
+    file.clear()
+    for (const id of replay.read()?.evidence ?? [])
+      file.file(id, 'prior_replay')
+  }
+  const portrait = new Image()
+  portrait.src = '/art/moretti.webp'
   active = tape
   live?.begin()
   aim()
@@ -413,7 +451,84 @@ function aim() {
     top: top + ih * y + 'px',
   })
 }
+function promptJoey(line: string, buttons: string) {
+  panel(
+    'conversation',
+    '<div class="interview"><div class="small">Constable Joey Moretti</div><p>“' +
+      line +
+      '”</p>' +
+      buttons +
+      '</div>',
+  )
+}
+function checkpoint() {
+  const missing = missingRoom()
+  const clue = missing[0]
+  const atBed = bedsideEvidence.includes(clue)
+  const id = atBed
+    ? bedTarget
+    : items.findIndex((item) => item.evidence === clue)
+  promptJoey(
+    'Have we found all of the clues, sir?',
+    '<div class="small">Room 1A · ' +
+      (roomClues.length - missing.length) +
+      ' of ' +
+      roomClues.length +
+      ' filed</div>' +
+      (clue
+        ? btn(
+            1,
+            atBed
+              ? 'Check Crystal · ' + clue.label
+              : 'Check the ' + clue.label.toLowerCase(),
+            'go-' + id,
+          )
+        : btn(1, 'Step onto the verandah', 'clearRoom')) +
+      btn(2, 'Look around the room', 'dismiss'),
+  )
+}
+// The same checks apply to walking, guided routes and illustrated mode.
+function blocked(from: string, to: string) {
+  if (from === to || departing) return false
+  if (!cleared && (from === 'Room 1A' || to === 'Verandah')) {
+    checkpoint()
+  } else if (!greeted && to === 'Main stairs') {
+    promptJoey(
+      'Best speak to Rosie at reception first, sir.',
+      btn(1, 'Go to reception', 'go-' + reception),
+    )
+  } else if (!cleared && ['Kitchen', 'Parlour', 'Backyard'].includes(to)) {
+    promptJoey(
+      greeted
+        ? 'We’ve still got 1A to look at, sir.'
+        : 'Rosie’s at reception, sir.',
+      btn(
+        1,
+        greeted ? 'Go upstairs' : 'Find Rosie',
+        'go-' + (greeted ? roomDoor : reception),
+      ),
+    )
+  } else if (
+    cleared &&
+    !yardDone() &&
+    ['Kitchen', 'Parlour', 'First floor'].includes(to)
+  ) {
+    const found = file.has('hammer')
+    promptJoey(
+      found
+        ? 'We haven’t checked the lane gate, sir.'
+        : 'There’s something by the chook run, sir.',
+      btn(
+        1,
+        found ? 'Check the lane gate' : 'Look beside the shed',
+        'go-' + (found ? gate : hammer),
+      ) + btn(2, 'Keep looking', 'dismiss'),
+    )
+  } else return false
+  return true
+}
 function go(id: number) {
+  if (blocked(zone, zoneAt(viewpoints[id]))) return
   if (live) {
     live.walkTo(id)
     return
@@ -423,11 +538,16 @@ function go(id: number) {
 }
 function change(d: number): void {
   if (moving) return live?.stop()
+  if (departing && d > 0)
+    return active === car && markerVisible && near
+      ? act()
+      : go(zone === 'Grey Street' || zone === 'Front steps' ? car : exitSteps)
   if (!markerVisible) return go(active)
+  if (active === diary && d > 0) return act()
   if (active === returnDoor || active === 0) return go(bedTarget)
   if (d > 0 && active === stairs && !greeted) return go(reception)
   if (active === reception && d > 0 && !greeted) return act()
-  if (active === rosie && d > 0 && !file.has('statement')) return act()
+  if (active === rosie && d > 0 && !interviewed) return act()
   if (active === hammer && d > 0 && !file.has('hammer')) return act()
   if (active === gate && d > 0 && !file.has('lane')) return act()
   const i = route.indexOf(active)
@@ -441,7 +561,7 @@ function marker() {
     !live ||
     (near &&
       (items[active].evidence ||
-        [bedTarget, 0, reception, rosie].includes(active)))
+        [bedTarget, 0, reception, rosie, car, doors].includes(active)))
   )
     return act()
   // Navigation is explicit. A marker is never permission to move Miller.
@@ -460,6 +580,7 @@ function clearModel() {
   inspection = undefined
 }
 function dismiss() {
+  currentClue = undefined
   clearModel()
   dialogue.cancel()
   modal.hidden = true
@@ -491,14 +612,15 @@ const btn = (n: number, label: string, action: string) =>
   '<svg><use href="#right"/></svg></button>'
 function record(e: EvidenceDef) {
   file.file(e.id, zone + '.' + e.id)
-  save.write({
-    ...(save.read() ?? { version: 1, current: 'scene1', completed: [] }),
+  const slot = replaying() ? replay : save
+  slot.write({
+    ...(slot.read() ?? { version: 1, current: 'scene1', completed: [] }),
     evidence: file.listIds(),
   })
 }
 
 function examineBed(detail?: EvidenceDef) {
-  if (detail) record(detail)
+  currentClue = detail
   const count = bedsideEvidence.filter((e) => file.has(e.id)).length
   const view = detail ?? {
     image: bedImage,
@@ -507,9 +629,7 @@ function examineBed(detail?: EvidenceDef) {
     examine: 'Still in her shoes. On top of the bedspread.',
   }
   const options = detail
-    ? btn(1, 'Examine another detail', 'bed') +
-      btn(2, 'Ask Moretti', 'talk') +
-      btn(3, 'Open case file', 'casefile')
+    ? clueOptions(detail, btn(1, 'Examine another detail', 'bed'))
     : bedsideEvidence
         .map((e, i) =>
           btn(i + 1, e.label + (file.has(e.id) ? '  ✓' : ''), 'bed-' + e.id),
@@ -534,10 +654,14 @@ function examineBed(detail?: EvidenceDef) {
 }
 function speakToRosie(atDesk: boolean) {
   if (atDesk) greeted = true
-  else record(statement)
+  else {
+    interviewed = true
+    const portrait = new Image()
+    portrait.src = items[rosie].image!
+  }
   const line = atDesk
     ? 'I went up to 1A and there she was, lying on the bed. First floor, Detective. I’ll wait for you in the parlour.'
-    : 'I heard a bang about two. You’d never get any sleep in this place if you got up every time you heard a noise.'
+    : 'Her diary’s on the coffee table, Detective. Have a look at what she wrote for Tuesday.'
   panel(
     'conversation rosie',
     '<div class="interview"><div class="small">Rosie Lodge · ' +
@@ -552,6 +676,29 @@ function speakToRosie(atDesk: boolean) {
       '</div>',
   )
 }
+function finalWord() {
+  departing = true
+  panel(
+    'conversation rosie farewell',
+    '<div class="interview"><div class="small">Rosie Lodge · Parlour</div><p>“Crystal was one of my favourite girls. I hope you find whoever did this to her. She definitely didn’t OD.”</p>' +
+      btn(1, 'Walk to the front steps', 'go-' + exitSteps) +
+      btn(2, 'Open case file', 'casefile') +
+      '</div>',
+  )
+}
+function finish() {
+  if (!departing || active !== car || !near) return
+  if (!replaying()) save.completeScene('scene1', file.listIds())
+  replay.clear()
+  el('enter').firstChild!.textContent = 'Replay Chapter One '
+  panel(
+    'ending',
+    '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>End of Chapter One</h2><p>Next · The station</p>' +
+      btn(1, 'Return to title', 'title') +
+      '</div>',
+  )
+  modal.querySelector('.close')?.remove()
+}
 function act(): void {
   if (moving) return live?.stop()
   if (!markerVisible) return go(active)
@@ -561,6 +708,17 @@ function act(): void {
       [0, bedTarget, reception, rosie].includes(active))
   )
     return go(active)
+  if (active === car && departing) {
+    if (!near) return go(car)
+    return panel(
+      '',
+      '<div class="sheet"><div class="small">Grey Street · St Kilda</div><p>Get in the car to go back to the station.</p>' +
+        btn(1, 'Get in the car', 'finish') +
+        btn(2, 'Stay here', 'dismiss') +
+        '</div>',
+    )
+  }
+  if (active === diary && !interviewed) return go(rosie)
   if (active === reception || active === rosie)
     return speakToRosie(active === reception)
   if (active === bedTarget) return examineBed()
@@ -571,7 +729,23 @@ function act(): void {
   if (items[active].verb) return change(1)
   const e = items[active].evidence
   if (!e) return talk()
-  record(e)
+  showClue(e)
+}
+function clueOptions(e: EvidenceDef, next: string) {
+  return (
+    (file.has(e.id)
+      ? '<div class="small">✓ In case file</div>' + next
+      : btn(1, 'Add to case file', 'file')) +
+    btn(2, 'Ask Moretti', 'talk') +
+    btn(3, 'Open case file', 'casefile') +
+    btn(4, 'Keep looking', 'dismiss')
+  )
+}
+function showClue(e: EvidenceDef) {
+  if (bedsideEvidence.includes(e)) return examineBed(e)
+  currentClue = e
+  const id = items.findIndex((item) => item.evidence === e)
+  const next = route[route.indexOf(id) + 1]
   const photo =
     '<img class="exhibit" alt="' + e.alt + '" src="' + e.image + '">'
   const viewer =
@@ -588,26 +762,25 @@ function act(): void {
     '</h2><p>' +
     e.examine +
     '</p>' +
-    btn(1, 'Ask Moretti', 'talk') +
-    btn(2, 'Open case file', 'casefile') +
-    btn(3, 'Keep looking', 'dismiss') +
-    (active === diary
-      ? ''
-      : btn(
-          4,
-          active === hammer
-            ? 'Walk to the lane gate'
-            : active === gate
-              ? 'Walk to the back door'
-              : active === sill
-                ? 'Face the verandah'
-                : 'Look at ' +
-                  items[route[route.indexOf(active) + 1]].name.toLowerCase(),
-          'go-' + route[route.indexOf(active) + 1],
-        )) +
+    clueOptions(
+      e,
+      e === diaryClue
+        ? btn(1, 'Speak to Rosie', 'farewell')
+        : btn(
+            1,
+            id === hammer
+              ? 'Walk to the lane gate'
+              : id === gate
+                ? 'Walk to the back door'
+                : id === sill
+                  ? 'Face the verandah'
+                  : 'Look at ' + items[next].name.toLowerCase(),
+            'go-' + next,
+          ),
+    ) +
     '</div>'
   panel(
-    e === frame ? 'inspect' : e === lane ? 'lane' : '',
+    e === frame ? 'inspect' : 'inspect bedside',
     '<div class="sheet">' + (e === frame ? viewer : photo) + desc + '</div>',
   )
   if (e === frame) {
@@ -626,6 +799,48 @@ function act(): void {
   }
 }
 function talk() {
+  const e = currentClue ?? (markerVisible ? items[active].evidence : undefined)
+  if (e && observations[e.id]) {
+    currentClue = e
+    panel(
+      'inspect bedside consult',
+      '<section class="sheet"><img class="bed-shot" src="' +
+        e.image +
+        '" alt="' +
+        e.alt +
+        '"><div><div class="small">Constable Joey Moretti · ' +
+        zone +
+        '</div><h2>' +
+        e.label +
+        '</h2><p>“' +
+        observations[e.id] +
+        '”</p>' +
+        btn(1, 'Back to the clue', 'review') +
+        btn(2, 'Keep looking', 'dismiss') +
+        '</div></section>',
+    )
+    return
+  }
+  const guidance: Record<number, string> = {
+    [bedTarget]:
+      'I haven’t touched her, sir. Have a look at her arm and just under her fringe.',
+    [doors]: 'There’s a mark on the sill, sir. Mind your feet.',
+    [corner]: 'The boards run all the way round to the back stairs.',
+    [landing]: 'You can see the shed from up here, sir.',
+    [descend]: 'I’ll come down with you. Watch that last step.',
+    [coop]: 'By the wire, sir. Against the shed.',
+    [kitchen]:
+      'Straight through the kitchen, sir. Rosie’s waiting in the parlour.',
+    [hall]: 'Parlour’s on your right, just past the stairs.',
+    [rosie]: 'She’s kept the diary for us. There, on the coffee table.',
+    [roomDoor]: 'This is 1A, sir. I’ll stay by the door.',
+    [stairs]: 'First floor, sir. Round to the right.',
+  }
+  if (departing || guidance[active])
+    return promptJoey(
+      departing ? 'I’ll meet you at the station, sir.' : guidance[active],
+      btn(1, 'Keep looking', 'dismiss'),
+    )
   dialogue.start(
     atDresser(
       file,
@@ -673,7 +888,11 @@ function casefile() {
     '',
     '<section class="case"><header><div class="small">St Kilda CID &nbsp; / &nbsp; 26 FEB 1994</div><h2>Crystal Beckham</h2><div class="small">Det. Graham Miller &nbsp; · &nbsp; ' +
       zone +
-      '</div></header><article>' +
+      ' · Room 1A · ' +
+      (roomClues.length - missingRoom().length) +
+      ' of ' +
+      roomClues.length +
+      ' filed</div></header><article>' +
       (greeted
         ? 'Rosie Lodge found Crystal on the bed. Establish where she was last seen alive.'
         : 'Speak to Rosie Lodge at reception.') +
@@ -699,6 +918,23 @@ function pauseGame() {
 }
 const actions: Record<string, () => void> = {
   start,
+  finish,
+  farewell: finalWord,
+  clearRoom() {
+    if (missingRoom().length) return checkpoint()
+    cleared = true
+    dismiss()
+    go(corner)
+  },
+  review() {
+    if (currentClue) showClue(currentClue)
+  },
+  file() {
+    if (!currentClue) return
+    record(currentClue)
+    if (currentClue === diaryClue) return finalWord()
+    showClue(currentClue)
+  },
   casefile,
   marker,
   talk,
@@ -746,7 +982,10 @@ window.onkeydown = (e) => {
     return
   }
   if (!modal.hidden) {
-    if (e.key === 'Escape' || e.code === 'KeyN') return dismiss()
+    if (e.key === 'Escape' || e.code === 'KeyN') {
+      if (!modal.classList.contains('ending')) dismiss()
+      return
+    }
     if (/^\d$/.test(e.key))
       modal
         .querySelectorAll<HTMLButtonElement>('.option')

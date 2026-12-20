@@ -8,6 +8,9 @@ import {
 import { createSet } from './build.ts'
 import {
   bedTarget,
+  hammer,
+  car,
+  exitSteps,
   bedside,
   hasSightLine,
   clamp,
@@ -40,6 +43,8 @@ export async function walk(
   select: () => void,
   lost: () => void,
   moved: () => boolean,
+  departing: () => boolean,
+  blocked: (from: string, to: string) => boolean,
 ) {
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('webgl2', { alpha: false, antialias: true })
@@ -81,10 +86,10 @@ export async function walk(
   )
   host.prepend(canvas)
 
-  function draw() {
+  function draw(dt = 0) {
     if (dead) return
     const zone = location(pose)
-    const seat = clamp((pose.x - 15.55) / 1.09, 0, 1)
+    const seat = departing() ? 0 : clamp((pose.x - 15.55) / 1.09, 0, 1)
     camera.position.set(pose.x, height(pose) + eye - seat * 0.43, pose.z)
     const fov = camera.aspect < 0.8 ? 60 : camera.aspect < 1.5 ? 54 : 43
     camera.fov =
@@ -96,7 +101,7 @@ export async function walk(
       .map((n) => n.toFixed(3))
       .join(',')
     camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
-    world.update(pose, moved())
+    world.update(pose, moved(), dt, departing())
     renderer.render(world.scene, camera)
     canvas.dataset.draws = String(renderer.info.render.calls)
     canvas.dataset.triangles = String(renderer.info.render.triangles)
@@ -104,6 +109,7 @@ export async function walk(
     if (guided) return focus(guided.id, 0, 0, zone, true, false)
     markers.forEach((v, id) => {
       if (
+        (departing() ? id < exitSteps : id >= exitSteps) ||
         !hasSightLine(pose, id) ||
         (id === reception && moved()) ||
         (id === rosie && !moved())
@@ -154,7 +160,12 @@ export async function walk(
     const { id, path } = guided,
       goal = viewpoints[id]
     let travel =
-      dt * (pose.level === 'inner' || pose.level === 'rear' ? 1.65 : 2.08)
+      dt *
+      (pose.level === 'ground' && pose.x > 4 && pose.x < 12
+        ? 1.1
+        : pose.level === 'inner' || pose.level === 'rear'
+          ? 1.65
+          : 2.08)
     const next = path[Math.min(path.length - 1, guided.index + 14)]
     const final = guided.index >= path.length - 14
     const yaw = final
@@ -198,6 +209,7 @@ export async function walk(
     if (stopped || dead) return
     const dt = clamp((t - last) / 1000, 0.008, 0.1)
     last = t
+    const before = { ...pose }
     const held = (k: string) => (keys.has(k) || taps.has(k) ? 1 : 0)
     const side = xAxis + held('KeyD') - held('KeyA')
     const forward = yAxis + held('KeyW') - held('KeyS')
@@ -219,15 +231,44 @@ export async function walk(
       follow(dt)
       if (guided) request = requestAnimationFrame(advance)
     }
-    draw()
+    const from = location(before),
+      to = location(pose)
+    if (from !== to) {
+      // Pause on the safe side of the threshold, even for a manual step.
+      const next = { ...pose }
+      Object.assign(pose, before)
+      if (blocked(from, to)) {
+        release()
+        draw()
+        return
+      }
+      Object.assign(pose, next)
+    }
+    draw(dt)
+    if (
+      !request &&
+      !reducedMotion &&
+      ['Reception', 'Parlour', 'First floor', 'Room 1A'].includes(to)
+    ) {
+      let remaining = 18
+      const settle = () => {
+        if (stopped || dead || request || document.hidden) return
+        draw(0.08)
+        if (--remaining) idle = window.setTimeout(settle, 80)
+      }
+      idle = window.setTimeout(settle, 80)
+    }
   }
+  let idle = 0
   function invalidate() {
+    clearTimeout(idle)
     if (!request && !stopped && !dead) {
       last = performance.now()
       request = requestAnimationFrame(advance)
     }
   }
   function release() {
+    clearTimeout(idle)
     xAxis = yAxis = 0
     joy = -1
     drag = undefined
@@ -374,7 +415,12 @@ export async function walk(
     }
     // The marker can be off screen at the bedside. Test the actual mesh on
     // tap, taking the closest visible surface so solid furniture blocks hits.
-    if (!hasSightLine(pose, bedTarget)) return
+    const target = departing()
+      ? car
+      : location(pose) === 'Backyard'
+        ? hammer
+        : bedTarget
+    if (!hasSightLine(pose, target)) return
     const ray = new Raycaster()
     ray.setFromCamera(
       new Vector2(
@@ -383,17 +429,24 @@ export async function walk(
       ),
       camera,
     )
-    const [hit] = ray.intersectObjects(world.scene.children, false)
-    if (hit?.object.userData.crystal) {
-      const marker = locations.find((a) => a.id === bedTarget)
-      preferred = bedTarget
+    const [hit] = ray.intersectObjects(
+      world.scene.children.filter((m) => m.visible),
+      false,
+    )
+    if (
+      hit?.object.userData[
+        target === car ? 'car' : target === hammer ? 'hammer' : 'crystal'
+      ]
+    ) {
+      const marker = locations.find((a) => a.id === target)
+      preferred = target
       focus(
-        bedTarget,
+        target,
         marker?.x ?? e.clientX,
         marker?.y ?? e.clientY,
         location(pose),
         false,
-        inReach(pose, bedTarget),
+        inReach(pose, target),
       )
       select()
     }

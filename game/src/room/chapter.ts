@@ -3,14 +3,10 @@ import {
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
-  CylinderGeometry,
   DoubleSide,
-  Float32BufferAttribute,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
-  ShapeUtils,
-  Vector2,
   type Texture,
   type Scene,
 } from 'three'
@@ -35,7 +31,7 @@ export function lettering() {
   canvas.height = 512
   const ctx = canvas.getContext('2d')!
   const labels = [
-    'POLICE    •    DO NOT CROSS    •    POLICE',
+    'POLICE LINE   •   DO NOT CROSS',
     'ROSIE LODGE  •  MANAGER',
     '1 A',
     'NO SMOKING',
@@ -47,15 +43,27 @@ export function lettering() {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   labels.forEach((label, i) => {
-    ctx.fillStyle = i === 0 ? '#e9d59a' : i === 3 ? '#eee1c2' : '#332119'
+    ctx.fillStyle = i === 0 ? '#ffd400' : i === 3 ? '#eee1c2' : '#332119'
     ctx.fillRect(0, i * 64, 1024, 64)
     ctx.font = 'bold 48px ' + (i === 0 ? 'sans-serif' : 'Georgia')
-    ctx.fillStyle = i === 0 ? '#172b4c' : i === 3 ? '#8e3026' : '#efcc8b'
+    ctx.fillStyle = i === 0 ? '#111317' : i === 3 ? '#8e3026' : '#efcc8b'
     ctx.save()
     ctx.translate(512, i * 64 + 33)
-    ctx.scale(890 / ctx.measureText(label).width, 1)
+    ctx.scale((i === 0 ? 790 : 890) / ctx.measureText(label).width, 1)
     ctx.fillText(label, 0, 0)
     ctx.restore()
+    if (i === 0) {
+      for (const y of [3, 57]) ctx.fillRect(0, y, 1024, 4)
+      for (const x of [0, 913]) {
+        for (let j = 0; j < 3; j++) {
+          ctx.save()
+          ctx.translate(x + j * 32 + 18, 7)
+          ctx.transform(1, 0, -0.36, 1, 0, 0)
+          ctx.fillRect(0, 0, 17, 50)
+          ctx.restore()
+        }
+      }
+    }
   })
   return new CanvasTexture(canvas)
 }
@@ -166,32 +174,6 @@ export function buildChapter({ add, block, pole, round, rod }: Kit) {
   for (const z of [-4.87, 6.87])
     add(new PlaneGeometry(18, 15), ['street', 20], 12, street + 3.1, z)
   add(new PlaneGeometry(18, 12), ['street', 20], 19, street + 2.95, 1, pi / 2)
-  const beige: Surface = ['cream', 20, [0.92, 0.81, 0.63]],
-    glass: Surface = ['street', 20, [0.28, 0.31, 0.37]],
-    black: Surface = ['timber', 20, [0.4, 0.4, 0.45]]
-  block(beige, 17.65, street + 0.58, 1, 1.82, 0.63, 4.73)
-  block(glass, 17.65, street + 1.14, 0.99, 1.74, 0.56, 2.81)
-  block(beige, 17.65, street + 1.45, 1, 1.77, 0.096, 2.89)
-  for (const z of [-0.42, 0.94, 2.39])
-    block(beige, 16.77, street + 1.13, z, 0.062, 0.61, 0.077)
-  for (const z of [-0.51, 2.51]) {
-    add(
-      new CylinderGeometry(0.338, 0.338, 0.19, 24).rotateZ(pi / 2),
-      black,
-      16.79,
-      street + 0.34,
-      z,
-    )
-    add(
-      new CylinderGeometry(0.197, 0.197, 0.21, 24).rotateZ(pi / 2),
-      stone,
-      16.77,
-      street + 0.34,
-      z,
-    )
-  }
-  for (const z of [0.57, 2.04])
-    block(black, 16.719, street + 0.822, z, 0.05, 0.063, 0.21)
   // The shell below the bedroom has a central spine. Leave both ends open.
   floor(
     ['floor', 17, [0.84, 0.69, 0.58], 4.4, 4.3],
@@ -309,7 +291,14 @@ export function buildChapter({ add, block, pole, round, rod }: Kit) {
   }
   for (const x of [-3.55, -2.27])
     rod(wood, [x, y + 1, 0.01], [x, 0.99, -4.86], 0.049)
-  floor(['floor', 17, [0.87, 0.74, 0.58], 1, 3], -1.38, -0.004, -3.05, 1.61, 6.1)
+  floor(
+    ['floor', 17, [0.87, 0.74, 0.58], 1, 3],
+    -1.38,
+    -0.004,
+    -3.05,
+    1.61,
+    6.1,
+  )
   floor(wood, -2.94, 0, -5.51, 1.52, 1.34)
   wall(-3.69, -3.11, 6.22, true, 0)
   // Recess the end grain and wainscot behind the bedroom wallpaper.
@@ -371,75 +360,6 @@ export function buildChapter({ add, block, pole, round, rod }: Kit) {
   for (const x of [-0.84, -0.55]) round(dark, x, y + 1.232, -1.994, 0.061)
   block(ivory, 1.018, y + 1.114, -1.976, 0.495, 0.052, 0.321, -0.16)
   sign(3, 1.409, y + 1.54, -3.081, 0.551, 0.162)
-  // Rosie uses her original front reference. Both poses are mutually exclusive.
-  const outline = [
-    [109, 62],
-    [123, 19],
-    [158, 13],
-    [178, 25],
-    [189, 70],
-    [185, 91],
-    [217, 112],
-    [234, 146],
-    [247, 264],
-    [237, 303],
-    [222, 313],
-    [217, 297],
-    [224, 393],
-    [195, 408],
-    [192, 478],
-    [205, 504],
-    [200, 514],
-    [178, 512],
-    [165, 483],
-    [160, 416],
-    [134, 416],
-    [128, 490],
-    [94, 513],
-    [83, 509],
-    [88, 492],
-    [107, 472],
-    [100, 412],
-    [69, 397],
-    [74, 289],
-    [63, 306],
-    [49, 307],
-    [47, 274],
-    [61, 159],
-    [76, 116],
-    [109, 95],
-  ]
-  for (const [x, z, angle, kind] of [
-    [0.46, -2.62, 0, 21],
-    [0.74, 4.31, pi + 0.37, 22],
-  ]) {
-    const g = new BufferGeometry(),
-      idx = ShapeUtils.triangulateShape(
-        outline.map(([a, b]) => new Vector2(a, b)),
-        [],
-      )
-    g.setAttribute(
-      'position',
-      new Float32BufferAttribute(
-        outline.flatMap(([a, b]) => [
-          (a - 146) * 0.00336,
-          (514 - b) * 0.00336,
-          0,
-        ]),
-        3,
-      ),
-    )
-    g.setAttribute(
-      'uv',
-      new Float32BufferAttribute(
-        outline.flatMap(([a, b]) => [a / 810, 1 - b / 540]),
-        2,
-      ),
-    )
-    g.setIndex(idx.flat())
-    g.computeVertexNormals()
-    add(g, ['rosie', kind], x, y, z, angle)
-  }
   // Parlour. Facing the door from the kitchen it is on the right.
   floor(
     ['rug', 17, [1.1, 0.81, 0.64], 2, 2],
@@ -693,43 +613,43 @@ export function cast(scene: Scene, atlas: Texture, labels: Texture) {
     )
     return { arm, side }
   })
-  const tape = part(patch(1, 0.084, 0, 0, 1, 0.125), labels)
+  const ribbon = new PlaneGeometry(1, 0.108, 32, 1)
+  const { position, uv } = ribbon.attributes
+  for (let i = 0; i < position.count; i++) {
+    const t = uv.getX(i),
+      sag = Math.sin(pi * t)
+    uv.setY(i, 0.878 + uv.getY(i) * 0.119)
+    position.setY(i, position.getY(i) - sag * 0.048 + 0.003 * Math.sin(42 * t))
+    position.setZ(i, sag * (0.014 * Math.sin(22 * t) + position.getY(i) * 0.18))
+  }
+  const tape = part(ribbon, labels)
   tape.rotation.y = pi / 2
-  const joey = figure([1666, 0, 1962, 724], [1810, 716], 14, street, 0.31)
   const sash = part(new BoxGeometry(0.06, 0.94, 1.34), labels)
   sash.material.map = null
   sash.material.color.setHex(0x968675)
   const rim = part(new BoxGeometry(0.056, 0.068, 1.34), labels)
   rim.material.map = null
   rim.material.color.setHex(0x262225)
-  return (p: Position, show: boolean) => {
+  return (p: Position, show: boolean, departing: boolean) => {
     for (const a of actors) a.visible = show
     if (!show) return
-    const lift = clamp((14.52 - p.x) / 2.49, 0, 1)
+    const lift = departing
+      ? clamp((p.x - 7.35) / 1.98, 0, 1)
+      : clamp((14.52 - p.x) / 2.49, 0, 1)
     const angle = 1.38 * (1 - lift ** 2 * (3 - 2 * lift))
     for (const { arm, side } of joints) arm.rotation.z = -side * angle
     const half = 0.974 - scale * (132 * Math.cos(angle) + 103 * Math.sin(angle))
-    tape.scale.x = half * 2 + 0.055
+    tape.scale.x = (p.x < 10.792 ? -1 : 1) * (half * 2 + 0.055)
     tape.position.set(
       10.792,
       street + (586 + 103 * Math.cos(angle) - 132 * Math.sin(angle)) * scale,
       1,
     )
     const travel = Math.max(0, 16.64 - p.x)
-    const x = 15.06 - travel * 1.04
-    joey.visible = x > 2.26
-    joey.position.set(
-      x,
-      street +
-        clamp((9.61 - x) / 5.61, 0, 1) * 2.55 +
-        0.026 * Math.abs(Math.sin(travel * 4.6)),
-      -0.25 +
-        0.91 * clamp((travel - 1.3) / 2, 0, 1) +
-        0.033 * Math.sin(travel * 4.6),
-    )
     // The driver's door swings shut as the camera rises from the seat.
-    const open = 1.24 * clamp(1 - travel / 0.99, 0, 1)
+    const open = departing ? 0 : 1.24 * clamp(1 - travel / 0.99, 0, 1)
     for (const m of [sash, rim]) {
+      m.visible = open > 0.01
       m.rotation.y = -open
       m.position.set(
         16.696 - 0.67 * Math.sin(open),

@@ -56,6 +56,18 @@ test('chapter transfers keep evidence and never touch v1 saves', () => {
   save.completeScene('scene1', ['frame'])
   assert.equal(save.read().current, 'scene2')
   assert.deepEqual(save.read().evidence, ['frame'])
+  const replay = new Save('paradise-lodge.v2.replay')
+  replay.write({
+    version: 1,
+    current: 'scene1',
+    completed: [],
+    evidence: ['needle'],
+  })
+  assert.deepEqual(replay.read().evidence, ['needle'])
+  replay.clear()
+  assert.equal(replay.read(), undefined)
+  assert.equal(save.read().current, 'scene2')
+  assert.deepEqual(save.read().evidence, ['frame'])
   save.clear()
   assert.equal(storage.get('paradise-lodge.save'), 'untouched')
   delete globalThis.localStorage

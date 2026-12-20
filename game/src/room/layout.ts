@@ -34,7 +34,9 @@ export const bedTarget = 3,
   diary = 20,
   lighter = 21,
   sill = 22,
-  coop = 23
+  coop = 23,
+  exitSteps = 24,
+  car = 25
 export const targets = [
   [-1.72, 1.42, -0.57],
   [0.3, 1.195, 0.392],
@@ -60,6 +62,8 @@ export const targets = [
   [1.09, 0.996, 0.49],
   [1.914, 0.053, 1.51],
   [-11.42, -2.63, 2.21],
+  [8.8, -4.18, 1],
+  [16.74, -5.11, 0.59],
 ]
 export const startPose: Pose = {
   x: -0.24,
@@ -129,6 +133,8 @@ export const viewpoints: Record<number, Pose> = {
   20: view(20, -0.65, 2.64, 'ground'),
   21: view(21, 0.85, 1.43),
   22: view(22, 0.96, 1.48),
+  24: view(24, 4.46, 1, 'ground', -0.34),
+  25: view(25, 13.49, -1.74, 'ground', -0.137),
   23: view(23, -10.45, 5.99, 'ground', -0.19),
 }
 export function onDeck(p: Position) {
@@ -277,6 +283,8 @@ export function hasSightLine(p: Position, id: number) {
     return zone === 'Room 1A' || zone === 'First floor'
       ? clearLine(p, id)
       : false
+  if (id === car) return zone === 'Grey Street'
+  if (id === exitSteps) return zone === 'Front steps' || zone === 'Foyer'
   if (id === roomDoor) return zone === 'First floor'
   if (id === returnDoor || id === corner || id === landing || id === down) {
     if (!onDeck(p)) return false
@@ -485,18 +493,22 @@ export const route = [
   parlour,
   rosie,
   diary,
+  exitSteps,
+  car,
 ]
 export function inReach(p: Position, id: number) {
   const [x, , z] = targets[id]
   return (
     hasSightLine(p, id) &&
     distance(p, { x, z }) <=
-      (id === hammer
-        ? 2.18
-        : id === gate
-          ? 3.25
-          : id === reception
-            ? 3.05
-            : 3.55)
+      (id === car
+        ? 4.55
+        : id === hammer
+          ? 2.18
+          : id === gate
+            ? 3.25
+            : id === reception
+              ? 3.05
+              : 3.55)
   )
 }

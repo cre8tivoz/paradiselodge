@@ -1,3 +1,4 @@
+import { sedan } from './car.ts'
 import { buildChapter, cast, lettering } from './chapter.ts'
 import type { Position } from './layout.ts'
 import { verandah } from './verandah.ts'
@@ -5,7 +6,6 @@ import { placeCrystal } from './crystal.ts'
 import {
   Color,
   Matrix4,
-  ShapeUtils,
   BoxGeometry,
   BufferGeometry,
   CylinderGeometry,
@@ -26,12 +26,11 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { captureSun, vertexShader, fragmentShader } from './lighting.ts'
-import { targets } from './layout.ts'
+import { loadActors } from './actors.ts'
 
 const files = {
   lodge: '/art/lodge.webp',
   officers: '/chapter/officers.webp',
-  rosie: '/chapter/rosie-sheet.webp',
   marble: '/chapter/marble-step.webp',
   diary: '/chapter/diary-page.webp',
   parlour: '/chapter/05-the-parlour.webp',
@@ -86,10 +85,11 @@ export async function createSet(renderer: WebGLRenderer) {
   scene.background = new Color(0xadc2d0)
   const loader = new TextureLoader()
   const sheets = new Map<Sheet, Texture>()
-  const [light] = await Promise.all([
+  const [light, actors] = await Promise.all([
     fetch('/room/crystal-light.bin')
       .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null))
       .catch(() => null),
+    loadActors(scene),
     Promise.all(
       (Object.keys(files) as Sheet[]).map(async (key) => {
         const t =
@@ -311,67 +311,6 @@ export async function createSet(renderer: WebGLRenderer) {
   block(black, -1.792, 1, 0.837, 0.026, 0.192, 0.065)
   rod(gold, [-1.8, 1, 0.837], [-1.715, 1, 0.837], 0.015)
   round(gold, -1.71, 1, 0.837, 0.035)
-  // A stationary, silhouette-cut photographic stand-in for the officer.
-  const outline = [
-    [184, 139],
-    [189, 84],
-    [201, 58],
-    [227, 50],
-    [257, 60],
-    [269, 85],
-    [254, 145],
-    [246, 158],
-    [263, 192],
-    [268, 275],
-    [264, 300],
-    [284, 388],
-    [297, 425],
-    [292, 446],
-    [275, 454],
-    [275, 422],
-    [267, 396],
-    [268, 488],
-    [245, 661],
-    [254, 710],
-    [285, 730],
-    [299, 750],
-    [288, 756],
-    [204, 749],
-    [201, 724],
-    [190, 727],
-    [204, 774],
-    [198, 782],
-    [142, 775],
-    [131, 751],
-    [129, 681],
-    [145, 544],
-    [121, 508],
-    [125, 421],
-    [139, 401],
-    [120, 334],
-    [113, 270],
-    [119, 204],
-    [138, 175],
-  ]
-  const actor = new BufferGeometry()
-  const pos: number[] = [],
-    uv: number[] = [],
-    index: number[] = []
-  for (const [u, v] of outline) {
-    pos.push((u - 209) * 0.00253, (782 - v) * 0.00253, 0)
-    uv.push(u / 1672, 1 - v / 941)
-  }
-  for (const face of ShapeUtils.triangulateShape(
-    outline.map(([x, y]) => new Vector2(x, y)),
-    [],
-  ))
-    index.push(...face)
-  actor.setAttribute('position', new Float32BufferAttribute(pos, 3))
-  actor.setAttribute('uv', new Float32BufferAttribute(uv, 2))
-  actor.deleteAttribute('normal')
-  actor.setIndex(index)
-  actor.computeVertexNormals()
-  add(actor, ['art', 8], targets[0][0], 0, -0.57)
   // Chest. Each applied face is a separate mesh surface on solid joinery.
   const varnish: Surface = ['art', 7, [1.02, 0.97, 0.92]]
   block(oak, 0.51, 0.531, 0.353, 1.491, 0.752, 0.556)
@@ -807,6 +746,7 @@ export async function createSet(renderer: WebGLRenderer) {
       forceSinglePass: true,
     })
     const batch = new Mesh(geo, mat)
+    if (kind === 23) batch.userData.hammer = true
     if (kind === 13 || kind === 14) batch.userData.crystal = true
     scene.add(batch)
     if (kind !== 16 || key !== 'yard') areas.set(batch, kind)
@@ -824,10 +764,11 @@ export async function createSet(renderer: WebGLRenderer) {
   outside.sunDepth.value = sky.target.depthTexture
   outside.sunMatrix.value = sky.uniforms.sunMatrix.value
   for (const mesh of nonCasters) mesh.visible = true
+  const vehicle = sedan(scene, sheets.get('street')!)
   const officers = cast(scene, sheets.get('officers')!, sheets.get('signs')!)
   return {
     scene,
-    update(p: Position, met: boolean) {
+    update(p: Position, met: boolean, dt = 0, departing = false) {
       const upper = !p.level || p.level === 'upper',
         front = p.level === 'ground' && p.x > 1.94
       const yard = p.level === 'rear' || (p.level === 'ground' && p.x < -4.4)
@@ -835,15 +776,17 @@ export async function createSet(renderer: WebGLRenderer) {
         if (kind === 20) mesh.visible = p.level === 'ground' && p.x > -7.44
         if (kind === 19 || kind === 23) mesh.visible = yard || upper
         if (kind === 15 || kind === 10 || kind === 16) mesh.visible = !front
-        if (kind === 21) mesh.visible = !met && !upper
-        if (kind === 22) mesh.visible = met && !upper
       }
-      officers(p, front)
+      vehicle.show(front)
+      actors.update(p, met, dt, departing)
+      officers(p, front, departing)
       for (const mesh of interior)
         mesh.visible =
           (upper && (p.z < 5.13 || p.x > 1.95)) || p.level === 'inner'
     },
     dispose() {
+      vehicle.dispose()
+      actors.dispose()
       for (const t of sheets.values()) t.dispose()
       for (const obj of scene.children)
         if (obj instanceof Mesh) {

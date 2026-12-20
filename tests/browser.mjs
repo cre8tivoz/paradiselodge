@@ -164,11 +164,17 @@ try {
     await settle('Crystal Beckham')
     await shot('Crystal')
     await use()
+    const replies = new Set()
     for (const detail of ['needle', 'sling', 'temple', 'needle']) {
       await option('bed-' + detail)
       await p.locator('.bed-shot').evaluate((img) => img.decode())
+      await option('talk')
+      replies.add(await p.locator('.consult p').textContent())
+      await option('review')
+      if (replies.size < 3 || detail === 'temple') await option('file')
       await option('bed')
     }
+    assert.equal(replies.size, 3)
     await p.getByText(/3 of 3 recorded/).waitFor()
     await option('dresser')
     await settle('Framed photograph')
@@ -184,25 +190,50 @@ try {
       assert(!start.equals(await canvas.screenshot()))
     }
     await option('talk')
-    await option('choose-angle')
+
     await p.getByText(/from here, I can see/i).waitFor()
+    await option('review')
+    await option('file')
     await close()
     for (const name of ['Handwritten note', 'Lighter', 'Partial print']) {
       await next()
       await settle(name)
       await use()
       await p.getByRole('heading', { name }).waitFor()
+      if (name !== 'Partial print') await option('file')
       await close()
     }
     await next()
     await settle('Shared verandah')
     await shot('Doors')
+    if (id === 'Desktop') {
+      // Try to steer through the threshold without using a marker.
+      await p.keyboard.down('w')
+      await p.locator('#modal.conversation').waitFor()
+      await p.keyboard.up('w')
+      assert.equal(
+        await p.locator('#walk').getAttribute('data-zone'),
+        'Room 1A',
+      )
+    } else await use()
+    await p.getByText(/Have we found all of the clues, sir/).waitFor()
+    await p.getByText(/6 of 7 filed/).waitFor()
+    await shot('Missing')
+    await option('go-22')
+    await settle('Partial print')
+    await use()
+    await option('file')
+    await option('go-4')
+    await settle('Shared verandah')
+    await use()
+    await p.getByText(/7 of 7 filed/).waitFor()
+    await option('clearRoom')
     for (const [name, scene] of [
       ['Verandah corner', 'Verandah'],
       ['Back stairs', 'Side'],
       ['Back stairs', 'Descent'],
     ]) {
-      await use()
+      if (scene !== 'Verandah') await use()
       await settle(name)
       await shot(scene)
       if (id !== 'NoGL') {
@@ -220,15 +251,27 @@ try {
     await click('#aim')
     await p.getByRole('heading', { name: 'Hammer' }).waitFor()
     await option('talk')
-    await option('choose-hammer')
+    await shot('Hammer-Advice')
+    assert.equal(
+      await p.evaluate(() =>
+        JSON.parse(
+          localStorage.getItem('paradise-lodge.v2.save'),
+        ).evidence.includes('hammer'),
+      ),
+      false,
+    )
     await p.getByText(/bag it separately/).waitFor()
+    await option('review')
+    await option('file')
     await close()
     await next()
     await settle('Lane gate')
     await use()
     await option('talk')
-    await option('choose-lane')
+
     await p.getByText(/round to the lane/).waitFor()
+    await option('review')
+    await option('file')
     await close()
     await next()
     await settle('Back door')
@@ -246,10 +289,38 @@ try {
     await settle('Diary page')
     await use()
     await p.getByText(/meeting M for lunch/).waitFor()
+    await option('file')
+    await p.getByText(/She definitely didn’t OD/).waitFor()
+    await shot('Rosie-Farewell')
     await option('casefile')
-    assert.equal(await p.locator('.case article').count(), 12)
+    assert.equal(await p.locator('.case article').count(), 11)
     await close()
-    assert(!requests.some((r) => r.includes('/archive/') || !r.startsWith(url)))
+    await next()
+    await settle('Front steps')
+    await shot('Leaving')
+    await use()
+    await settle('Miller’s car')
+    await shot('Car')
+    await click('#aim')
+    await p.getByText(/Get in the car to go back to the station/).waitFor()
+    await option('finish')
+    await p.getByText('End of Chapter One').waitFor()
+    const saved = await p.evaluate(() =>
+      JSON.parse(localStorage.getItem('paradise-lodge.v2.save')),
+    )
+    assert.deepEqual(saved.completed, ['scene1'])
+    assert.equal(saved.current, 'scene2')
+    assert.equal(saved.evidence.length, 10)
+    await p.keyboard.press('Escape')
+    await p.locator('.ending').waitFor()
+    await option('title')
+    assert(
+      !requests.some(
+        (r) =>
+          r.includes('/archive/') ||
+          (!r.startsWith(url) && !r.startsWith('blob:' + url)),
+      ),
+    )
     if (id === 'Phone') {
       await p.setViewportSize({ width: height, height: width })
       await p.waitForFunction(
@@ -266,12 +337,12 @@ try {
             .loseContext(),
         )
       await p.waitForSelector('#room:visible')
-      assert.equal(await label.textContent(), 'Diary page')
+      assert.equal(await label.textContent(), 'Miller’s car')
     }
     await p.reload()
     await click('#enter')
     await click('#tools [data-action="casefile"]')
-    assert.equal(await p.locator('.case article').count(), 12)
+    assert.equal(await p.locator('.case article').count(), 1)
     await p.close()
   }
   assert.deepEqual(errors, [])
