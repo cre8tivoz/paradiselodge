@@ -309,15 +309,16 @@ export function buildChapter({ add, block, pole, round, rod }: Kit) {
   }
   for (const x of [-3.55, -2.27])
     rod(wood, [x, y + 1, 0.01], [x, 0.99, -4.86], 0.049)
-  floor(['floor', 17, [0.87, 0.74, 0.58], 1, 3], -1.38, 0, -3.05, 1.61, 6.1)
+  floor(['floor', 17, [0.87, 0.74, 0.58], 1, 3], -1.38, -0.004, -3.05, 1.61, 6.1)
   floor(wood, -2.94, 0, -5.51, 1.52, 1.34)
   wall(-3.69, -3.11, 6.22, true, 0)
-  wall(-0.63, -3.1, 6.2, true, 0)
+  // Recess the end grain and wainscot behind the bedroom wallpaper.
+  wall(-0.63, -3.12, 6.16, true, 0)
   wall(-2.15, -3.07, 3.84, true, 0)
   wall(-2.16, -6.17, 3.15, false, 0)
-  wall(-2.88, -0.04, 1.49, false, 0)
+  wall(-2.88, -0.16, 1.49, false, 0)
   wall(-2.13, -0.56, 1.04, true, 0)
-  block(plaster, -2.16, 3.22, -3.12, 3.15, 0.14, 6.26)
+  block(plaster, -2.16, 3.22, -3.15, 3.15, 0.14, 6.22)
   sign(2, -0.793, 1.59, -0.114, 0.244, 0.156, pi)
   // Lamp pools in the shader use these same centres.
   function lamp(x: number, z: number, base = y, pendant = true) {
