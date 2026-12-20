@@ -739,107 +739,173 @@ export function placeCrystal(add: Add) {
   }
   hand(true)
   hand(false)
+  // A relaxed outward roll runs from the knee through the ankle. Measure
+  // the skin against the two shins on the full-length sheet by distance
+  // along the leg, independently of the density of the section rings.
   for (const side of [-1, 1]) {
     const near = side < 0
-    const ankle = side * 0.087,
-      knee = 0.077 * side
-    shape(
+    const ankle = near ? -0.102 : 0.084,
+      shift = near ? 0 : 0.024
+    const roll = near ? -0.74 : 0.53
+    const shin = profile([
+      [3.006, ankle, 0.747, 0.026, 0.026, 881, 243, 385, 11],
+      [3.039, ankle, 0.747, 0.032, 0.037, 867, 243, 386, 11],
+      [3.068, ankle, 0.75, 0.027, 0.035, 849, 243, 386, 10],
+      [3.123, ankle * 0.98, 0.749, 0.031, 0.039, 817, 242, 386, 13],
+      [3.199, ankle * 0.94, 0.746, 0.045, 0.048, 764, 246, 384, 18],
+      [3.249, ankle * 0.89, 0.745, 0.053, 0.055, 736, 249, 381, 20],
+      [3.284, side * 0.086, 0.746, 0.052, 0.053, 714, 251, 379, 20],
+      [3.316, side * 0.081, 0.754, 0.047, 0.048, 694, 255, 375, 19],
+      [3.351, side * 0.078, 0.76, 0.053, 0.057, 677, 258, 374, 21],
+      [3.383, side * 0.076, 0.764, 0.056, 0.057, 655, 260, 373, 23],
+      [3.439, side * 0.077, 0.762, 0.061, 0.062, 629, 261, 373, 24],
+      [3.57, side * 0.079, 0.765, 0.069, 0.07, 626, 261, 373, 24],
+    ])
+    const zAt = (v: number) => 3.57 - 0.564 * v
+    surface(
       sheet,
-      [
-        [3.666, 0.08 * side, 0.76, 0.07, 0.072],
-        [3.53, knee, 0.755, 0.064, 0.064],
-        [3.463, knee, 0.752, 0.058, 0.059],
-        [3.394, knee, 0.754, 0.055, 0.06],
-        [3.357, knee, 0.751, 0.053, 0.061],
-        [3.311, knee, 0.745, 0.057, 0.059],
-        [3.265, ankle * 0.93, 0.741, 0.055, 0.055],
-        [3.182, ankle, 0.744, 0.043, 0.043],
-        [3.093, ankle, 0.749, 0.031, 0.034],
-        [3.051, ankle, 0.744, 0.032, 0.036],
-        [3.023, ankle, 0.74, 0.03, 0.03],
-      ],
       24,
-      (u, v) =>
-        figure(
-          261 - 20 * v + sin(2 * PI * u) * (19 - 10 * v),
-          624 + 250 * clamp((v - 0.154) / 0.846),
-        ),
+      38,
+      (u, v) => {
+        const z = zAt(v),
+          [cx, cy, w, h] = shin(z),
+          a = u * 2 * PI
+        const rot = roll * (0.19 + 0.81 * clamp((3.38 - z) / 0.36))
+        const sx = sin(a),
+          top = -cos(a)
+        const cap =
+          0.005 * bump((z - 3.355) / 0.034) * bump(sx / 0.55) * Math.max(0, top)
+        const calf = 0.004 * bump((z - 3.241) / 0.052)
+        const bone =
+          0.003 * bump((z - 3.04 + 0.007 * side * sx) / 0.012) * square(sx)
+        const dx = sx * (w + bone) - side * calf
+        const dy = top * h + cap
+        return [
+          cx + dx * cos(rot) + dy * sin(rot),
+          Math.max(0.69, cy + dy * cos(rot) - dx * sin(rot)),
+          z + shift * clamp((3.46 - z) / 0.37),
+        ]
+      },
+      (u, v) => {
+        const [, , , , row, l, r, radius] = shin(zAt(v))
+        return figure((near ? l : r) + radius * sin(2 * PI * u), row)
+      },
     )
-    const roll = near ? -0.54 : 0.28
-    function shoePoint(x: number, h: number, z: number): Point {
+
+    // Pump in local foot coordinates. H runs from heel to toe and
+    // depth runs out from the sole towards the instep.
+    const pitch = near ? 0.43 : 0.34
+    function local(x: number, h: number, depth: number): Point {
+      const y = h * cos(pitch) + depth * sin(pitch)
       return [
-        ankle + x * cos(roll) + h * sin(roll),
-        0.712 + h * cos(roll) - x * sin(roll),
-        z + (near ? 0 : 0.022),
+        ankle + x * cos(roll) + y * sin(roll),
+        0.747 + y * cos(roll) - x * sin(roll),
+        3.039 + shift + depth * cos(pitch) - h * sin(pitch),
       ]
     }
-    function foot(s: Surface, rings: number[][]) {
-      surface(s, 24, rings.length - 1, (u, v) => {
-        const [h, z, w, d] = rings[Math.round(v * (rings.length - 1))]
-        return shoePoint(w * sin(u * 2 * PI), h, z + d * cos(u * 2 * PI))
+    const last = profile([
+      // length, half-width, outsole, side height, opening, instep
+      [-0.057, 0.001, -0.061, -0.06, 0, -0.053],
+      [-0.052, 0.018, -0.067, -0.012, 0, -0.012],
+      [-0.044, 0.028, -0.071, 0.001, 0.012, 0.004],
+      [-0.029, 0.034, -0.073, 0.006, 0.022, 0.027],
+      [0.002, 0.035, -0.072, -0.001, 0.027, 0.042],
+      [0.03, 0.034, -0.066, -0.017, 0.029, 0.034],
+      [0.069, 0.032, -0.062, -0.032, 0.028, 0.013],
+      [0.098, 0.039, -0.064, -0.034, 0.032, -0.006],
+      [0.121, 0.045, -0.066, -0.028, 0.029, -0.015],
+      [0.13, 0.046, -0.067, -0.019, 0.019, -0.019],
+      [0.136, 0.046, -0.068, -0.014, 0, -0.023],
+      [0.161, 0.044, -0.069, -0.019, 0, -0.029],
+      [0.182, 0.036, -0.067, -0.026, 0, -0.037],
+      [0.199, 0.02, -0.062, -0.036, 0, -0.046],
+      [0.204, 0.001, -0.053, -0.052, 0, -0.052],
+    ])
+    const length = (v: number) => -0.057 + 0.261 * v
+    const offset = (h: number) => -side * 0.007 * clamp((h - 0.092) / 0.088)
+    // Skin inside the topline. The instep merges into the ankle.
+    surface(
+      sheet,
+      20,
+      23,
+      (u, v) => {
+        const h = -0.044 + 0.183 * v,
+          [, base, , gap, top] = last(h)
+        const a = 2 * PI * u,
+          r = (top - base - 0.012) / 2
+        return local(
+          offset(h) + sin(a) * (gap + 0.004),
+          h,
+          top - r * (1 + cos(a)),
+        )
+      },
+      (u, v) => figure((near ? 242 : 387) + sin(2 * PI * u) * 9, 873 + 50 * v),
+    )
+    const welt: Surface = ['cream', 13, [0.72, 0.55, 0.37]]
+    for (const edge of [-1, 1]) {
+      function upper(u: number, h: number): Point {
+        const [w, base, lip, gap] = last(h)
+        const a = (u * PI) / 2
+        const x = gap + (w - gap) * cos(a)
+        return local(offset(h) + edge * x, h, base + (lip - base) * sin(a))
+      }
+      surface(shoe, 9, 42, (u, v) => upper(u, length(v)))
+      const seam = Array.from({ length: 31 }, (_, i) =>
+        upper(1, -0.044 + (0.18 * i) / 30),
+      )
+      line(shoe, seam, 0.00165)
+      line(
+        welt,
+        Array.from({ length: 35 }, (_, i) => upper(0.075, length(i / 34))),
+        0.00135,
+      )
+    }
+    function sole(
+      s: Surface,
+      back: number,
+      front: number,
+      depth: number,
+      r: number,
+      scale: number,
+    ) {
+      surface(s, 16, back < -0.056 ? 32 : 12, (u, v) => {
+        const h = back + (front - back) * v,
+          [w, base] = last(h),
+          a = 2 * PI * u
+        return local(
+          offset(h) + w * sin(a) * scale,
+          h,
+          base + depth + r * cos(a),
+        )
       })
     }
-    foot(skin, [
-      [0.008, 3.024, 0.02, 0.024],
-      [0.035, 3.035, 0.032, 0.045],
-      [0.072, 3.025, 0.032, 0.043],
-      [0.112, 3.002, 0.035, 0.034],
-      [0.164, 2.974, 0.033, 0.024],
-      [0.19, 2.963, 0.028, 0.014],
-    ])
-    foot(shoe, [
-      [-0.019, 3.018, 0.003, 0.005],
-      [-0.012, 3.018, 0.032, 0.04],
-      [0.012, 3.018, 0.036, 0.047],
-      [0.043, 3.001, 0.036, 0.035],
-      [0.065, 2.998, 0.035, 0.027],
-      [0.106, 2.98, 0.035, 0.02],
-      [0.148, 2.969, 0.044, 0.042],
-      [0.168, 2.972, 0.045, 0.045],
-      [0.193, 2.963, 0.041, 0.035],
-      [0.217, 2.95, 0.031, 0.024],
-      [0.229, 2.94, 0.013, 0.015],
-      [0.232, 2.94, 0, 0],
-    ])
-
-    // Small cream bows over the toes, as on the full-length sheet.
-    const ribbon: Surface = ['cream', 13, [1.25, 1.104, 0.889]]
+    sole(leather, -0.057, 0.204, -0.0018, 0.0045, 1.012)
+    sole(welt, -0.055, 0.012, -0.015, 0.014, 0.89)
+    sole(leather, -0.052, 0.009, -0.028, 0.0035, 0.8)
+    // Folded ribbon loops and knot follow the toe box.
+    const ribbon: Surface = ['cream', 13, [1.32, 1.21, 1.04]]
     for (const d of [-1, 1]) {
+      surface(ribbon, 3, 16, (u, v) => {
+        const t = 2 * PI * v,
+          h = 0.147 + 0.008 * sin(t) + 0.009 * (u - 0.5)
+        const x = d * (0.014 - 0.014 * cos(t))
+        return local(
+          offset(h) + x,
+          h,
+          -0.011 + 0.004 * sin(t + 0.3) - 0.004 * square(x / 0.028),
+        )
+      })
       line(
         ribbon,
         [
-          shoePoint(0, 0.162, 3.02),
-          shoePoint(d * 0.019, 0.17, 3.017),
-          shoePoint(d * 0.026, 0.163, 3.014),
-          shoePoint(d * 0.019, 0.157, 3.012),
-          shoePoint(0, 0.162, 3.02),
-        ],
-        0.0027,
-      )
-      line(
-        ribbon,
-        [
-          shoePoint(0, 0.162, 3.02),
-          shoePoint(d * 0.012, 0.154, 3.014),
-          shoePoint(d * 0.019, 0.145, 3.009),
+          local(0, 0.146, -0.009),
+          local(d * 0.012, 0.14, -0.011),
+          local(d * 0.021, 0.131, -0.016),
         ],
         0.0023,
       )
     }
-    bead(ribbon, shoePoint(0, 0.162, 3.02), 0.006, 0.005, 0.004)
-    foot(leather, [
-      [-0.009, 2.94, 0.021, 0.002],
-      [0.017, 2.937, 0.025, 0.003],
-      [0.076, 2.952, 0.03, 0.004],
-      [0.169, 2.927, 0.044, 0.005],
-      [0.204, 2.922, 0.038, 0.005],
-      [0.226, 2.924, 0.015, 0.003],
-    ])
-    foot(shoe, [
-      [-0.009, 2.955, 0.022, 0.019],
-      [0.021, 2.955, 0.026, 0.02],
-      [0.029, 2.954, 0.02, 0.011],
-    ])
+    bead(ribbon, local(0, 0.147, -0.009), 0.006, 0.005, 0.005)
   }
   // The items visible on the near arm are from the original case catalogue.
   shape(rubber, [

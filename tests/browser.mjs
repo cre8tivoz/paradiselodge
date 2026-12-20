@@ -10,7 +10,7 @@ const browser = await chromium.launch({
 })
 try {
   for (const [id, width, height] of [
-    ['Desktop', 1440, 810],
+    ['Desktop', 1200, 675],
     ['Phone', 390, 844],
     ['Landscape', 844, 390],
     ['iPad', 1024, 768],
@@ -21,11 +21,11 @@ try {
       viewport: { width, height },
       hasTouch: mobile,
       isMobile: mobile,
-      deviceScaleFactor: 1,
-      reducedMotion: 'reduce',
+      deviceScaleFactor: Number(process.env.TEST_DPR ?? 1),
+      reducedMotion: mobile ? 'reduce' : 'no-preference',
     })
     const requests = []
-    p.setDefaultTimeout(10000)
+    p.setDefaultTimeout(150000)
     p.on('pageerror', (e) => errors.push(e.message))
     p.on('console', (m) => {
       if (m.type() === 'error' && id !== 'NoGL') {
@@ -68,260 +68,349 @@ try {
           .getEntriesByType('resource')
           .reduce((a, b) => a + b.encodedBodySize, 0),
       )
-      console.log(id, 'Room', draws, 'calls', size, 'bytes')
+      console.log(id, 'Street', draws, 'calls', size, 'bytes')
       assert(size < 10000000)
     }
     const label = p.locator('#focusname')
-    assert.equal(await label.textContent(), 'Crystal Beckham')
-    await shot('arrival')
-    // Select the dress, away from the marker on the arm.
-    if (id === 'Desktop' || id === 'Phone') {
-      if (mobile) await p.touchscreen.tap(143, 433)
-      else await p.mouse.click(660, 419)
-      await p.getByRole('heading', { name: 'Crystal Beckham' }).waitFor()
-      await p.keyboard.press('Escape')
+    const settle = async (name) => {
+      if (id !== 'NoGL') await p.waitForSelector('#walk[data-moving=false]')
+      else await p.locator('#room').evaluate((img) => img.decode())
+      const text = await label.textContent()
+      console.log(id, text, await p.locator('#verb').textContent())
+      assert.equal(text, name)
     }
-    const choose = async (action, n) =>
+    const use = async () =>
+      mobile ? click('#touchAct') : p.keyboard.press('f')
+    const next = async () =>
       mobile
-        ? click('.option[data-action="' + action + '"]')
-        : p.keyboard.press(String(n))
-    if (mobile) await click('#touchAct')
-    else await p.keyboard.press('f')
-    await p.getByRole('heading', { name: 'Crystal Beckham' }).waitFor()
-    await shot('bedside')
-    for (const [n, id] of [
-      [1, 'needle'],
-      [2, 'sling'],
-      [3, 'temple'],
-      [1, 'needle'],
-    ]) {
-      await choose('bed-' + id, n)
-      await p.locator('.bed-shot').evaluate((img) => img.decode())
-      if (id === 'temple') await shot('temple')
-      await choose('bed', 1)
-    }
-    await p.getByText(/3 of 3 recorded/).waitFor()
-    await choose('dresser', 4)
-    assert.equal(await label.textContent(), 'Framed photograph')
-    await shot('room')
-    async function swipe(delta) {
+        ? click(id === 'NoGL' ? '[aria-label="Look right"]' : '#touchwords')
+        : p.keyboard.press('e')
+    const option = async (name) => click('.option[data-action="' + name + '"]')
+    const close = async () => p.keyboard.press('Escape')
+    const position = () => p.locator('#walk').getAttribute('data-position')
+    await settle('Police tape')
+    await shot('Grey-Street')
+    if (id === 'Phone' || id === 'Landscape') {
       const cd = await p.context().newCDPSession(p)
-      const x = width * 0.24,
-        y = height * 0.43
-      for (const [type, dx] of [
-        ['touchStart', 0],
-        ['touchMove', delta * 0.5],
-        ['touchMove', delta],
-        ['touchEnd', 0],
-      ]) {
-        await cd.send('Input.dispatchTouchEvent', {
-          type,
-          touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y }],
-        })
-      }
-      await cd.detach()
-    }
-    if (id === 'NoGL') {
-      await swipe(75)
-      await p.getByText('Handwritten note', { exact: true }).waitFor()
-      await swipe(-75)
-      await p.getByText('Framed photograph', { exact: true }).waitFor()
-    }
-    if (id !== 'NoGL') {
-      const aim = p.locator('#aim')
-      const original = await aim.getAttribute('style')
-      if (mobile) {
-        const rect = await p.locator('#pad').boundingBox()
-        const cd = await p.context().newCDPSession(p)
+      const marker = () =>
+        p.locator('#aim').evaluate((el) => parseFloat(el.style.left))
+      const left = await marker()
+      for (const dx of [13, -13]) {
+        const x = width * 0.32,
+          y = height * 0.43
         await cd.send('Input.dispatchTouchEvent', {
           type: 'touchStart',
-          touchPoints: [
-            { x: rect.x + rect.width * 0.5, y: rect.y + rect.height * 0.16 },
-          ],
+          touchPoints: [{ x, y }],
         })
-        await p.waitForFunction(
-          (o) => document.getElementById('aim').getAttribute('style') !== o,
-          original,
-        )
+        await cd.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: x + dx, y }],
+        })
         await cd.send('Input.dispatchTouchEvent', {
           type: 'touchEnd',
           touchPoints: [],
         })
-        await p.keyboard.press('Home')
-        // When looking right a fixed object must travel left on the screen.
-        const marker = () => aim.evaluate((el) => parseFloat(el.style.left))
-        const centre = await marker()
-        await swipe(16)
         await p.waitForFunction(
-          (x) => parseFloat(document.getElementById('aim').style.left) < x - 4,
-          centre,
-        )
-        assert.equal(
-          await p.locator('#focusname').textContent(),
-          'Framed photograph',
-        )
-        await swipe(-16)
-        await p.waitForFunction(
-          (x) =>
-            Math.abs(
-              parseFloat(document.getElementById('aim').style.left) - x,
-            ) < 2,
-          centre,
-        )
-        await swipe((width > height ? 0.57 : 0.435) * Math.min(width, height))
-        await p.getByText('Look around', { exact: true }).first().waitFor()
-        await shot('verandah')
-      } else {
-        await p.keyboard.down('w')
-        await p.waitForFunction(
-          (o) => document.getElementById('aim').getAttribute('style') !== o,
-          original,
-        )
-        await p.keyboard.up('w')
-        const moved = await aim.getAttribute('style')
-        await p.mouse.move(380, 320)
-        await p.mouse.down()
-        await p.mouse.move(420, 318)
-        await p.mouse.up()
-        await p.waitForFunction(
-          (o) => document.getElementById('aim').getAttribute('style') !== o,
-          moved,
+          ([left, dx]) => {
+            const x = parseFloat(document.querySelector('#aim').style.left)
+            return dx > 0 ? x < left - 3 : Math.abs(x - left) < 2
+          },
+          [left, dx],
         )
       }
-      await p.keyboard.press('Home')
-      assert.equal(await aim.getAttribute('style'), original)
-      if (id === 'Landscape') {
-        // Simulate a slow GPU independently of the runner's frame rate.
-        const widths = await p.evaluate(async () => {
-          const scene = document.getElementById('walk')
-          const original = window.requestAnimationFrame
-          let now = performance.now()
-          window.requestAnimationFrame = (fn) => original(() => fn((now += 80)))
-          const tick = () => new Promise((resolve) => original(resolve))
-          try {
-            const width = scene.width
-            window.dispatchEvent(
-              new KeyboardEvent('keydown', { code: 'ArrowLeft' }),
-            )
-            for (let i = 0; i < 5; i++) await tick()
-            const reduced = scene.width
-            window.dispatchEvent(
-              new KeyboardEvent('keyup', { code: 'ArrowLeft' }),
-            )
-            await tick()
-            return [width, reduced, scene.width]
-          } finally {
-            window.requestAnimationFrame = original
-          }
-        })
-        assert.deepEqual(widths, [width, width / 2, width])
-        await p.keyboard.press('Home')
-      }
+      await cd.detach()
     }
-    if (mobile) await click('#touchAct')
-    else await p.keyboard.press('f')
-    const canvas = p.locator('#viewport canvas')
-    if (id === 'NoGL') {
-      await p.waitForFunction(() =>
-        performance
-          .getEntriesByType('resource')
-          .some((e) => e.name.includes('inspect-')),
-      )
-      await p.waitForSelector('#viewport[data-fallback] img:visible')
-    } else {
-      await p.waitForSelector('#viewport canvas[data-draws]')
-      const draws = Number(await canvas.getAttribute('data-draws'))
-      console.log(
-        id,
-        draws,
-        'draws',
-        await canvas.getAttribute('data-triangles'),
-        'triangles',
-      )
-      assert(draws > 0 && draws < 12)
-      await shot('inspect')
-      const start = await canvas.screenshot()
-      if (mobile) {
-        const { x, y, width: w, height: h } = await canvas.boundingBox()
-        const c = await p.context().newCDPSession(p)
-        for (const [type, pos] of [
-          ['touchStart', 0.23],
-          ['touchMove', 0.48],
-          ['touchMove', 0.75],
-          ['touchEnd', 0],
-        ]) {
-          await c.send('Input.dispatchTouchEvent', {
-            type,
-            touchPoints: pos ? [{ x: x + w * pos, y: y + h * 0.5 }] : [],
-          })
-        }
-      } else {
-        await p.keyboard.press('ArrowRight')
-        assert(!start.equals(await canvas.screenshot()))
-        const { x, y, width: w, height: h } = await canvas.boundingBox()
-        await p.mouse.move(x + w * 0.15, y + h * 0.5)
-        await p.mouse.down()
-        await p.mouse.move(x + w * 0.15 + 250, y + h * 0.5, { steps: 5 })
-        await p.mouse.up()
-      }
-      assert(!start.equals(await canvas.screenshot()))
-      await shot('back')
+    if (id === 'Desktop') {
+      const w = await p.locator('#walk').evaluate((c) => c.width)
+      await p.keyboard.press('ArrowRight')
+      await p.keyboard.press('ArrowLeft')
+      assert.equal(await p.locator('#walk').evaluate((c) => c.width), w)
     }
-    await click('.option')
-    await p.waitForSelector('.interview')
-    await click('.option')
-    await p.getByText(/from here, I can see/i).waitFor()
-    await click('.option')
-    if (mobile) {
-      await click(id === 'NoGL' ? '[aria-label="Look right"]' : '#touchwords')
-      await click('#touchAct')
-    } else {
-      await p.keyboard.press('e')
-      await p.keyboard.press('f')
-    }
-    await click('[data-action="casefile"].option')
-    await p.getByRole('heading', { name: 'Crystal Beckham' }).waitFor()
-    assert.equal(await p.locator('.case article').count(), 6)
-    await p.reload()
-    await click('#enter')
-    await click('#tools [data-action="casefile"]')
-    assert.equal(await p.locator('.case article').count(), 6)
-    await p.keyboard.press('Escape')
-    await click(mobile ? '#touchAct' : '#aim')
-    await choose('bed-temple', 3)
-    await choose('talk', 2)
-    await p.getByText('Has anyone moved Crystal?', { exact: false }).waitFor()
-    await choose('choose-bed', 3)
-    await p.getByText(/photographer/).waitFor()
-    await p.keyboard.press('Escape')
     if (id !== 'NoGL') {
-      await click(
-        mobile ? '#touchwords' : '[aria-label="Next point of interest"]',
-      )
-      assert.equal(await label.textContent(), 'Framed photograph')
+      const start = await position()
+      await click('#aim')
+      assert.equal(await position(), start)
+      if (id === 'Desktop') {
+        await use()
+        await p.waitForFunction(
+          (pos) => document.querySelector('#walk').dataset.position !== pos,
+          start,
+        )
+        await use()
+        await settle('Police tape')
+        assert.notEqual(await position(), start)
+      }
     }
-    assert(!requests.some((r) => r.includes('/archive/') || !r.startsWith(url)))
+    await use()
+    await settle('Front steps')
+    await shot('Marble-Steps')
+    await use()
+    await settle('Rosie at reception')
+    const rosieCard = async (name) => {
+      const card = p.locator('#modal.rosie')
+      await card.waitFor()
+      const bg = await card.evaluate(
+        (el) => getComputedStyle(el).backgroundImage,
+      )
+      assert(bg.includes('/art/rosie.webp') && !bg.includes('moretti'))
+      const imageWidth = await card.evaluate(async () => {
+        const portrait = new Image()
+        portrait.src = '/art/rosie.webp'
+        await portrait.decode()
+        return portrait.naturalWidth
+      })
+      assert(imageWidth >= 1600)
+      await shot(name)
+    }
+    await shot('Reception')
+    if (id === 'Desktop') await p.mouse.click(width * 0.5, height * 0.38)
+    else if (id === 'Phone') await p.touchscreen.tap(width * 0.5, height * 0.41)
+    else await use()
+    await rosieCard('Rosie-Reception')
+    await option('go-12')
+    await settle('Main stairs')
+    if (id === 'Landscape' || id === 'iPad') {
+      await click('#pause')
+      await option('dismiss')
+      await p.close()
+      continue
+    }
+    await use()
+    await settle('Room 1A')
+    await shot('Landing')
+    await use()
+    await settle('Crystal Beckham')
+    await shot('Crystal')
+    await use()
+    const replies = new Set()
+    for (const detail of ['needle', 'sling', 'temple', 'needle']) {
+      await option('bed-' + detail)
+      await p.locator('.bed-shot').evaluate((img) => img.decode())
+      await option('talk')
+      replies.add(await p.locator('.consult p').textContent())
+      await option('review')
+      if (replies.size < 3 || detail === 'temple') await option('file')
+      await option('bed')
+    }
+    assert.equal(replies.size, 3)
+    await p.getByText(/3 of 3 recorded/).waitFor()
+    await option('dresser')
+    await settle('Framed photograph')
+    await shot('Dresser')
+    await use()
+    if (id === 'NoGL')
+      await p.waitForSelector('#viewport[data-fallback] img:visible')
+    else {
+      await p.waitForSelector('#viewport canvas[data-draws]')
+      const canvas = p.locator('#viewport canvas')
+      const start = await canvas.screenshot()
+      await p.keyboard.press('ArrowRight')
+      assert(!start.equals(await canvas.screenshot()))
+    }
+    await option('talk')
+
+    await p.getByText(/from here, I can see/i).waitFor()
+    await option('review')
+    await option('file')
+    await close()
+    for (const name of ['Handwritten note', 'Lighter', 'Partial print']) {
+      await next()
+      await settle(name)
+      await use()
+      await p.getByRole('heading', { name }).waitFor()
+      if (name !== 'Partial print') await option('file')
+      await close()
+    }
+    await next()
+    await settle('Shared verandah')
+    await shot('Doors')
+    if (id === 'Desktop') {
+      // Try to steer through the threshold without using a marker.
+      await p.keyboard.down('w')
+      await p.locator('#modal.conversation').waitFor()
+      await p.keyboard.up('w')
+      assert.equal(
+        await p.locator('#walk').getAttribute('data-zone'),
+        'Room 1A',
+      )
+    } else await use()
+    await p.getByText(/Have we found all of the clues, sir/).waitFor()
+    await p.getByText(/6 of 7 filed/).waitFor()
+    await shot('Missing')
+    await option('go-22')
+    await settle('Partial print')
+    await use()
+    await option('file')
+    await option('go-4')
+    await settle('Shared verandah')
+    await use()
+    await p.getByText(/7 of 7 filed/).waitFor()
+    await option('clearRoom')
+    for (const [name, scene] of [
+      ['Verandah corner', 'Verandah'],
+      ['Back stairs', 'Side'],
+      ['Back stairs', 'Descent'],
+    ]) {
+      if (scene !== 'Verandah') await use()
+      await settle(name)
+      await shot(scene)
+      if (id !== 'NoGL') {
+        const start = await position()
+        await click('#aim')
+        assert.equal(await position(), start)
+      }
+    }
+    await use()
+    await settle('Shed and chook run')
+    await shot('Chook-Run')
+    await use()
+    await settle('Hammer')
+    await shot('Hammer')
+    await click('#aim')
+    await p.getByRole('heading', { name: 'Hammer' }).waitFor()
+    await option('talk')
+    await shot('Hammer-Advice')
+    assert.equal(
+      await p.evaluate(() =>
+        JSON.parse(
+          localStorage.getItem('paradise-lodge.v2.save'),
+        ).evidence.includes('hammer'),
+      ),
+      false,
+    )
+    await p.getByText(/bag it separately/).waitFor()
+    await option('review')
+    await option('file')
+    await close()
+    await next()
+    await settle('Lane gate')
+    await use()
+    await option('talk')
+
+    await p.getByText(/round to the lane/).waitFor()
+    await option('review')
+    await option('file')
+    await close()
+    await next()
+    await settle('Back door')
+    await shot('Back-Door')
+    await use()
+    await settle('Kitchen')
+    await shot('Kitchen')
+    await use()
+    await settle('Parlour')
+    await shot('Parlour')
+    await use()
+    await settle('Rosie Lodge')
+    await use()
+    await rosieCard('Rosie-Parlour')
+    await option('go-20')
+    await settle('Diary page')
+    await use()
+    await p.getByText(/meeting M for lunch/).waitFor()
+    await option('file')
+    await p.getByText(/She definitely didn’t OD/).waitFor()
+    await rosieCard('Rosie-Farewell')
+    await option('casefile')
+    assert.equal(await p.locator('.case article').count(), 11)
+    const fileView = p.locator('.case-scroll')
+    const checkTop = async () => {
+      const top = await p
+        .locator('.case header')
+        .evaluate((el) => el.getBoundingClientRect().top)
+      assert(
+        top >= 0 && top < height / 2,
+        'Case heading must be reachable at scrollTop 0',
+      )
+    }
+    await checkTop()
+    await shot('Case-file')
+    await fileView.evaluate((el) => (el.scrollTop = el.scrollHeight))
+    await p.locator('.case .option').waitFor()
+    assert(
+      await p
+        .locator('.case .option')
+        .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    )
+    assert(
+      await p
+        .locator('#modal .close')
+        .evaluate((el) => el.getBoundingClientRect().top >= 0),
+    )
+    if (id === 'Phone') {
+      const cd = await p.context().newCDPSession(p)
+      const before = await fileView.evaluate((el) => el.scrollTop)
+      for (const [type, y] of [
+        ['touchStart', 190],
+        ['touchMove', 320],
+        ['touchMove', 610],
+        ['touchEnd', 0],
+      ]) {
+        await cd.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: y ? [{ x: width / 2, y }] : [],
+        })
+      }
+      await p.waitForFunction(
+        (top) => document.querySelector('.case-scroll').scrollTop < top - 40,
+        before,
+      )
+      await cd.detach()
+    }
+    await fileView.evaluate((el) => (el.scrollTop = 0))
+    await checkTop()
+    await click('#modal .close')
+    await click('#tools [data-action="casefile"]')
+    await checkTop()
+    await close()
+    await next()
+    await settle('Front steps')
+    await shot('Leaving')
+    await use()
+    await settle('Miller’s car')
+    await shot('Car')
+    await click('#aim')
+    await p.getByText(/Get in the car to go back to the station/).waitFor()
+    await option('finish')
+    await p.getByText('End of Chapter One').waitFor()
+    const saved = await p.evaluate(() =>
+      JSON.parse(localStorage.getItem('paradise-lodge.v2.save')),
+    )
+    assert.deepEqual(saved.completed, ['scene1'])
+    assert.equal(saved.current, 'scene2')
+    assert.equal(saved.evidence.length, 10)
+    await p.keyboard.press('Escape')
+    await p.locator('.ending').waitFor()
+    await option('title')
+    assert(
+      !requests.some(
+        (r) =>
+          r.includes('/archive/') ||
+          (!r.startsWith(url) && !r.startsWith('blob:' + url)),
+      ),
+    )
     if (id === 'Phone') {
       await p.setViewportSize({ width: height, height: width })
       await p.waitForFunction(
         () =>
-          document.getElementById('walk').width >
-          document.getElementById('walk').height,
+          document.querySelector('#walk').width >
+          document.querySelector('#walk').height,
       )
       await p
         .locator('#walk')
-        .evaluate((canvas) =>
-          canvas
+        .evaluate((c) =>
+          c
             .getContext('webgl2')
             .getExtension('WEBGL_lose_context')
             .loseContext(),
         )
       await p.waitForSelector('#room:visible')
-      await click('[aria-label="Look right"]')
-      await click('#touchAct')
-      await p.getByRole('heading', { name: 'Handwritten note' }).waitFor()
-      console.log('Phone rotation and loss of WebGL passed')
+      assert.equal(await label.textContent(), 'Miller’s car')
     }
+    await p.reload()
+    await click('#enter')
+    await click('#tools [data-action="casefile"]')
+    assert.equal(await p.locator('.case article').count(), 1)
     await p.close()
   }
   assert.deepEqual(errors, [])

@@ -1,7 +1,11 @@
+import { sedan } from './car.ts'
+import { buildChapter, cast, lettering } from './chapter.ts'
+import type { Position } from './layout.ts'
+import { verandah } from './verandah.ts'
 import { placeCrystal } from './crystal.ts'
 import {
+  Color,
   Matrix4,
-  ShapeUtils,
   BoxGeometry,
   BufferGeometry,
   CylinderGeometry,
@@ -22,9 +26,16 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { captureSun, vertexShader, fragmentShader } from './lighting.ts'
-import { targets } from './layout.ts'
+import { loadActors } from './actors.ts'
 
 const files = {
+  lodge: '/art/lodge.webp',
+  officers: '/chapter/officers.webp',
+  marble: '/chapter/marble-step.webp',
+  diary: '/chapter/diary-page.webp',
+  parlour: '/chapter/05-the-parlour.webp',
+  signs: '',
+  yard: '/room/yard.webp',
   detail: '/room/crystal-detail.jpg',
   figure: '/room/crystal-sheet.webp',
   art: '/art/room.webp',
@@ -71,15 +82,18 @@ function crop(g: BufferGeometry, [x, y, w, h, skew = 0, slope = 0]: Patch) {
 
 export async function createSet(renderer: WebGLRenderer) {
   const scene = new Scene()
+  scene.background = new Color(0xadc2d0)
   const loader = new TextureLoader()
   const sheets = new Map<Sheet, Texture>()
-  const [light] = await Promise.all([
+  const [light, actors] = await Promise.all([
     fetch('/room/crystal-light.bin')
       .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null))
       .catch(() => null),
+    loadActors(scene),
     Promise.all(
       (Object.keys(files) as Sheet[]).map(async (key) => {
-        const t = await loader.loadAsync(files[key])
+        const t =
+          key === 'signs' ? lettering() : await loader.loadAsync(files[key])
         t.wrapS = t.wrapT = RepeatWrapping
         t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
         sheets.set(key, t)
@@ -297,99 +311,6 @@ export async function createSet(renderer: WebGLRenderer) {
   block(black, -1.792, 1, 0.837, 0.026, 0.192, 0.065)
   rod(gold, [-1.8, 1, 0.837], [-1.715, 1, 0.837], 0.015)
   round(gold, -1.71, 1, 0.837, 0.035)
-  add(
-    new PlaneGeometry(3.5, 4.8).rotateX(-pi / 2).rotateY(pi / 2),
-    floor,
-    -0.25,
-    -0.002,
-    -1.7,
-  )
-  block(['cream', 2], 0, 3.03, -1.53, 5, 0.04, 3.15)
-  block(oak, 2, 1.5, -1.5, 0.04, 3, 3.05)
-  block(['timber', 4], 0, 1.5, -3.1, 6, 3, 0.06)
-  block(['cream', 2, [0.35, 0.29, 0.29]], -2.3, 1.5, -1.5, 0.04, 3, 3)
-  block(oak, -1.36, 1.23, -2.99, 1.11, 2.46, 0.12)
-  for (let i = 0; i < 4; i++)
-    block(
-      ['cream', 8, [0.97, 0.58, 0.26]],
-      -1.7 + i * 0.223,
-      2.23,
-      -2.92,
-      0.186,
-      0.228,
-      0.03,
-    )
-  for (let i = 0; i < 3; i++)
-    block(
-      ['cream', 8, [0.75, 0.42, 0.21]],
-      -1.18,
-      1.45 - i * 0.226,
-      -2.92,
-      0.133,
-      0.208,
-      0.03,
-    )
-  // A stationary, silhouette-cut photographic stand-in for the officer.
-  const outline = [
-    [184, 139],
-    [189, 84],
-    [201, 58],
-    [227, 50],
-    [257, 60],
-    [269, 85],
-    [254, 145],
-    [246, 158],
-    [263, 192],
-    [268, 275],
-    [264, 300],
-    [284, 388],
-    [297, 425],
-    [292, 446],
-    [275, 454],
-    [275, 422],
-    [267, 396],
-    [268, 488],
-    [245, 661],
-    [254, 710],
-    [285, 730],
-    [299, 750],
-    [288, 756],
-    [204, 749],
-    [201, 724],
-    [190, 727],
-    [204, 774],
-    [198, 782],
-    [142, 775],
-    [131, 751],
-    [129, 681],
-    [145, 544],
-    [121, 508],
-    [125, 421],
-    [139, 401],
-    [120, 334],
-    [113, 270],
-    [119, 204],
-    [138, 175],
-  ]
-  const actor = new BufferGeometry()
-  const pos: number[] = [],
-    uv: number[] = [],
-    index: number[] = []
-  for (const [u, v] of outline) {
-    pos.push((u - 209) * 0.00253, (782 - v) * 0.00253, 0)
-    uv.push(u / 1672, 1 - v / 941)
-  }
-  for (const face of ShapeUtils.triangulateShape(
-    outline.map(([x, y]) => new Vector2(x, y)),
-    [],
-  ))
-    index.push(...face)
-  actor.setAttribute('position', new Float32BufferAttribute(pos, 3))
-  actor.setAttribute('uv', new Float32BufferAttribute(uv, 2))
-  actor.deleteAttribute('normal')
-  actor.setIndex(index)
-  actor.computeVertexNormals()
-  add(actor, ['art', 8], targets[0][0], 0, -0.57)
   // Chest. Each applied face is a separate mesh surface on solid joinery.
   const varnish: Surface = ['art', 7, [1.02, 0.97, 0.92]]
   block(oak, 0.51, 0.531, 0.353, 1.491, 0.752, 0.556)
@@ -517,8 +438,7 @@ export async function createSet(renderer: WebGLRenderer) {
     0.532,
     -0.18,
   )
-  // The pair of French doors is cracked open outwards. Nothing crosses the
-  // approach from the room, and the narrow gap stops at the threshold.
+  // The two leaves open outwards, clear of the walking line.
   const enamel: Surface = ['cream', 2, [0.89, 0.81, 0.64], 1.2, 2.4]
   const glazing: Surface = ['cream', 11]
   for (const z of [0.435, 2.525]) {
@@ -536,7 +456,7 @@ export async function createSet(renderer: WebGLRenderer) {
     block(white, 1.971, 2.555, z, 0.042, 0.299, 0.026)
   panel(glazing, 1.97, 2.555, 1.48, 1.98, 0.294, -pi / 2)
   for (const side of [1, -1]) {
-    const angle = side * (side === 1 ? 0.17 : 0.51)
+    const angle = side * 1.34
     const hinge = 1.48 - side * 0.987
     function at(u: number, y: number, depth = 0): [number, number, number] {
       return [
@@ -584,72 +504,8 @@ export async function createSet(renderer: WebGLRenderer) {
     round(gold, ...at(0.927, 1.079, 0.11), 0.035)
   }
 
-  // Recessed verandah with a separate timber deck, columns and iron scrolls.
-  // The distant view wraps around the front so it also covers oblique views.
-  grid(['street', 10], 64, 10, (u, v) => {
-    const a = (u - 0.5) * pi
-    return [
-      1.95 + 11.5 * Math.cos(a),
-      8.68 - 14.45 * v + 2.25 * (1 - 2 * v) ** 7,
-      1.48 + 11.5 * Math.sin(a),
-    ]
-  })
-  const deck: Surface = ['floor', 3, [1.1, 0.98, 0.88], 4.7, 1.1]
-  add(
-    new PlaneGeometry(11, 1.945).rotateX(-pi / 2).rotateY(pi / 2),
-    deck,
-    2.92,
-    -0.04,
-    1.48,
-  )
-  block(
-    ['timber', 12, [1.28, 1.04, 0.8], 1, 8],
-    2.93,
-    3.14,
-    1.48,
-    1.99,
-    0.12,
-    11,
-  )
-  const rail: Surface = ['timber', 4, [0.47, 0.49, 0.44]]
-  block(rail, 3.807, 2.98, 1.48, 0.17, 0.22, 11)
-  block(iron, 3.802, 2.86, 1.48, 0.205, 0.034, 11)
-  for (const y of [0.085, 0.21, 0.853, 0.983])
-    block(rail, 3.738, y, 1.48, 0.044, 0.033, 10.8)
-  block(iron, 3.738, 1.025, 1.48, 0.091, 0.06, 10.8)
-  for (let j = -3; j <= 3; j++) {
-    const z = 1.48 + j * 1.8 + 0.9
-    pole(iron, 3.738, 1.514, z, 0.039, 3.14, 0.058)
-    for (const y of [0.11, 0.32, 0.956, 1.102, 2.73, 2.91])
-      pole(iron, 3.738, y, z, 0.078, 0.058)
-  }
-  // Each openwork baluster is built from low-poly tubes, batched with the rail.
-  for (let j = -18; j < 18; j++) {
-    const z = 1.48 + (j + 0.5) * 0.3
-    block(rail, 3.738, 0.53, z, 0.021, 0.88, 0.023)
-    if (Math.abs(j) > 10) continue
-    for (const y of [0.154, 0.535, 0.915])
-      add(
-        new SphereGeometry(1, 8, 5).scale(0.025, 0.047, 0.036),
-        iron,
-        3.738,
-        y,
-        z,
-      )
-    for (const a of [-1, 1])
-      for (const b of [-1, 1]) {
-        grid(iron, 12, 5, (u, v) => {
-          const t = 4.72 * u,
-            r = 0.012 + 0.138 * u
-          const lateral = 0.01 * Math.sin(v * 2 * pi)
-          return [
-            3.738 + 0.01 * Math.cos(v * 2 * pi),
-            0.535 + a * (0.166 + (1.095 * r + lateral) * Math.cos(t)),
-            z + b * (0.075 + (0.79 * r + lateral) * Math.sin(t)),
-          ]
-        })
-      }
-  }
+  verandah({ add, block, pole, grid, rod, round })
+  buildChapter({ add, block, pole, grid, rod, round })
   for (let j = 0; j < 2; j++) {
     const origin = j === 0 ? 0.278 : 2.13
     grid(
@@ -863,7 +719,13 @@ export async function createSet(renderer: WebGLRenderer) {
     sunDepth: { value: null as Texture | null },
     sunMatrix: { value: new Matrix4() },
   }
+  const outside = {
+    sunDepth: { value: null as Texture | null },
+    sunMatrix: { value: new Matrix4() },
+  }
   const nonCasters: Mesh[] = []
+  const interior: Mesh[] = []
+  const areas = new Map<Mesh, number>()
   for (const {
     surface: [key, kind],
     parts,
@@ -872,7 +734,7 @@ export async function createSet(renderer: WebGLRenderer) {
     for (const part of parts) part.dispose()
     const mat = new ShaderMaterial({
       uniforms: {
-        ...uniforms,
+        ...(kind === 15 ? outside : uniforms),
         surface: { value: sheets.get(key) },
         kind: { value: kind },
       },
@@ -884,9 +746,13 @@ export async function createSet(renderer: WebGLRenderer) {
       forceSinglePass: true,
     })
     const batch = new Mesh(geo, mat)
+    if (kind === 23) batch.userData.hammer = true
     if (kind === 13 || kind === 14) batch.userData.crystal = true
     scene.add(batch)
-    if (kind >= 9 && kind <= 12) {
+    areas.set(batch, kind)
+    if (kind < 10 || kind === 11 || kind === 13 || kind === 14)
+      interior.push(batch)
+    if ((kind >= 9 && kind <= 12) || kind >= 16) {
       batch.visible = false
       nonCasters.push(batch)
     }
@@ -894,10 +760,37 @@ export async function createSet(renderer: WebGLRenderer) {
   const sun = captureSun(renderer, scene)
   uniforms.sunDepth.value = sun.target.depthTexture
   uniforms.sunMatrix.value = sun.uniforms.sunMatrix.value
+  const sky = captureSun(renderer, scene, true)
+  outside.sunDepth.value = sky.target.depthTexture
+  outside.sunMatrix.value = sky.uniforms.sunMatrix.value
   for (const mesh of nonCasters) mesh.visible = true
+  const vehicle = sedan(scene, sheets.get('street')!)
+  const officers = cast(scene, sheets.get('officers')!, sheets.get('signs')!)
   return {
     scene,
+    update(p: Position, met: boolean, dt = 0, departing = false) {
+      const upper = !p.level || p.level === 'upper',
+        front = p.level === 'ground' && p.x > 1.94
+      const yard = p.level === 'rear' || (p.level === 'ground' && p.x < -4.4)
+      for (const [mesh, kind] of areas) {
+        if (kind === 20) mesh.visible = p.level === 'ground' && p.x > -7.44
+        if (kind === 19 || kind === 23 || kind >= 24)
+          mesh.visible =
+            yard ||
+            (upper && (p.z > 5.1 || p.x > 1.95)) ||
+            (kind === 26 && p.level === 'ground')
+        if (kind === 15 || kind === 10 || kind === 16) mesh.visible = !front
+      }
+      vehicle.show(front)
+      actors.update(p, met, dt, departing)
+      officers(p, front, departing)
+      for (const mesh of interior)
+        mesh.visible =
+          (upper && (p.z < 5.13 || p.x > 1.95)) || p.level === 'inner'
+    },
     dispose() {
+      vehicle.dispose()
+      actors.dispose()
       for (const t of sheets.values()) t.dispose()
       for (const obj of scene.children)
         if (obj instanceof Mesh) {
@@ -905,6 +798,7 @@ export async function createSet(renderer: WebGLRenderer) {
           obj.material.dispose()
         }
       sun.target.dispose()
+      sky.target.dispose()
     },
   }
 }

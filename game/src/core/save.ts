@@ -38,9 +38,13 @@ const KEY = 'paradise-lodge.v2.save'
 const VERSION = 1 as const
 
 export class Save {
+  private readonly key: string
+  constructor(key = KEY) {
+    this.key = key
+  }
   read(): SaveData | undefined {
     try {
-      const raw = localStorage.getItem(KEY)
+      const raw = localStorage.getItem(this.key)
       if (raw === null) {
         return undefined
       }
@@ -56,7 +60,7 @@ export class Save {
 
   write(data: SaveData): void {
     try {
-      localStorage.setItem(KEY, JSON.stringify(data))
+      localStorage.setItem(this.key, JSON.stringify(data))
     } catch {
       // Quota or private-mode failures must not crash the scene boundary.
     }
@@ -79,7 +83,11 @@ export class Save {
   }
 
   clear(): void {
-    localStorage.removeItem(KEY)
+    try {
+      localStorage.removeItem(this.key)
+    } catch {
+      // Private browsing can disable storage entirely.
+    }
   }
 }
 

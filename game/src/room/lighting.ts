@@ -1,4 +1,4 @@
-// A single shadow depth capture for the static set. No bloom, screen-space
+// One shadow depth capture per static area. No bloom, screen-space
 // occlusion or new shadow passes while walking.
 import {
   DepthTexture,
@@ -10,12 +10,21 @@ import {
   type WebGLRenderer,
   type Scene,
 } from 'three'
-export function captureSun(renderer: WebGLRenderer, scene: Scene) {
+export function captureSun(
+  renderer: WebGLRenderer,
+  scene: Scene,
+  exterior = false,
+) {
   const depthTexture = new DepthTexture(1536, 1536)
   const target = new WebGLRenderTarget(1536, 1536, { depthTexture })
-  const sun = new OrthographicCamera(-3.4, 3.4, 3.4, -3.4, 0.1, 18)
+  const r = exterior ? 8 : 3.4
+  const sun = new OrthographicCamera(-r, r, r, -r, 0.1, exterior ? 30 : 18)
   sun.position.set(8, 5.65, 6.45)
   sun.lookAt(0, 0, 2.0)
+  if (exterior) {
+    sun.position.set(10, 7.5, 11.5)
+    sun.lookAt(-1, 0, 3.5)
+  }
   sun.updateMatrixWorld()
   const flat = new MeshBasicMaterial({ side: DoubleSide })
   scene.overrideMaterial = flat
@@ -80,6 +89,134 @@ void main(){
  vec3 albedo=tex*tint;
  vec3 L=normalize(vec3(1.,.70625,.55625));
  vec3 R=reflect(-V,N);
+ if(kind>=17.){
+   vec3 c=albedo;
+   vec3 q=p-vec3(0.,-3.46,0.);
+   if(kind==17.||kind==21.||kind==22.){
+     float stair=1.-smoothstep(-2.21,-1.96,p.x);
+     float hall=1.-smoothstep(.6,1.4,abs(p.z-1.));
+     float surround=smoothstep(-.03,.56,q.y)*(1.-smoothstep(2.63,3.68,q.y));
+     float inc=.42+.21*N.y+.08*N.x;
+     float bulbs=0.;
+     for(int i=0;i<6;i++){
+        vec3 emitter=i==0?vec3(-6.14,2.44,1.):i==1?vec3(-2.9,2.44,.99):i==2?vec3(.52,2.44,1.):i==3?vec3(.35,2.44,-1.9):i==4?vec3(1.49,1.59,4.61):vec3(-1.54,1.59,4.54);
+        vec3 v=emitter-q;
+        bulbs+=(.22+.78*max(dot(N,normalize(v)),0.))/(1.+1.45*dot(v,v));
+     }
+     vec3 colour=vec3(.35,.307,.295)*(inc+.22)+vec3(1.27,.895,.56)*bulbs*(1.34+.38*surround);
+     float spill=exp(-.61*abs(p.x+7.4))+exp(-.79*abs(p.x-2.03));
+     colour+=vec3(.97,.756,.566)*spill*(.24+.7*hall);
+     if(q.y<.04){
+       float nearWall=max(.0,abs(p.z-1.)-.67);
+       float contact=box(p.xz-vec2(-.57,3.78),vec2(.62,.34));
+       colour*=.52+.48*fade(contact,.51);
+       colour*=.69+.31*fade(abs(p.z+1.69),.43);
+       if(hall>.1)colour*=1.-.47*smoothstep(0.,.36,nearWall);
+     }
+     float upper=smoothstep(-1.4,-.1,p.y);
+     float lift=exp(-.26*abs(p.z+3.9));
+     colour=mix(colour,vec3(.69,.512,.347)*(.42+lift+.37*N.y),upper);
+     colour+=vec3(.31,.218,.15)*stair*exp(-.23*abs(p.z+3.));
+     if(kind>=21.)colour=vec3(1.12,.923,.765)*(.86+.18*surround);
+     c*=colour;
+     if(kind==17.&&N.y>.85)c+=vec3(.125,.079,.043)*bulbs;
+
+   }else if(kind==24.){
+     // Ground contact and soft, offset shadows for the shed, run and stairs.
+     vec2 yard=p.xz;
+     float shed=box(yard-vec2(-12.78,-.45),vec2(1.43,2.42));
+     float coop=box(yard-vec2(-10.55,.37),vec2(.87,1.89));
+     float building=box(yard-vec2(-5.,.5),vec2(2.56,4.71));
+     float steps=box(yard-vec2(-7.3,6.),vec2(2.08,.84));
+     float border=min(11.8-p.z,p.z+3.02);
+     float contact=min(min(shed,coop),min(building,min(steps,border)));
+     float shade=min(box(yard-vec2(-12.39,-.17),vec2(1.85,2.76)),box(yard-vec2(-10.26,.61),vec2(1.07,2.09)));
+     c*=vec3(1.08,1.035,.95);
+     c*=.42+.58*fade(contact,.47);
+     c*=.61+.39*fade(shade,.34);
+     c*=.67+.33*fade(steps,.68);
+     c*=.72+.28*fade(11.84-p.z,.92);
+     c+=.012;
+   }else if(kind==28.){
+     vec2 leaf=2.*vUv-1.;
+     if(dot(leaf,leaf)>1.-.11*noise(floor(vUv*48.)))discard;
+     c=texture2D(surface,vec2(.129+.121*leaf.x,.891+.097*leaf.y)).rgb;
+     if(c.b>c.r*.98&&c.b>.42)discard;
+     c*=.88+.17*leaf.y;
+   }else if(kind==27.){
+     c=vec3(.685,.769,.819);
+   }else if(kind==25.||kind==26.){
+     // Wrap the brick beyond the shed, where the source photo's clothesline
+     // would otherwise end halfway across the wall.
+     if(kind==26.&&vUv.x<.323&&vUv.y<.665){
+       float x=.323-abs(mod(.323-vUv.x,.188)-.094)+.094;
+       c=mix(texture2D(surface,vec2(x,vUv.y)).rgb,c,smoothstep(.621,.665,vUv.y));
+     }
+     float haze=kind==26.?smoothstep(1.6,2.93,p.y):smoothstep(3.2,5.83,p.y);
+     c=mix(c*vec3(1.06,1.029,.963)+.035,vec3(.685,.769,.819),haze);
+   }else if(kind==19.||kind==23.){
+     float amount=max(dot(N,normalize(vec3(.54,.7,.68))),0.);
+     float dapple=sin(p.x*5.+sin(p.z*2.5)+p.y*3.1)*cos(p.y*5.3+p.z*3.);
+     c*=vec3(.56,.519,.474)+amount*vec3(.78,.559,.317)*(.84+.15*dapple);
+     c*=.59+.41*fade(q.y,.34);
+     if(kind==23.)c*=1.34;
+     if(kind==19.){
+
+       float weather=.94+.06*sin(31.*p.x+sin(p.z*22.));
+       c*=weather*(.91+.14*dapple);
+       if(p.y> -1.25&&p.x< -7.7)c*=.79+.21*max(N.y,.0);
+       if(p.x> -7.8&&p.z<5.28)c*=.64+.36*fade(-p.y,.93);
+     }
+   }else if(kind==20.){
+     c*=vec3(1.,.962,.938)*(.88+.21*abs(N.y)+.085*abs(N.x));
+     if(p.x>4.16&&p.x<9.68&&abs(p.z-1.)<2.21){
+       float side=abs(p.z-1.);
+       float stain=.5+.5*sin(p.x*3.27+p.z*4.2+sin(6.*p.z+1.73*p.x));
+       float wall=1.-smoothstep(1.23,1.62,side);
+       float corners=.52+.48*fade(abs(side-1.62),.38);
+       c*=mix(vec3(.58,.51,.45),vec3(1.,.93,.86),.74*stain+.26*wall)*corners;
+       if(N.x>.81)c*=.62;
+     }
+     if(p.x>9.5&&p.y< -5.96){
+       float pool=length((p.xz-vec2(17.59,1.))*vec2(.9,.38));
+       c*=.42+.58*fade(pool-.72,.64);
+       float shade=min(length(p.xz-vec2(10.78,-.27)),length(p.xz-vec2(10.78,2.27)));
+       c*=.38+.62*fade(shade,.72);
+       c*=.91+.09*cos(2.*p.x+p.z*3.+sin(p.z*6.));
+     }
+   }
+   gl_FragColor=vec4(max(c-.019,vec3(.003))/(1.+max(c-.85,vec3(0.))*.63),1.);
+   return;
+ }
+ if(kind==16. || kind==10.){
+    vec3 backdrop=kind==10.?albedo*vec3(1.09,1.04,.93)+vec3(.15,.13,.1):albedo*vec3(1.08,1.035,.95)+.044;
+    if(kind==10.)backdrop=mix(backdrop,vec3(.685,.769,.819),smoothstep(11.8,13.1,-p.x)*smoothstep(1.,3.4,p.y));
+    gl_FragColor=vec4(mix(backdrop,vec3(.79,.849,.91),smoothstep(5.4,7.15,p.y)),1.);
+    return;
+ }
+ if(kind==15.){
+   L=normalize(vec3(11.,7.5,8.));
+   float a=max(dot(N,L),0.);
+   float vis=a>.001?visibility():0.;
+   float wall=max(p.x-2.05,p.z-5.13);
+   float edge=abs(p.y+.04);
+   float occlusion=.68+.32*fade(edge,.36);
+   if(N.y>.8)occlusion=.57+.43*fade(wall,.32);
+   if(p.y>2.5)occlusion*=.6+.4*fade(3.08-p.y,.58);
+   float patina=noise(floor(p.xz*92.+p.y*72.));
+   float fleck=.94+.09*patina;
+   float sunspot=.86+.14*sin(p.x*4.-p.z*6.+sin(8.*p.y+2.*p.z));
+   vec3 diffuse=vec3(.68,.634,.606)*(.88+.15*N.y+.16*fade(wall,1.5));
+   vec3 light=diffuse+vec3(1.48,1.12,.73)*a*vis*sunspot;
+   if(p.x< -4.29&&p.z>5.15&&p.z<6.89){
+     float patchLight=.5+.5*cos(p.x*4.1+sin(7.*p.z)+cos(p.y*4.));
+     light+=vec3(.86,.61,.37)*patchLight*max(0.,N.y*.85+N.z*.25);
+   }
+   vec3 color=albedo*light*fleck*occlusion;
+   color+=vec3(1.,.76,.49)*vis*(.16*pow(1.-abs(dot(N,V)),3.)+.38*pow(max(dot(R,L),0.),18.));
+   gl_FragColor=vec4(max(vec3(0.),color-.022)/(1.+max(color-.84,vec3(0.))*.68),1.);
+   return;
+ }
  float sun=0.;
  float dist=1.95-p.x;
  float wz=p.z+.55625*dist;
@@ -178,7 +315,7 @@ void main(){
  if(kind==8.||kind==12.)rgb=albedo;
  if(kind==8. && p.z<-.5 && p.z>-.7)rgb*=.64+.36*fade(p.y,.12);
  if(kind==9.)rgb=vec3(1.,.67,.34)*(.55+.5*tex.r+.19*N.x)+tex*.28;
- if(kind==10.)rgb=albedo*vec3(1.09,1.04,.93)+vec3(.15,.13,.1);
+
  if(kind==11.) {
    float grazing=pow(1.-abs(dot(N,V)),3.);
    float grime=1.-smoothstep(.0,.08,min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y)));

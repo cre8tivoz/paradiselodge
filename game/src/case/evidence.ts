@@ -54,5 +54,69 @@ export const bedsideEvidence: readonly EvidenceDef[] = [
     alt: 'A faint bruise beside Crystal’s left eyebrow, under her fringe.',
   },
 ]
-export const ALL_EVIDENCE = [frame, note, ...bedsideEvidence]
+export const lane: EvidenceDef = {
+  id: 'lane',
+  label: 'Lane gate',
+  examine:
+    'I could walk in off the lane, up the stairs and straight into 1A. Rosie wouldn’t see a thing from the desk.',
+  entry:
+    'Lane gate open. Wooden stairs to the shared verandah. Ask Rosie who uses the gate.',
+  image: '/chapter/view-7.webp',
+  alt: 'A timber gate stands ajar on the rear lane.',
+}
+export const hammerClue: EvidenceDef = {
+  id: 'hammer',
+  label: 'Hammer',
+  examine:
+    'There’s a dark stain on the head. Moretti, get a photograph of it against the shed before you bag it.',
+  entry:
+    'Hammer beside the chook run. Have the stain tested. Compare the head with the injury to Crystal’s temple.',
+  image: '/chapter/view-15.webp',
+  alt: 'A stained hammer leans against the shed beside the chicken wire.',
+}
+export const diaryClue: EvidenceDef = {
+  id: 'diary',
+  label: 'Diary page',
+  examine: '“meeting M for lunch – mahoneys 3pm Tuesday”. Who’s M?',
+  entry: 'Tuesday at three, Mahoney’s. Ask the staff who sat with Crystal.',
+  image: '/chapter/diary-page.webp',
+  alt: 'Handwritten lunch appointment with M at Mahoney’s on Tuesday at three.',
+}
+export const lighterClue: EvidenceDef = {
+  id: 'lighter',
+  label: 'Lighter',
+  examine: 'Mahoney’s. Just about every pub in St Kilda gives these away.',
+  entry: 'Mahoney’s lighter on the dresser beside the travel brochures.',
+  image: '/chapter/view-21.webp',
+  alt: 'A brass lighter on the dresser bears the name Mahoney’s.',
+}
+export const sillClue: EvidenceDef = {
+  id: 'sill',
+  label: 'Partial print',
+  examine: 'Half a heel on the sill. Get a close-up before we walk through.',
+  entry:
+    'Partial tread mark at the French doors leading to the shared verandah.',
+  image: '/chapter/view-22.webp',
+  alt: 'A few dark lines from a shoe on the wooden threshold.',
+}
+export const statement: EvidenceDef = {
+  id: 'statement',
+  label: 'Rosie’s statement',
+  examine: '',
+  entry:
+    'Rosie heard a bang at about two in the morning. She found Crystal on the bed in Room 1A.',
+  image: '/chapter/view-19.webp',
+  alt: 'Rosie Lodge in the parlour.',
+}
+export const ALL_EVIDENCE = [
+  frame,
+  note,
+  ...bedsideEvidence,
+  lighterClue,
+  sillClue,
+  hammerClue,
+  lane,
+  statement,
+  diaryClue,
+]
 export const getEvidence = (id: string) => ALL_EVIDENCE.find((e) => e.id === id)
