@@ -17,7 +17,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clamp, groundY, type Position } from './layout.ts'
 import { fitUniform, morettiGait } from './stride.ts'
 const pi = Math.PI
-async function rig(id: string) {
+export async function rig(id: string) {
   const response = await fetch('/chapter/' + id + '.bin')
   if (!response.ok || !response.body) throw Error('Missing ' + id)
   const bytes = await new Response(
@@ -33,6 +33,7 @@ async function rig(id: string) {
     const original = m.material
     m.frustumCulled = false
     m.material = new MeshLambertMaterial({
+      name: original.name,
       map: original.map,
       color: original.map ? 0xfffcfa : original.color,
       side: DoubleSide,

@@ -1,3 +1,4 @@
+import { btn } from './options.ts'
 import { CaseFile } from './case/casefile.ts'
 import {
   bedTarget,
@@ -51,7 +52,9 @@ const file = new CaseFile(),
   dialogue = new DialogueRunner()
 const replay = new Save('paradise-lodge.v2.replay')
 const replaying = () => save.read()?.completed.includes('scene1') ?? false
-for (const id of save.read()?.evidence ?? []) file.file(id, 'prior_save')
+if (!replaying()) {
+  for (const id of save.read()?.evidence ?? []) file.file(id, 'prior_save')
+}
 const bedImage = '/room/bed-wide.webp'
 const dresserImage = room.getAttribute('src')!
 const dresserAlt = room.alt
@@ -399,8 +402,7 @@ async function load() {
     )
     el('loading').hidden = true
     el('mode').hidden = false
-    if (save.read()?.completed.includes('scene1'))
-      el('enter').firstChild!.textContent = 'Replay Chapter One '
+    if (replaying()) unlockStation()
     el('enter').hidden = false
   } catch {
     el('loading').innerHTML =
@@ -607,14 +609,6 @@ function panel(type: string, html: string) {
     .querySelector<HTMLElement>('.case-scroll, .option')
     ?.focus({ preventScroll: true })
 }
-const btn = (n: number, label: string, action: string) =>
-  '<button class="option" data-action="' +
-  action +
-  '"><span class="idx">0' +
-  n +
-  '</span>' +
-  label +
-  '<svg><use href="#right"/></svg></button>'
 function record(e: EvidenceDef) {
   file.file(e.id, zone + '.' + e.id)
   const slot = replaying() ? replay : save
@@ -687,15 +681,23 @@ function finalWord() {
       '</div>',
   )
 }
+function unlockStation() {
+  el('enter').firstChild!.textContent = 'Replay Chapter One '
+  el('station').hidden = false
+  el('station').textContent = save.read()?.completed.includes('scene2')
+    ? 'Replay Chapter Two'
+    : 'Continue to Chapter Two'
+}
 function finish() {
   if (!departing || active !== car || !near) return
   if (!replaying()) save.completeScene('scene1', file.listIds())
   replay.clear()
-  el('enter').firstChild!.textContent = 'Replay Chapter One '
+  unlockStation()
   panel(
     'ending',
     '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>End of Chapter One</h2><p>Next · The station</p>' +
-      btn(1, 'Return to title', 'title') +
+      btn(1, el('station').textContent!, 'station') +
+      btn(2, 'Return to title', 'title') +
       '</div>',
   )
   modal.querySelector('.close')?.remove()
@@ -919,6 +921,7 @@ function pauseGame() {
 }
 const actions: Record<string, () => void> = {
   start,
+  station: () => location.assign('?chapter=2'),
   finish,
   farewell: finalWord,
   clearRoom() {
@@ -976,7 +979,11 @@ window.onresize = aim
 window.onkeydown = (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return
   if (!el('title').hidden) {
-    if (e.key === 'Enter' && !el('enter').hidden) {
+    if (
+      e.key === 'Enter' &&
+      !el('enter').hidden &&
+      document.activeElement !== el('station')
+    ) {
       e.preventDefault()
       start()
     }

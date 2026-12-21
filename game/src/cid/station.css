@@ -1,0 +1,323 @@
+.cid #title {
+  background-image:
+    linear-gradient(90deg, #080500e0, transparent), url(/cid/chapel.webp);
+}
+.cid #title h1 {
+  font-size: clamp(46px, 6.8vw, 113px);
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+  margin: 0.23em 0;
+}
+.cid #title .the {
+  font: clamp(12px, 1.2vw, 19px) Type;
+  color: var(--ochre);
+  letter-spacing: 0.16em;
+}
+.cid .mark {
+  --portrait: url(/cid/mark.webp);
+}
+.cid #modal.conversation {
+  background-position: 50% 27%;
+}
+.cid #modal.conversation .interview {
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 0.4em;
+}
+.cid #pad {
+  z-index: 1;
+}
+.cid.static-cid #room {
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cid.static-cid #pad:before,
+.cid.static-cid #pad:after {
+  display: none;
+}
+.cid #modal.terminal {
+  padding: max(env(safe-area-inset-top), 16px) 2.4vw
+    max(env(safe-area-inset-bottom), 16px);
+  background: #0908049c;
+  backdrop-filter: blur(4px);
+}
+.terminal .close {
+  top: 8px;
+  right: 10px;
+}
+.housing {
+  width: min(730px, 96vw);
+  padding: clamp(16px, 4vh, 38px) clamp(14px, 3vw, 40px) 8px;
+  margin: auto;
+  border-radius: 20px 20px 14px 14px;
+  background: linear-gradient(
+    165deg,
+    #c5b89a 5%,
+    #b3a487 40%,
+    #91816a 84%,
+    #79674d
+  );
+  box-shadow:
+    inset 0 3px 4px #fff8,
+    inset 0 -4px 5px #372613bd,
+    0 8px 2px #514633,
+    0 28px 70px #000b;
+}
+.phosphor {
+  position: relative;
+  padding: clamp(22px, 4vh, 48px) clamp(16px, 4.1vw, 52px);
+  border-radius: 7% / 9%;
+  color: #a1ffbc;
+  text-transform: uppercase;
+  background: radial-gradient(
+    ellipse at 50% 25%,
+    #173d2c,
+    #071e17 73%,
+    #071812
+  );
+  box-shadow:
+    inset 0 0 26px #000,
+    inset 0 0 0 4px #14221b,
+    0 0 0 6px #352e22,
+    0 -5px 2px 6px #5e503e,
+    0 6px 3px 5px #e3d7b2;
+  font:
+    clamp(15px, 2.25vh, 20px)/1.36 Type,
+    monospace;
+  text-shadow: 0 0 8px #53ff976e;
+  overflow: hidden;
+}
+.phosphor:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(transparent 0 3px, #0002 3px 4px),
+    linear-gradient(151deg, #fff1, transparent 31%);
+}
+.phosphor .readout,
+.phosphor .line,
+.phosphor .option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.phosphor .line {
+  padding: 0.6em 0;
+  border-block: 1px dashed #84ed9d99;
+  margin: 0.48em 0 1em;
+}
+.readout strong {
+  font: bold 1.43em Type;
+  letter-spacing: 0.24em;
+}
+.readout span,
+.phosphor .line,
+.phosphor .status,
+.return > div {
+  font-size: 0.83em;
+  letter-spacing: 0.03em;
+}
+.phosphor h3 {
+  margin: 0 0 0.56em;
+  letter-spacing: 0.064em;
+  font-size: 1.18em;
+}
+.return p {
+  margin: 0.36em auto;
+}
+.return {
+  margin-bottom: 1em;
+}
+.cursor {
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.05;
+  }
+}
+.phosphor .option {
+  font: inherit;
+  text-transform: uppercase;
+  justify-content: flex-start;
+  border: 1px solid #78ffa540;
+  color: inherit;
+  letter-spacing: 0.02em;
+  border-radius: 0;
+  background: #76fa9b09;
+  gap: 0.8em;
+  padding: 0.62em 0.7em;
+  margin: 0.4em 0;
+  min-height: 45px;
+}
+.phosphor .option i {
+  margin-left: auto;
+  font-size: 0.78em;
+}
+.phosphor .option b,
+.phosphor .option .idx {
+  color: inherit;
+}
+.phosphor .option:disabled {
+  border-style: dashed;
+  color: #92b89d;
+  cursor: default;
+}
+.phosphor .option:enabled:is(:focus, :hover) {
+  background: #97f9af;
+  color: #0a2513;
+  outline: none;
+  text-shadow: none;
+}
+.phosphor .status {
+  margin-top: 1.05em;
+}
+.phosphor .option.logoff {
+  border: 0;
+  text-decoration: underline;
+  padding-left: 0;
+  margin-bottom: 0;
+}
+.housing .badge {
+  font: bold 11px Type;
+  letter-spacing: 0.14em;
+  color: #463d2c;
+  margin: 22px 5px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.badge i {
+  height: 8px;
+  width: 14px;
+  border-radius: 3px;
+  background: #bdff71;
+  box-shadow:
+    0 0 0 2px #423720,
+    0 0 8px 3px #cbff8990;
+}
+@media (max-width: 540px) {
+  .cid #title {
+    background-image:
+      linear-gradient(#0c080560, transparent), url(/cid/chapel.webp);
+  }
+  .cid #focusbar {
+    bottom: calc(5vh + 109px);
+  }
+  .cid #focusname {
+    font-size: 26px;
+  }
+  .cid #touchwords {
+    min-height: 44px;
+  }
+  .housing {
+    margin: auto 0;
+    padding: 29px 13px 7px;
+  }
+  .phosphor {
+    font-size: clamp(13px, 3.95vw, 17px);
+  }
+}
+@media (max-height: 530px) {
+  .housing {
+    padding: 13px 20px;
+    margin: auto;
+    width: min(80vw, 680px);
+  }
+  .housing .badge {
+    display: none;
+  }
+  .phosphor {
+    padding: 13px 23px;
+    font-size: 14px;
+  }
+  .phosphor .line,
+  .phosphor .status,
+  .phosphor h3,
+  .return {
+    margin: 0.25em 0;
+    padding: 0.16em 0;
+  }
+  .phosphor .option {
+    margin: 2px 0;
+    min-height: 44px;
+    padding: 0.3em;
+  }
+  .cid #modal.conversation {
+    background-position: calc(25vw - 88.85vh) center;
+  }
+  .cid #modal.conversation .interview {
+    margin-block: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    animation: none;
+  }
+}
+#current-lead {
+  margin: 0.45em auto;
+  max-width: min(65vw, 480px);
+  font: clamp(12px, 1.05vw, 16px)/1.35 Sans;
+  white-space: normal;
+  color: #fff0cd;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 6px #000;
+}
+#enquiry {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px dashed #84ed9d88;
+  gap: 0.68em;
+  margin-bottom: 1em;
+}
+#enquiry input {
+  width: 0;
+  flex: 1;
+  color: inherit;
+  background: transparent;
+  border: none;
+  font: 16px Type;
+  text-transform: uppercase;
+  min-height: 44px;
+}
+#enquiry input::placeholder {
+  color: #aed5b8;
+  text-transform: uppercase;
+  font-size: 0.9em;
+}
+#enquiry input:focus-visible,
+#enquiry button:focus-visible {
+  outline: 2px solid;
+}
+#enquiry button {
+  text-transform: uppercase;
+  font: inherit;
+}
+#query-status {
+  color: #d3ffce;
+}
+@media (max-height: 530px) {
+  #enquiry {
+    margin: 0;
+  }
+  #current-lead {
+    margin: 0;
+    max-width: 46vw;
+    font-size: 11px;
+  }
+}
+@media (max-width: 540px) {
+  .cid #loc {
+    max-width: 62vw;
+  }
+  #enquiry input::placeholder {
+    font-size: 0.75em;
+  }
+}

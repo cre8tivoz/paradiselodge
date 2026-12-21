@@ -4,7 +4,7 @@ This is the single working brief for Codex and Claude. Keep changes to direction
 
 ## The story
 
-A short first-person browser investigation in St Kilda, Melbourne, starting 26 February 1994. Play Detective Graham Miller with Constable Joey Moretti. Crystal Beckham was murdered elsewhere. Someone brought her body back to Room 1A and staged an overdose. Troy and Maddie once lived there. This is author knowledge. Let the player discover what happened through evidence. Check the book before treating draft lines, clues, later chapters or suspects as canon. Use Australian English.
+A short first-person browser investigation in St Kilda, Melbourne, starting 26 February 1994. Play Detective Graham Miller with Constable Joey Moretti. Crystal Beckham was murdered elsewhere. Someone brought her body back to Room 1A and staged an overdose. This is author knowledge. Let the player discover what happened through evidence. Check the book before treating draft lines, clues, later chapters or suspects as canon. Use Australian English.
 
 ## Chapter One route
 
@@ -12,9 +12,23 @@ Miller gets out of the car on Grey Street and looks up at the Lodge. Two uniform
 
 The ground-floor back door opens into the kitchen. Keep the route through it clear and optional to explore. Facing the front entrance from the kitchen, the stairs to 1A are on the left, then reception on the left and the parlour on the right. Rosie waits in the parlour and points Miller to the diary, the only parlour clue. After filing it, hear Rosie’s final line, walk back down the front steps and confirm the drive to the station at the car. Fade to black, end Chapter One and save the handoff to Chapter Two. Keep clue inspection separate from interruptible walking. Never jump the live camera to a marker.
 
+## Chapter Two · St Kilda CID
+
+Saturday afternoon, 26 February. Hand the hammer to Forensics. Joey interrupts twice via dialogue cards. The tox screen will take a day or two. The prints on the handle identify Victor Rakov. Keep the result available on Miller’s desk if the player closes the card. Graham can pour a coffee while he waits.
+
+Miller must file three person enquiries on the terminal. Crystal Beckham has a history of drug use. The prints unlock Rakov’s record and Prahran address. The man in the framed photo has to be identified first. Mark is Crystal’s ex and the M in her diary. He works the door at the Espy and has no criminal record. His occupation comes from the interview. Keep Tuesday’s lunch at three at Mahoney’s, his departure at seven and Crystal staying on. His shift says nothing about Friday. Crystal was due to fly out on 6 April. Leave the destination open. Mahoney’s is fictional and near the Espy.
+
+## Remaining story · locked outline
+
+- **Three, Rakov’s place.** Stay with Miller when Rakov bolts and clears the fence. Joey catches him on the other side and radios in. No timer or restart.
+- **Four, Interview Room 1.** Rakov’s prints are on his own hammer. Who swung it? Use the injury, tie, syringe and upright photograph. Rakov staged the overdose and missed the diary downstairs. He names Kenneth Stewart, the publican at Mahoney’s. Keep the murder location and transport unresolved.
+- **Five, Mahoney’s.** On 27 February, Joey handles the bar fight. Miller walks through and arrests Stewart for Crystal’s murder. Fade to black. Fade up on Stewart in custody. Slide the cell bars across his face, hear the lock catch and fade out.
+- **Epilogue, some days later.** Graham alone with Rosie on the Lodge steps. The tox screen came back clean. Rosie knew. She thanks Graham, has work to do in 1A and sends him off to the pub. Use cards and keep Miller in first person.
+- **Last shot.** Someone else is serving at Mahoney’s. Reveal Graham’s face and speaking voice for the first time over a beer with Joe off duty. Graham remembers Crystal. St Kilda eats people for breakfast. Joey’s learnt to read between the lines and be grubbier himself. He raises his glass. “To Crystal.” Pull back on the pair and fade out. Keep voice production for later.
+
 ## The look
 
-The author approved the walkable Room 1A in [56884b7](https://github.com/cre8tivoz/paradiselodge/commit/56884b72b1cf7e9e8422a72cbb1388a896d26931) as the visual reference for Chapter One. The author approved Crystal Beckham in [#11](https://github.com/cre8tivoz/paradiselodge/pull/11). Keep her likeness, dress, pose and bedside inspection as the baseline for the chapter polish pass. Preserve the room’s lighting, materials, French doors and touch direction. Swiping right turns Miller right. Build the remaining Chapter One scenes to this standard, then polish the whole chapter together.
+The author approved the walkable Room 1A in [56884b7](https://github.com/cre8tivoz/paradiselodge/commit/56884b72b1cf7e9e8422a72cbb1388a896d26931) as the visual reference for Chapter One. The author approved Crystal Beckham in [#11](https://github.com/cre8tivoz/paradiselodge/pull/11). Keep her likeness, dress, pose and bedside inspection as the baseline for the chapter polish pass. Preserve the room’s lighting, materials, French doors and touch direction. Swiping right turns Miller right. Chapter One and its mechanics are locked at [#12](https://github.com/cre8tivoz/paradiselodge/pull/12). Defer the overall polish pass until the game is complete.
 
 Use the approved images in `game/public/art/` as the visual targets.
 
