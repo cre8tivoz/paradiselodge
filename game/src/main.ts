@@ -684,7 +684,13 @@ function finalWord() {
 function unlockStation() {
   el('enter').firstChild!.textContent = 'Replay Chapter One '
   el('station').hidden = false
-  el('station').textContent = save.read()?.completed.includes('scene2')
+  const completed = save.read()?.completed
+  el('prahran').hidden = !completed?.includes('scene2')
+  if (completed?.includes('scene4'))
+    el('prahran').textContent = 'Replay Chapter Three'
+  else if (completed?.includes('scene3'))
+    el('prahran').textContent = 'Resume Interview Room 1'
+  el('station').textContent = completed?.includes('scene2')
     ? 'Replay Chapter Two'
     : 'Continue to Chapter Two'
 }
@@ -921,6 +927,12 @@ function pauseGame() {
 }
 const actions: Record<string, () => void> = {
   start,
+  prahran: () =>
+    location.assign(
+      save.read()?.current === 'scene4'
+        ? '?chapter=3&scene=interview'
+        : '?chapter=3',
+    ),
   station: () => location.assign('?chapter=2'),
   finish,
   farewell: finalWord,
@@ -982,7 +994,8 @@ window.onkeydown = (e) => {
     if (
       e.key === 'Enter' &&
       !el('enter').hidden &&
-      document.activeElement !== el('station')
+      document.activeElement !== el('station') &&
+      document.activeElement !== el('prahran')
     ) {
       e.preventDefault()
       start()

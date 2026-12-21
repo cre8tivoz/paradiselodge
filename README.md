@@ -18,15 +18,25 @@ The chapter uses a single walkable set in metres. Manual and guided walking shar
 
 Open `/?chapter=2` for a direct walkthrough. Use `/?chapter=2&preview=interview` to walk directly to Interview 2 with the earlier enquiries filed. The interview preview keeps its progress in memory and never writes a save. On a device without a completed first chapter the preview supplies the ten Lodge exhibits in a separate slot. A completed Chapter One save continues the campaign. After Chapter Two, a replay uses a separate slot. Returning to a chapter starts you at the entrance with the evidence intact.
 
-Hand the hammer to Forensics. Walk to the beige terminal and use **F** or the touch action. Type a name or number and press Enter, or select an available row. File each result. Have a coffee and take Joey’s print report to unlock Rakov. If you close his card the report is on the desk. Inspect the local board, ring Rosie about the photo and take Mark’s statement in Interview 2. Run his history. Leave through the CID door to save the handoff to Chapter Three. Prahran is the next build.
+Hand the hammer to Forensics. Walk to the beige terminal and use **F** or the touch action. Type a name or number and press Enter, or select an available row. File each result. Have a coffee and take Joey’s print report to unlock Rakov. If you close his card the report is on the desk. Inspect the local board, ring Rosie about the photo and take Mark’s statement in Interview 2. Run his history. Leave through the CID door to save the handoff to Chapter Three.
 
 **E** or **Next lead** walks to the suggested stop. **F** or **Stop** interrupts walking. **N** opens the file. Joey volunteers the two updates. The station loads separately, with illustrated views if WebGL 2 is unavailable. The room, furniture, props, Moretti and Mark use live geometry. The terminal switches to an accessible HTML enquiry screen for close work.
 
 The [Port Phillip Heritage Review](https://www.portphillip.vic.gov.au/media/f4rjmw2n/pphr-v30-volume-3-c-e-part-1.pdf#page=117) informed the Chapel Street setting. The CID floor plan, terminal records and dialogue are fictional. The street backdrop, board photographs and Mark’s portrait are new interpretations for the game. The Mark rig and Rakov reference come from the archive. The Prince of Wales, Luna Park, Palais and Beaconsfield Parade appear on the local board.
 
+## Chapter Three · Rakov
+
+Continue from Chapter Two or the title screen. For a direct visit use `/?chapter=3`. The preview supplies earlier evidence if needed and leaves unfinished campaigns alone. Replaying a completed chase also leaves the campaign save intact.
+
+Step out on Regent Street. Approach Rakov and follow him through the passage and across the yard. Use **E**, **F**, a click or the touch action for a guided run. Steer to take over, or use the action again to stop or resume. **N** opens the file. Reach the low section of the fence and look into the empty lane. Joey’s call waits while the game is paused. Answer Joey to go straight to Interview Room 1. There’s no time limit. The arrest is a checkpoint within the chapter.
+
+Present the hammer and the injury. Press Rakov on what he saw when he arrived and why he wanted the diary. Choose a photograph by thumbnail or number, then tap the top print or press **F** to turn it over. Work through all five in any order. Ask for a name, confirm the publican, file the statement and answer Joey to end Chapter Three. The next chapter is Mahoney’s. Use numbered choices, Tab and Enter or touch. The case file includes Rakov’s answers. The campaign saves each answer and each turned photo. Existing scene IDs remain unchanged. Scenes 3 and 4 make up Chapter Three. For an interview-only walkthrough use `/?chapter=3&scene=interview`. If an interview is already active, this resumes it.
+
+The fictional cottage, neighbouring garages and paving use original generated textures. The sedan returns from Grey Street. Victor uses his repacked rig and a distance-driven running and vaulting animation. Illustrated mode uses five views captured from this set. The radio exchange uses text cards pending voice production. The seated interview uses a new dialogue portrait based on Rakov’s record. The evidence photographs sit on a 3D table with a static fallback.
+
 ## Run locally
 
-Use Node 24 and npm. Run `npm ci`, then `npm run dev`. The app root is `game/`. Run `npm test` for game logic and `npm run build` for the production bundle in `dist/`. Run `npm run test:browser` against that bundle with Playwright Chromium installed or `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` set to a Chromium executable. Run `npm run test:browser:station` for the second chapter. The browser tests use desktop, phone and tablet viewports, including a WebGL fallback. Real device results are outstanding.
+Use Node 24 and npm. Run `npm ci`, then `npm run dev`. The app root is `game/`. Run `npm test` for game logic and `npm run build` for the production bundle in `dist/`. Run `npm run test:browser` against that bundle with Playwright Chromium installed or `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` set to a Chromium executable. Run `npm run test:browser:station` for the second chapter and `npm run test:browser:prahran` for the third. The browser tests use desktop, phone and tablet viewports, including a WebGL fallback. Real device results are outstanding.
 
 ## Recovery and provenance
 

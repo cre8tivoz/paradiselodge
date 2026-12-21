@@ -1,0 +1,136 @@
+import './room.css'
+import { photoPile } from './pile.ts'
+import { btn } from '../options.ts'
+import {
+  questions,
+  exhibit,
+  isPrint,
+  type Topic,
+  type record,
+} from './record.ts'
+
+export async function interviewRoom(
+  log: ReturnType<typeof record>,
+  end: () => void,
+) {
+  const stage = document.getElementById('stage')!
+  const panel = document.createElement('section')
+  panel.id = 'exchange'
+  panel.setAttribute('aria-live', 'polite')
+  document.getElementById('game')!.append(panel)
+  const portrait = document.getElementById('room') as HTMLImageElement
+  portrait.src = '/cid/victor.webp'
+  portrait.alt = 'Victor Rakov sits across the table, arms folded.'
+  const photo = document.createElement('img')
+  photo.id = 'still-photo'
+  photo.hidden = true
+  stage.prepend(photo)
+  let table: Awaited<ReturnType<typeof import('./table.ts').evidenceTable>>
+  let selected: Topic | undefined
+  function illustrated() {
+    table = undefined
+    if (selected) photo.hidden = false
+  }
+  try {
+    const { evidenceTable } = await import('./table.ts')
+    table = await evidenceTable(stage, illustrated)
+  } catch {
+    illustrated()
+  }
+  await portrait.decode().catch(() => {})
+  function focus() {
+    if (!panel.closest('[inert]'))
+      panel
+        .querySelector<HTMLButtonElement>('button:not([inert])')
+        ?.focus({ preventScroll: true })
+  }
+  function dialogue() {
+    selected = undefined
+    photo.hidden = true
+    const [key] = log.choices
+    stage.classList.toggle('presenting', isPrint(key))
+    if (isPrint(key)) {
+      if (!panel.classList.contains('pile')) table?.desk()
+      photoPile(panel, log.choices.filter(isPrint), (print) => {
+        if (log.ask(print)) dialogue()
+      })
+      return
+    }
+    panel.classList.remove('pile')
+    table?.hide()
+    const last = log.notes.at(-1)
+    if (!key) {
+      portrait.src = '/art/moretti.webp'
+      portrait.alt = 'Constable Joey Moretti'
+      document.querySelector('#loc h2')!.textContent = 'St Kilda CID'
+      document.querySelector('#loc .small')!.textContent = '27 February 1994'
+      panel.innerHTML =
+        '<div class="small">Constable Joey Moretti</div><p>“' +
+        questions.filed[1] +
+        '”</p>' +
+        btn(1, 'Well, I guess today’s a nice day for the pub after all.', 'pub')
+    } else {
+      const line = !last
+        ? 'That young bloke of yours. How’d he know I was coming over the fence?'
+        : isPrint(last)
+          ? 'Oh, for fuck’s sake. I’ll tell you. But if you tell ’em I snitched, I’m done for.'
+          : questions[last][1]
+      const response =
+        key === 'hammer'
+          ? btn(1, 'Show him the hammer', 'show-hammer')
+          : key === 'temple'
+            ? btn(1, 'Show him the bruise on Crystal’s temple', 'show-temple')
+            : btn(1, questions[key][0], 'ask-' + key)
+      panel.innerHTML =
+        '<div class="small">Victor Rakov</div><p>“' + line + '”</p>' + response
+    }
+    focus()
+  }
+  function show(key: 'hammer' | 'temple') {
+    const clue = exhibit(key)!
+    selected = key
+    stage.classList.add('presenting')
+    photo.src = clue.image
+    photo.alt = clue.alt
+    photo.hidden = !!table
+    if (table) table.show(key).catch(illustrated)
+    panel.innerHTML =
+      '<div class="small">' +
+      clue.label +
+      ' &nbsp; / &nbsp; Detective Miller</div>' +
+      btn(1, questions[key][0], 'ask-' + key)
+    focus()
+  }
+  panel.onclick = (e) => {
+    const action = (e.target as Element).closest('button')?.dataset.action
+    if (!action) return
+    if (action === 'pub') {
+      if (log.finish()) end()
+      return
+    }
+    const [verb, t] = action.split('-') as [string, Topic]
+    if (!log.choices.includes(t)) return
+    if (verb === 'show' && (t === 'hammer' || t === 'temple')) show(t)
+    else if (verb === 'ask' && log.ask(t)) dialogue()
+  }
+  dialogue()
+  return (key: string) => {
+    if (key === 'Escape' && selected) {
+      dialogue()
+      return true
+    }
+    const advance = key === 'f' || key === 'e'
+    const n = advance ? 1 : Number(key)
+    if (n >= 1 && n <= 5) {
+      if (panel.classList.contains('pile')) {
+        const selector = advance
+          ? '.print:not([inert])'
+          : '[data-number="' + n + '"]'
+        panel.querySelector<HTMLButtonElement>(selector)?.click()
+      } else
+        panel.querySelectorAll<HTMLButtonElement>('.option')[n - 1]?.click()
+      return true
+    }
+    return false
+  }
+}

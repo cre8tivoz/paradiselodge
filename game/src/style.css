@@ -1224,6 +1224,7 @@ kbd {
     max-width: 92%;
   }
 }
+#prahran,
 #station {
   background: var(--ochre);
   color: #211611;
@@ -1232,9 +1233,11 @@ kbd {
   margin: 0 auto 0.4em;
   display: block;
 }
+#prahran[hidden],
 #station[hidden] {
   display: none;
 }
+#prahran:not([hidden]) + #station,
 #station:not([hidden]) + #enter {
   background: #16130eda;
   color: var(--cream);

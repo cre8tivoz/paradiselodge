@@ -1,0 +1,54 @@
+.prahran #title {
+  background-size: cover;
+  background-image:
+    linear-gradient(90deg, #0a0806de, #120d0744 80%), url(/prahran/cottage.webp);
+}
+.prahran.static-cid #pad,
+.empty-lane #tips,
+.empty-lane #actions,
+.empty-lane #touchtools,
+.empty-lane #touchwords {
+  display: none;
+}
+.prahran #touchAct {
+  min-width: 5.5em;
+}
+@media (max-aspect-ratio: 1/1) {
+  .prahran #title:before {
+    background: linear-gradient(
+      #090706e0,
+      transparent 42%,
+      transparent 62%,
+      #090706e0
+    );
+  }
+  .prahran #title {
+    background-image: url(/prahran/cottage.webp);
+    background-position: 93% center;
+  }
+}
+/* The camera stays with Miller as the call comes in. */
+.prahran #modal.conversation {
+  background: linear-gradient(0deg, #0d0906 0%, #150d08e5 24%, #0b060222 91%);
+}
+.prahran #modal.conversation:before {
+  display: none;
+}
+.prahran #modal.conversation .interview {
+  width: min(94%, 640px);
+  margin: auto auto 3vh;
+  background: transparent;
+}
+.prahran .interview:before {
+  content: '';
+  display: block;
+  height: clamp(56px, 12vh, 108px);
+  aspect-ratio: 1;
+  background: url(/art/moretti.webp) 49% 19% / 300% auto;
+  margin: 0 auto 1em;
+  border: 1px solid #e6c18e;
+  border-radius: 50%;
+}
+.empty-lane:has(#modal:not([hidden])) #game > :not(#stage) {
+  visibility: hidden;
+}

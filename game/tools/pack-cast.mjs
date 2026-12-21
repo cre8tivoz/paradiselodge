@@ -1,7 +1,7 @@
 // Repack only the rig and colour maps used by the chapter. No runtime archive imports.
 import fs from 'node:fs'
 import { gzipSync } from 'node:zlib'
-for (const id of ['moretti', 'rosie-rigged', 'mark']) {
+for (const id of ['moretti', 'rosie-rigged', 'mark', 'victor']) {
   const src = fs.readFileSync('archive/v1/public/models/' + id + '.glb')
   const end = 20 + src.readUInt32LE(12),
     gltf = JSON.parse(src.subarray(20, end))
