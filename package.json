@@ -10,7 +10,8 @@
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:browser:station": "node tests/station-browser.mjs",
-    "test:browser:prahran": "node tests/prahran-browser.mjs"
+    "test:browser:prahran": "node tests/prahran-browser.mjs",
+    "test:browser:pub": "node tests/pub-browser.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.180.0",

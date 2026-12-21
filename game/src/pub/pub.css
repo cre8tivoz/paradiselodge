@@ -1,0 +1,232 @@
+.pub #title {
+  background: url(/pub/04.webp) center/cover;
+}
+.pub #title:before {
+  background:
+    linear-gradient(90deg, #0b0604ed, #0d0805a3 37%, transparent 68%),
+    linear-gradient(0deg, #070402a6, transparent 34%);
+}
+.pub #title h1 {
+  font-size: clamp(46px, 6.7vw, 119px);
+  text-transform: none;
+}
+.pub.static-cid #pad {
+  display: none;
+}
+.pub #touchAct {
+  min-width: 6.5em;
+}
+.pub #modal.scene {
+  background: #090605;
+  padding: 0;
+  display: block;
+  overflow: hidden;
+  backdrop-filter: none;
+}
+.scene .backdrop,
+.scene:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  object-fit: cover;
+  object-position: 50% 32%;
+}
+.scene:after {
+  content: '';
+  background:
+    linear-gradient(0deg, #080502fd 0%, #100703db 17%, transparent 61%),
+    radial-gradient(ellipse at 50% 45%, transparent 52%, #130a0433);
+}
+.scene .dialogue {
+  position: absolute;
+  bottom: max(3.5vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(91%, 650px);
+  max-height: 85%;
+  overflow-y: auto;
+  text-align: center;
+  text-shadow:
+    0 1px 9px black,
+    0 2px 5px black;
+  z-index: 1;
+  padding: 6px;
+}
+.scene .context {
+  font: italic clamp(16px, 1.5vw, 25px) Book;
+  margin-bottom: 12px;
+}
+.scene .dialogue p {
+  font: clamp(24px, 2.1vw, 36px)/1.1 Book;
+  text-wrap: balance;
+  margin: 0.4em auto 0.7em;
+}
+.scene .option {
+  margin: 0.4em auto;
+  background: #16100be8;
+}
+.scene .option:is(:hover, :focus-visible) {
+  background: #412c1af0;
+}
+.scene.exhibit-view .backdrop {
+  object-fit: contain;
+  top: 4%;
+  height: 62%;
+  max-width: 88%;
+  margin: 0 auto;
+}
+.scene.exhibit-view .context {
+  color: var(--ochre);
+}
+.scene.ken .backdrop {
+  height: 94%;
+  mask-image: linear-gradient(black 60%, transparent);
+}
+.scene.ken:after {
+  background: linear-gradient(
+    0deg,
+    #080502 10%,
+    #0d0704ba 37%,
+    transparent 61%
+  );
+}
+.scene.custody .backdrop {
+  object-fit: contain;
+}
+.scene.custody .dialogue {
+  width: min(265px, 90%);
+}
+.scene.custody .option {
+  font-size: 14px;
+}
+.scene.final .sheet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  text-align: center;
+  width: min(90%, 470px);
+}
+.scene.final .backdrop {
+  object-fit: contain;
+}
+.scene.final:after {
+  background: #060402;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene.custody .dialogue {
+    animation: fade-in 1s 3.25s both;
+  }
+  .scene.final .backdrop {
+    animation: pull-back 6s ease-out both;
+  }
+  .scene.final:after {
+    animation: fade-in 2s 4s both;
+  }
+  .scene.final .sheet {
+    animation: fade-in 1.6s 5.6s both;
+  }
+  .scene.custody .backdrop,
+  .scene.grey .backdrop,
+  .scene.evening .backdrop {
+    animation: fade-in 0.45s both;
+  }
+}
+@keyframes pull-back {
+  from {
+    transform: scale(1.25);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .pub #title:before {
+    background: linear-gradient(0deg, #090706f8, transparent 48%, #090706cf);
+  }
+  .pub #title h1 {
+    font-size: 14vw;
+  }
+  .pub #title {
+    background-position: 41% center;
+  }
+  .scene .backdrop,
+  .scene.ken .backdrop {
+    height: 70%;
+    object-position: 50% 30%;
+    mask-image: linear-gradient(black 70%, transparent);
+  }
+  .scene.fight .backdrop {
+    object-position: 88% center;
+  }
+  .scene.toast .backdrop,
+  .scene.final .backdrop,
+  .scene.custody .backdrop {
+    object-fit: contain;
+    mask: none;
+  }
+  .scene.toast .backdrop {
+    height: min(44%, 73vw);
+    top: 8%;
+    object-fit: cover;
+    mask-image: linear-gradient(black 88%, transparent);
+  }
+  .scene.toast:after,
+  .scene.custody:after {
+    background: transparent;
+  }
+  .scene.toast .dialogue {
+    bottom: max(env(safe-area-inset-bottom), 4vh);
+  }
+  .scene.final .backdrop {
+    height: 100%;
+  }
+  .scene .dialogue p {
+    font-size: clamp(20px, 2.9vh, 26px);
+  }
+  .scene .option {
+    min-height: 44px;
+    padding: 0.53em 0.85em;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .scene:not(.toast, .final, .custody) .backdrop {
+    width: 67%;
+    height: 100%;
+    mask-image: linear-gradient(90deg, black 60%, transparent);
+  }
+  .scene.fight .backdrop {
+    object-position: 93% center;
+  }
+  .scene .dialogue {
+    width: 44%;
+    left: auto;
+    right: 2%;
+    bottom: 4%;
+    max-height: 92%;
+    transform: none;
+  }
+  .scene .dialogue p {
+    font: 16px/1.27 Sans;
+    margin: 0.4em auto;
+  }
+  .scene .dialogue .option {
+    font-size: 14px;
+    min-height: 44px;
+    margin: 0.25em 0;
+    padding: 0.4em 0.7em;
+  }
+  .scene.toast .backdrop {
+    width: 56%;
+    object-fit: contain;
+  }
+  .scene.toast:after {
+    background: none;
+  }
+  .scene.custody .dialogue {
+    width: 28%;
+  }
+}

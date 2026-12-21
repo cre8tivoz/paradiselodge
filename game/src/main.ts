@@ -685,6 +685,9 @@ function unlockStation() {
   el('enter').firstChild!.textContent = 'Replay Chapter One '
   el('station').hidden = false
   const completed = save.read()?.completed
+  el('mahoneys').hidden = !completed?.includes('scene4')
+  if (completed?.includes('scene5'))
+    el('mahoneys').textContent = 'Replay Chapter Four'
   el('prahran').hidden = !completed?.includes('scene2')
   if (completed?.includes('scene4'))
     el('prahran').textContent = 'Replay Chapter Three'
@@ -927,6 +930,7 @@ function pauseGame() {
 }
 const actions: Record<string, () => void> = {
   start,
+  mahoneys: () => location.assign('?chapter=4'),
   prahran: () =>
     location.assign(
       save.read()?.current === 'scene4'
@@ -995,7 +999,8 @@ window.onkeydown = (e) => {
       e.key === 'Enter' &&
       !el('enter').hidden &&
       document.activeElement !== el('station') &&
-      document.activeElement !== el('prahran')
+      document.activeElement !== el('prahran') &&
+      document.activeElement !== el('mahoneys')
     ) {
       e.preventDefault()
       start()

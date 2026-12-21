@@ -34,9 +34,17 @@ Present the hammer and the injury. Press Rakov on what he saw when he arrived an
 
 The fictional cottage, neighbouring garages and paving use original generated textures. The sedan returns from Grey Street. Victor uses his repacked rig and a distance-driven running and vaulting animation. Illustrated mode uses five views captured from this set. The radio exchange uses text cards pending voice production. The seated interview uses a new dialogue portrait based on Rakov’s record. The evidence photographs sit on a 3D table with a static fallback.
 
+## Chapter Four · Mahoney’s
+
+Continue from Joey’s offer to bring the car round or open `/?chapter=4`. The direct link resumes an active Chapter Four, previews without overwriting an earlier save and replays without changing a completed case.
+
+Walk in from the street. Press **F** or **E**, click or tap **Approach** for guided walking. Use the same control to stop, or take over with WASD or the stick. Use arrows or drag to look around. Open **N** for the file. At the bar put the diary, lighter and Rakov’s statement to Stewart in any order. Use numbers, Tab and Enter or touch. Ask for his office. Moretti takes the fight while Miller crosses the room to arrest Stewart. There is no timer.
+
+The pub is a live 3D set. The counter, stools, lights, pool table and Stewart are geometry. The seated regulars and pool players are photographic scenery. Dialogue, arrest and the return to Grey Street and Mahoney’s use stills. The cell door uses a short video with a synthesised catch and a still fallback. Reduced motion keeps the final wide shot on screen until the player advances. Voices are deferred. The old publican model can be repacked with `node game/tools/pack-cast.mjs stewart`.
+
 ## Run locally
 
-Use Node 24 and npm. Run `npm ci`, then `npm run dev`. The app root is `game/`. Run `npm test` for game logic and `npm run build` for the production bundle in `dist/`. Run `npm run test:browser` against that bundle with Playwright Chromium installed or `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` set to a Chromium executable. Run `npm run test:browser:station` for the second chapter and `npm run test:browser:prahran` for the third. The browser tests use desktop, phone and tablet viewports, including a WebGL fallback. Real device results are outstanding.
+Use Node 24 and npm. Run `npm ci`, then `npm run dev`. The app root is `game/`. Run `npm test` for game logic and `npm run build` for the production bundle in `dist/`. Run `npm run test:browser` against that bundle with Playwright Chromium installed or `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` set to a Chromium executable. Run `npm run test:browser:station` for the second chapter, `npm run test:browser:prahran` for the third and `npm run test:browser:pub` for Chapter Four and the epilogue. The browser tests use desktop, phone and tablet viewports, including a WebGL fallback. Real device results are outstanding.
 
 ## Recovery and provenance
 

@@ -245,7 +245,8 @@ function endChapter() {
   panel(
     'ending',
     '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>End of Chapter Three</h2><p>Next · Mahoney’s</p>' +
-      btn(1, 'Return to title', 'title') +
+      btn(1, 'Continue to Mahoney’s', 'mahoneys') +
+      btn(2, 'Return to title', 'title') +
       '</div>',
   )
 }
@@ -274,6 +275,7 @@ const actions: Record<string, () => void> = {
       btn(1, 'Nice work, Joey. Bring him in.', 'finish'),
     ),
   finish,
+  mahoneys: () => location.assign('?chapter=4'),
   title: () => location.assign(location.pathname),
 }
 document.addEventListener('click', (e) => {
