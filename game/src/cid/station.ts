@@ -428,7 +428,7 @@ const actions: Record<string, () => void> = {
   rosie: () =>
     say(
       'Rosie Lodge  ·  By telephone',
-      'Ponytail? Black shirt? That’s Mark. They used to go together. He works the door at the Espy. I’ll tell him you want a word.',
+      'Ponytail? Black shirt? That’s Mark. They used to go together. I’ll tell him you want a word.',
       done.has('identified') ? resume : btn(1, 'File Mark’s name', 'identify'),
       'rosie',
     ),
@@ -436,7 +436,7 @@ const actions: Record<string, () => void> = {
     chapter.file('identified')
     card(
       'A little later',
-      'Mark’s come in from the Espy. He’s waiting in Interview 2.',
+      'Mark’s here. He’s waiting in Interview 2.',
       btn(1, 'Walk to Interview 2', 'witness') +
         btn(2, 'Stay at the desk', 'dismiss'),
     )

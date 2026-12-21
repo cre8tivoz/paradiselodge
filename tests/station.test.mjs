@@ -6,6 +6,7 @@ import {
   lookup,
   order,
   records,
+  tasks,
 } from '../game/src/cid/progress.ts'
 import {
   open,
@@ -98,4 +99,10 @@ test('Guided walking reaches every station from each stop without crossing furni
   assert(!visible(spawn, 'guest'))
   assert(!open({ x: 0, z: -2 }))
   assert(!open({ x: 2.17, z: 2 }))
+})
+
+test('Mark gives his occupation in person', () => {
+  assert.doesNotMatch(tasks.identified[2], /Espy|bouncer|the door/i)
+  assert.match(tasks.statement[2], /work the door at the Espy/i)
+  assert.doesNotMatch(records.mark.join(' '), /Espy|bouncer|the door/i)
 })

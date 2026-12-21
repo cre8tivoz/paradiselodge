@@ -52,7 +52,9 @@ const file = new CaseFile(),
   dialogue = new DialogueRunner()
 const replay = new Save('paradise-lodge.v2.replay')
 const replaying = () => save.read()?.completed.includes('scene1') ?? false
-for (const id of save.read()?.evidence ?? []) file.file(id, 'prior_save')
+if (!replaying()) {
+  for (const id of save.read()?.evidence ?? []) file.file(id, 'prior_save')
+}
 const bedImage = '/room/bed-wide.webp'
 const dresserImage = room.getAttribute('src')!
 const dresserAlt = room.alt

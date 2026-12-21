@@ -73,17 +73,17 @@ export const tasks = {
   identified: [
     'phone',
     'Ring Rosie about the man in the photograph.',
-    'Rosie identifies Crystal’s ex, Mark. He works the door at the Espy.',
+    'Rosie recognises the man in the photograph. Mark, Crystal’s ex.',
   ],
   statement: [
     'guest',
     'Take Mark’s statement in Interview 2.',
-    'Mark confirms Tuesday at three. He left for the Espy at seven. Crystal stayed at Mahoney’s. His Tuesday shift says nothing about Friday night.',
+    'Mark confirms Tuesday at three. He left at seven to work the door at the Espy. Crystal stayed at Mahoney’s. His Tuesday shift says nothing about Friday night.',
   ],
   mark: [
     'desk',
     'Check Mark’s history using his statement.',
-    'Mark • no criminal record. His work as a bouncer comes from his statement.',
+    'Mark • no criminal record found.',
   ],
 } as const
 export type Task = keyof typeof tasks
