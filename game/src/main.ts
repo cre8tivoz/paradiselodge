@@ -686,8 +686,10 @@ function unlockStation() {
   el('station').hidden = false
   const completed = save.read()?.completed
   el('prahran').hidden = !completed?.includes('scene2')
-  if (completed?.includes('scene3'))
+  if (completed?.includes('scene4'))
     el('prahran').textContent = 'Replay Chapter Three'
+  else if (completed?.includes('scene3'))
+    el('prahran').textContent = 'Resume Interview Room 1'
   el('station').textContent = completed?.includes('scene2')
     ? 'Replay Chapter Two'
     : 'Continue to Chapter Two'
@@ -925,7 +927,12 @@ function pauseGame() {
 }
 const actions: Record<string, () => void> = {
   start,
-  prahran: () => location.assign('?chapter=3'),
+  prahran: () =>
+    location.assign(
+      save.read()?.current === 'scene4'
+        ? '?chapter=3&scene=interview'
+        : '?chapter=3',
+    ),
   station: () => location.assign('?chapter=2'),
   finish,
   farewell: finalWord,

@@ -491,7 +491,7 @@ const actions: Record<string, () => void> = {
     if (!chapter.finish()) return
     panel(
       'ending',
-      '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>End of Chapter Two</h2><p>Next · Rakov’s place</p>' +
+      '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>End of Chapter Two</h2><p>Next · Rakov</p>' +
         btn(1, 'Continue to Chapter Three', 'prahran') +
         btn(2, 'Return to title', 'title') +
         '</div>',

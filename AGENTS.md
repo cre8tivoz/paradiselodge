@@ -20,14 +20,16 @@ Saturday afternoon, 26 February. Hand the hammer to Forensics. Joey interrupts t
 
 Miller must file three person enquiries on the terminal. Crystal Beckham has a history of drug use. The prints unlock Rakov’s record and Prahran address. The man in the framed photo has to be identified first. Mark is Crystal’s ex and the M in her diary. He works the door at the Espy and has no criminal record. His occupation comes from the interview. Keep Tuesday’s lunch at three at Mahoney’s, his departure at seven and Crystal staying on. Separately, Mark says he was on the door at the Espy on Friday night. This is his account. The bar staff have yet to confirm it. Crystal was due to fly out on 6 April. Leave the destination open. Mahoney’s is fictional and near the Espy.
 
-## Chapter Three · Rakov’s place
+## Chapter Three · Rakov
 
-Miller steps out of the car at 14 Regent Street, Prahran. Follow Rakov down the side passage and round the back. He clears the fence. Hold on the empty lane through Graham’s eyes before Joey radios in. Joe caught him coming over the other side. No countdown, failure or forced restart. Keep the arrest off camera. Return to CID with Rakov in custody and the existing case file intact. Save the interview for Chapter Four.
+Miller steps out of the car at 14 Regent Street, Prahran. Follow Rakov down the side passage and round the back. He clears the fence. Hold on the empty lane through Graham’s eyes before Joey radios in. Joe caught him coming over the other side. No countdown, failure or forced restart. Keep the arrest off camera. Return to CID with Rakov in custody and the existing case file intact. Go straight into Interview Room 1 after “Nice work, Joey. Bring him in.” No chapter break at the fence. Keep the existing scene3 and scene4 save boundaries inside Chapter Three.
+
+**Interview Room 1.** Rakov’s prints are on his own hammer. Who swung it? Use the injury, tie, syringe and upright photograph. Rakov staged the overdose and missed the diary downstairs. He names Kenneth Stewart, the publican at Mahoney’s. Keep the murder location and transport unresolved.
+End Chapter Three when Graham files the statement.
 
 ## Remaining story · locked outline
 
-- **Four, Interview Room 1.** Rakov’s prints are on his own hammer. Who swung it? Use the injury, tie, syringe and upright photograph. Rakov staged the overdose and missed the diary downstairs. He names Kenneth Stewart, the publican at Mahoney’s. Keep the murder location and transport unresolved.
-- **Five, Mahoney’s.** On 27 February, Joey handles the bar fight. Miller walks through and arrests Stewart for Crystal’s murder. Fade to black. Fade up on Stewart in custody. Slide the cell bars across his face, hear the lock catch and fade out.
+- **Four, Mahoney’s.** On 27 February, Joey handles the bar fight. Miller walks through and arrests Stewart for Crystal’s murder. Fade to black. Fade up on Stewart in custody. Slide the cell bars across his face, hear the lock catch and fade out.
 - **Epilogue, some days later.** Graham alone with Rosie on the Lodge steps. The tox screen came back clean. Rosie knew. She thanks Graham, has work to do in 1A and sends him off to the pub. Use cards and keep Miller in first person.
 - **Last shot.** Someone else is serving at Mahoney’s. Reveal Graham’s face and speaking voice for the first time over a beer with Joe off duty. Graham remembers Crystal. St Kilda eats people for breakfast. Joey’s learnt to read between the lines and be grubbier himself. He raises his glass. “To Crystal.” Pull back on the pair and fade out. Keep voice production for later.
 

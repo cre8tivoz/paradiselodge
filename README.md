@@ -24,13 +24,15 @@ Hand the hammer to Forensics. Walk to the beige terminal and use **F** or the to
 
 The [Port Phillip Heritage Review](https://www.portphillip.vic.gov.au/media/f4rjmw2n/pphr-v30-volume-3-c-e-part-1.pdf#page=117) informed the Chapel Street setting. The CID floor plan, terminal records and dialogue are fictional. The street backdrop, board photographs and Mark’s portrait are new interpretations for the game. The Mark rig and Rakov reference come from the archive. The Prince of Wales, Luna Park, Palais and Beaconsfield Parade appear on the local board.
 
-## Chapter Three · Rakov’s place
+## Chapter Three · Rakov
 
 Continue from Chapter Two or the title screen. For a direct visit use `/?chapter=3`. The preview supplies earlier evidence if needed and leaves unfinished campaigns alone. Replaying a completed chase also leaves the campaign save intact.
 
-Step out on Regent Street. Approach Rakov and follow him through the passage and across the yard. Use **E**, **F**, a click or the touch action for a guided run. Steer to take over, or use the action again to stop or resume. **N** opens the file. Reach the low section of the fence and look into the empty lane. Joey’s call waits while the game is paused. Answer him to finish the chapter and save the handoff to Interview Room 1. There’s no time limit. Chapter Four is still to come.
+Step out on Regent Street. Approach Rakov and follow him through the passage and across the yard. Use **E**, **F**, a click or the touch action for a guided run. Steer to take over, or use the action again to stop or resume. **N** opens the file. Reach the low section of the fence and look into the empty lane. Joey’s call waits while the game is paused. Answer Joey to go straight to Interview Room 1. There’s no time limit. The arrest is a checkpoint within the chapter.
 
-The fictional cottage, neighbouring garages and paving use original generated textures. The sedan returns from Grey Street. Victor uses his repacked rig and a distance-driven running and vaulting animation. Illustrated mode uses five views captured from this set. The radio exchange uses text cards pending voice production.
+In the interview, present the hammer and the injury. Choose the order of the tie, syringe and framed photograph. Put the staging to Rakov, ask about the drawer and show him the diary page. File the statement to end Chapter Three. The next chapter is Mahoney’s. Use numbered choices, Tab and Enter or touch. The case file includes Rakov’s answers. The campaign saves after each answer and resumes at the table. Existing scene IDs remain unchanged. Scenes 3 and 4 make up Chapter Three. For an interview-only walkthrough use `/?chapter=3&scene=interview`. If an interview is already active, this resumes it.
+
+The fictional cottage, neighbouring garages and paving use original generated textures. The sedan returns from Grey Street. Victor uses his repacked rig and a distance-driven running and vaulting animation. Illustrated mode uses five views captured from this set. The radio exchange uses text cards pending voice production. The seated interview uses a new dialogue portrait based on Rakov’s record. The evidence photographs sit on a 3D table with a static fallback.
 
 ## Run locally
 

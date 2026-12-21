@@ -1,0 +1,145 @@
+.questioning #focusbar,
+.questioning #tips,
+.questioning #touchtools,
+.questioning #aside,
+.questioning #aim {
+  display: none;
+}
+.questioning #room,
+.questioning #evidence-table {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  mask: none;
+}
+.questioning #stage.presenting {
+  background: url(/room/timber-dark.jpg) center/cover;
+}
+.questioning .presenting #room {
+  display: none;
+}
+.questioning #still-photo {
+  position: absolute;
+  top: 43%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-3deg);
+  max-width: 86%;
+  max-height: 45%;
+  border: 8px solid #efe1cc;
+  box-shadow: 0 8px 24px #000a;
+}
+.questioning .shade {
+  background: linear-gradient(
+    0deg,
+    #070402 0%,
+    #100a05dc 20%,
+    transparent 59%,
+    transparent 77%,
+    #070402a6
+  );
+  pointer-events: none;
+}
+.questioning #loc h2 {
+  font-size: clamp(24px, 3.4vw, 52px);
+}
+.questioning #exchange {
+  position: absolute;
+  bottom: max(3.2vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(91%, 670px);
+  max-height: 70%;
+  padding: 5px;
+  overflow: auto;
+  touch-action: pan-y;
+  text-align: center;
+  text-shadow: 0 1px 8px #000;
+}
+#exchange .option {
+  margin: 0.45em 0;
+}
+#exchange p {
+  font: clamp(23px, 2.2vw, 36px)/1.16 Book;
+  margin: 0.38em auto 0.73em;
+  text-wrap: balance;
+}
+.questioning #game {
+  animation: fade-in 0.52s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .questioning #game {
+    animation: none;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .questioning #room {
+    height: 79%;
+    mask-image: linear-gradient(#000 60%, transparent);
+  }
+  .questioning #exchange {
+    bottom: max(2.3vh, env(safe-area-inset-bottom));
+  }
+  .questioning #loc .small {
+    font-size: 10px;
+  }
+  .questioning #tools {
+    gap: 6px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .questioning #room {
+    width: 65%;
+    object-position: 50% 32%;
+    mask-image: linear-gradient(90deg, #000 61%, transparent);
+  }
+  .questioning #stage:not(.presenting) ~ #exchange {
+    left: auto;
+    right: 3%;
+    transform: none;
+    width: 45%;
+    max-height: 77%;
+  }
+  .questioning #exchange p {
+    font: 17px/1.27 Sans;
+    margin: 0.35em 0;
+  }
+  .questioning .option {
+    font-size: 14px;
+    min-height: 44px;
+    padding: 0.35em 0.7em;
+    margin: 0.25em 0;
+  }
+  .questioning #tools span,
+  .questioning #loc .small {
+    display: none;
+  }
+  .questioning #top {
+    top: 10px;
+  }
+  .questioning #loc h2 {
+    font-size: 22px;
+  }
+}
+
+.questioning #game {
+  touch-action: pan-y;
+}
+.questioning #loc {
+  position: static;
+  transform: none;
+  text-align: left;
+}
+.questioning #loc .small:after {
+  display: none;
+}
+@media (max-width: 360px) {
+  .questioning #loc h2 {
+    font-size: 21px;
+  }
+  .questioning #loc .small:before {
+    display: none;
+  }
+}

@@ -1,4 +1,9 @@
 if (new URLSearchParams(location.search).get('chapter') === '3') {
+  if (new URLSearchParams(location.search).get('scene') === 'interview') {
+    const title = document.getElementById('title')!
+    title.style.background = '#090706'
+    title.querySelector('article')!.hidden = true
+  }
   document.title = 'The Paradise Lodge • Chapter Three'
   document.getElementById('loading')!.firstChild!.textContent =
     'Loading Chapter Three'

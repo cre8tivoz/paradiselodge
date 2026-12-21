@@ -114,19 +114,59 @@ try {
     await press('#modal [data-action=caught]')
     assert.match(await page.textContent('#modal'), /got him/)
     await press('#modal [data-action=finish]')
+    await page.waitForURL('**/?chapter=3&scene=interview')
+    const choose = (action) => press('#exchange [data-action="' + action + '"]')
+    await page.waitForSelector('#exchange')
+    assert.match(await page.textContent('#exchange'), /young bloke/)
+    await shot('interview')
+    if (!touch) assert.equal((await save()).current, 'scene4')
+    else assert.equal(await save(), null)
+    await choose('show-hammer')
+    await page.waitForSelector(fallback ? '#still-photo' : '#evidence-table')
+    if (process.env.SHOTS) await page.waitForTimeout(500)
+    await shot('hammer')
+    await choose('ask-hammer')
+    await choose('show-temple')
+    await choose('ask-temple')
+    await shot('choice')
+    await choose('show-frame')
+    await choose('back')
+    for (const key of ['needle', 'frame', 'sling']) {
+      await choose('show-' + key)
+      await choose('ask-' + key)
+    }
+    assert.doesNotMatch(await page.textContent('#exchange'), /Stewart/)
+    await choose('ask-staged')
+    await choose('ask-search')
+    if (!touch) {
+      await page.reload()
+      await page.waitForSelector('#exchange')
+      assert.match(await page.textContent('#exchange'), /little book/)
+      await page.keyboard.press('1')
+    } else await choose('show-diary')
+    await choose('ask-diary')
+    await choose('ask-swing')
+    await choose('ask-name')
+    await shot('stewart')
+    await press('#tools [data-action=casefile]')
+    assert.match(await page.textContent('.case'), /Kenneth Stewart/)
+    await press('#modal [data-action=dismiss]')
+    await choose('file')
     await page.getByText('End of Chapter Three').waitFor()
+    assert.match(await page.textContent('#modal'), /Mahoney’s/)
     if (!touch) {
       const data = await save()
-      assert.deepEqual(data.completed, ['scene1', 'scene2', 'scene3'])
-      assert.equal(data.current, 'scene4')
-      assert.deepEqual(data.evidence, [
+      assert.deepEqual(data.completed, ['scene1', 'scene2', 'scene3', 'scene4'])
+      assert.equal(data.current, 'scene5')
+      assert.deepEqual(data.evidence.slice(0, 5), [
         'diary',
         'hammer',
         'cid.statement',
         'cid.victor',
         'prahran.custody',
       ])
-      await page.reload()
+      assert(data.evidence.includes('interview.name'))
+      await page.goto(base + '?chapter=3')
       await page.waitForSelector('#enter')
       assert.match(await page.textContent('#mode'), /Replay/)
       assert.deepEqual(await save(), data)

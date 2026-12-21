@@ -1,5 +1,6 @@
 import '../cid/station.css'
 import './chase.css'
+import { interviewURL, record, questions } from '../interview/record.ts'
 import { btn } from '../options.ts'
 import { Save } from '../core/save.ts'
 import { ALL_EVIDENCE } from '../case/evidence.ts'
@@ -15,6 +16,11 @@ import {
 const el = (id: string) => document.getElementById(id)!
 const save = new Save(),
   source = save.read()
+const atCID =
+  new URLSearchParams(location.search).get('scene') === 'interview' ||
+  (source?.current === 'scene4' && source.completed.includes('scene3'))
+const log = atCID ? record(save) : undefined
+let answer: ((key: string) => boolean) | undefined
 const replay = source?.completed.includes('scene3')
 const campaign = source?.completed.includes('scene2') && !replay
 const clues = ALL_EVIDENCE.filter((e) =>
@@ -128,7 +134,9 @@ const card = (
     '',
     '<div class="sheet">' +
       image +
-      '<div class="small">Prahran &nbsp; / &nbsp; 26 Feb 1994</div><h2>' +
+      '<div class="small">' +
+      (atCID ? 'St Kilda CID' : 'Prahran') +
+      ' &nbsp; / &nbsp; 26 Feb 1994</div><h2>' +
       title +
       '</h2><p>' +
       description +
@@ -157,15 +165,25 @@ function casefile() {
     '<article>' + img + '<div><h3>' + a + '</h3>' + b + '</div></article>'
   panel(
     'dossier',
-    '<div class="case-scroll" role="region" aria-label="Case file" tabindex="0"><section class="case"><header><div class="small">Prahran &nbsp; / &nbsp; Chapter Three</div><h2>Crystal Beckham</h2><div class="small">' +
+    '<div class="case-scroll" role="region" aria-label="Case file" tabindex="0"><section class="case"><header><div class="small">' +
+      (atCID ? 'Interview Room 1' : 'Prahran') +
+      ' &nbsp; / &nbsp; Chapter Three</div><h2>Crystal Beckham</h2><div class="small">' +
       '26 February 1994</div></header>' +
+      (log
+        ? [...log.notes]
+            .reverse()
+            .map((key) => entry('Rakov · Interview', questions[key][2]))
+            .join('')
+        : '') +
       entry(
         '14 Regent Street',
-        stage === 'street'
-          ? 'Victor Rakov. His prints are on the hammer. I want a word with him.'
-          : waiting
-            ? 'Lost him over the back fence.'
-            : 'Rakov took one look at me and bolted. He went round the back.',
+        atCID
+          ? 'Moretti caught Rakov on the other side of the fence.'
+          : stage === 'street'
+            ? 'Victor Rakov. His prints are on the hammer. I want a word with him.'
+            : waiting
+              ? 'Lost him over the back fence.'
+              : 'Rakov took one look at me and bolted. He went round the back.',
       ) +
       '<h2>St Kilda CID</h2>' +
       [...done]
@@ -212,9 +230,12 @@ function finish() {
   ) {
     save.completeScene('scene3', [...current.evidence, 'prahran.custody'])
   }
+  location.replace(interviewURL)
+}
+function endChapter() {
   panel(
     'ending',
-    '<div class="sheet"><div class="small">Back at St Kilda CID</div><h2>End of Chapter Three</h2><p>Next · Interview Room 1</p>' +
+    '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>End of Chapter Three</h2><p>Next · Mahoney’s</p>' +
       btn(1, 'Return to title', 'title') +
       '</div>',
   )
@@ -228,9 +249,11 @@ const actions: Record<string, () => void> = {
   pauseGame: () =>
     card(
       'Paused',
-      live
-        ? 'Follow Rakov round the back. Use WASD or the stick to move. Drag or use the arrows to look. F follows or stops. Take your time.'
-        : 'Use Follow or F to go round the back.',
+      atCID
+        ? 'Choose an exhibit or a question. Use the number keys or tap an option. N opens the case file.'
+        : live
+          ? 'Follow Rakov round the back. Use WASD or the stick to move. Drag or use the arrows to look. F follows or stops. Take your time.'
+          : 'Use Follow or F to go round the back.',
       btn(1, 'Resume', 'dismiss') +
         btn(2, 'Case file', 'casefile') +
         btn(3, 'Return to title', 'title'),
@@ -283,6 +306,15 @@ window.addEventListener('keydown', (e) => {
     }
     return
   }
+  if (
+    atCID &&
+    (e.key === 'Escape' || /^[1-3ef]$/i.test(e.key)) &&
+    !e.repeat &&
+    answer?.(e.key === 'Escape' ? e.key : e.key.toLowerCase())
+  ) {
+    e.preventDefault()
+    return
+  }
   const key: Record<string, string> = {
     KeyE: 'next',
     KeyF: 'act',
@@ -297,6 +329,20 @@ window.addEventListener('keydown', (e) => {
 })
 
 async function load() {
+  if (log) {
+    el('title').style.background = '#090706'
+    document.body.classList.add('questioning')
+    document.title = 'The Paradise Lodge • Chapter Three · Interview Room 1'
+    el('title').querySelector('article')!.hidden = true
+    el('loading').firstChild!.textContent = 'St Kilda CID · Interview Room 1'
+    el('load').firstElementChild!.setAttribute('style', 'width:60%')
+    el('loc').querySelector('.small')!.textContent = 'Chapter Three  /  CID'
+    el('loc').querySelector('h2')!.textContent = 'Interview Room 1'
+    const { interviewRoom } = await import('../interview/room.ts')
+    answer = await interviewRoom(log, endChapter)
+    start()
+    return
+  }
   document.body.classList.add('cid', 'walking', 'prahran')
   el('loc').querySelector('.small')!.textContent = 'Chapter Three  /  Prahran'
   el('tips').innerHTML =
@@ -304,7 +350,7 @@ async function load() {
   el('pad').setAttribute('aria-label', 'Drag to move')
   el('ask').hidden = el('call').hidden = true
   el('aim').classList.add('idle')
-  el('title').querySelector('h1')!.innerHTML = 'Rakov’s<br>place'
+  el('title').querySelector('h1')!.textContent = 'Rakov'
   el('title').querySelector('.the')!.textContent = 'CHAPTER THREE'
   el('title').querySelector('.small')!.textContent =
     'Prahran  ·  26 February 1994'
@@ -328,4 +374,6 @@ async function load() {
   el('loading').hidden = true
   el('enter').hidden = false
 }
-void load()
+void load().catch(() => {
+  el('loading').innerHTML = '<a href="">Retry loading Chapter Three</a>'
+})
