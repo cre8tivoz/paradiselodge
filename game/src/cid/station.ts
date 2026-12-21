@@ -492,10 +492,12 @@ const actions: Record<string, () => void> = {
     panel(
       'ending',
       '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>End of Chapter Two</h2><p>Next · Rakov’s place</p>' +
-        btn(1, 'Return to title', 'title') +
+        btn(1, 'Continue to Chapter Three', 'prahran') +
+        btn(2, 'Return to title', 'title') +
         '</div>',
     )
   },
+  prahran: () => location.assign('?chapter=3'),
   title: back,
 }
 for (const key of checks) {

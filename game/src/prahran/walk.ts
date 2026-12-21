@@ -1,0 +1,350 @@
+import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
+import { buildStreet } from './set.ts'
+import {
+  distance,
+  spawn,
+  gate,
+  route,
+  open,
+  phase,
+  lead,
+  type Point,
+} from './layout.ts'
+const limit = (v: number, n: number) => Math.max(-n, Math.min(v, n))
+export async function chaseView(
+  focus: (where: string, moving: boolean) => void,
+  arrived: () => void,
+  lost: () => void,
+) {
+  const pad = document.getElementById('pad')!
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('webgl2', { alpha: false, antialias: true })
+  if (!context) return
+  const renderer = new WebGLRenderer({ canvas, context, antialias: true })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  const world = await buildStreet()
+  canvas.id = 'walk'
+  canvas.setAttribute(
+    'aria-label',
+    'Prahran. WASD moves, arrows look, E follows Rakov.',
+  )
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.getElementById('stage')!.prepend(canvas)
+  const cam = new PerspectiveCamera(53, 1, 0.035, 50),
+    p = { ...spawn }
+
+  let guide: Point[] | undefined
+  let metres = 0,
+    target = 0,
+    settling = 0,
+    stride = 0,
+    ready = false
+  world.victor(0, 0, 0)
+  let entry = reduced ? 1 : 0
+  let paused = true,
+    request = 0,
+    last = 0,
+    stick = -1,
+    sx = 0,
+    sy = 0
+  let drag: { id: number; x: number; y: number; total: number } | undefined
+  const keys = new Set<string>(),
+    taps = new Set<string>()
+
+  function draw() {
+    const bob = reduced ? 0 : Math.sin(stride * 5) * 0.022
+    // Lift from the kerb beside the car. Any steering input takes priority.
+    const rise = 1 - entry * entry * (3 - 2 * entry)
+    cam.position.set(p.x, 1.61 + bob - rise * 0.37, p.z + rise * 0.58)
+    cam.rotation.set(p.pitch - 0.26 * rise, p.yaw + rise * 2.25, 0, 'YXZ')
+    renderer.render(world.scene, cam)
+    canvas.dataset.position = [p.x, p.z].map((v) => v.toFixed(3)).join(',')
+    canvas.dataset.moving = String(!!guide)
+    canvas.dataset.draws = String(renderer.info.render.calls)
+    focus(ready ? 'lane' : phase(p), !!guide)
+  }
+  function resize() {
+    cam.aspect = innerWidth / innerHeight
+    cam.fov = cam.aspect < 0.8 ? 67 : cam.aspect > 2 ? 52 : 58
+    cam.updateProjectionMatrix()
+    renderer.setDrawingBufferSize(
+      innerWidth,
+      innerHeight,
+      Math.min(
+        devicePixelRatio,
+        1.75,
+        Math.sqrt(
+          (matchMedia('(pointer:coarse)').matches ? 1050000 : 2100000) /
+            (innerWidth * innerHeight),
+        ),
+      ),
+    )
+    draw()
+  }
+  function release() {
+    guide = drag = undefined
+    keys.clear()
+    taps.clear()
+    stick = -1
+    sx = sy = 0
+    pad.style.removeProperty('--dx')
+    pad.style.removeProperty('--dy')
+    cancelAnimationFrame(request)
+    request = 0
+  }
+  function tick(time: number) {
+    request = 0
+    if (paused) return
+    const dt = Math.min(0.085, Math.max(0.009, (time - last) / 1000))
+    last = time
+    entry = Math.min(1, entry + dt / 1.32)
+    const before = { ...p }
+    if (keys.size || taps.size || sx || sy) {
+      entry = 1
+      guide = undefined
+      const held = (k: string) => Number(keys.has(k) || taps.has(k))
+      const side = sx + held('KeyD') - held('KeyA'),
+        f = sy + held('KeyW') - held('KeyS')
+      const d = (dt * 3.52) / Math.max(1, Math.hypot(side, f))
+      const x = p.x + d * (Math.cos(p.yaw) * side - Math.sin(p.yaw) * f)
+      const z = p.z - d * (Math.sin(p.yaw) * side + Math.cos(p.yaw) * f)
+      if (open({ x, z: p.z })) p.x = x
+      if (open({ x: p.x, z })) p.z = z
+      p.yaw += dt * 1.85 * (held('ArrowLeft') - held('ArrowRight'))
+      p.pitch = limit(
+        p.pitch + dt * 1.26 * (held('ArrowUp') - held('ArrowDown')),
+        1.3,
+      )
+      taps.clear()
+    }
+
+    if (guide) {
+      const goal = guide[0]
+      if (goal) {
+        const d = distance(goal, p),
+          step = dt * (p.z > 5.9 ? 2.56 : reduced ? 3.13 : 3.68)
+        if (d <= step) {
+          p.x = goal.x
+          p.z = goal.z
+          guide.shift()
+        } else {
+          p.x += ((goal.x - p.x) * step) / d
+          p.z += ((goal.z - p.z) * step) / d
+        }
+      }
+    }
+    stride += distance(before, p)
+    target = Math.max(target, lead(p))
+    const progress = Math.min(target - metres, dt * 4.44)
+    metres += progress
+    settling = progress > 0 ? 0.36 : Math.max(0, settling - dt)
+    const focusPoint = world.victor(metres, progress > 0 ? 1 : 0, dt)
+    const atFence = distance(p, gate) < 0.59
+    if (guide) {
+      // Keep him in frame at both corners. Once he's over, look into the lane.
+      const tracking =
+        metres < 22.6 &&
+        focusPoint.z < p.z - 0.45 &&
+        distance(p, focusPoint) < 8.4
+      const watch = tracking ? focusPoint : (guide[0] ?? { x: gate.x, z: -20 })
+      const yaw = Math.atan2(p.x - watch.x, p.z - watch.z)
+      const turn = Math.atan2(Math.sin(yaw - p.yaw), Math.cos(yaw - p.yaw))
+      p.yaw += limit(turn, dt * (reduced ? 2.26 : 3.17))
+      const pitch = atFence
+        ? -0.205
+        : tracking && focusPoint.z < -15
+          ? 0.008
+          : -0.109
+      p.pitch += limit(pitch - p.pitch, dt * 0.96)
+      if (
+        !guide.length &&
+        Math.abs(turn) < 0.01 &&
+        Math.abs(p.pitch - pitch) < 0.01
+      )
+        guide = undefined
+    }
+    if (
+      !ready &&
+      atFence &&
+      metres >= 24.99 &&
+      !guide &&
+      Math.cos(p.yaw) > 0.69 &&
+      Math.abs(p.pitch) < 0.63
+    ) {
+      ready = true
+      release()
+      draw()
+      arrived()
+      return
+    }
+    draw()
+    if (
+      entry < 1 ||
+      guide ||
+      keys.size ||
+      sx ||
+      sy ||
+      metres < target ||
+      settling > 0
+    )
+      request = requestAnimationFrame(tick)
+  }
+  function wake() {
+    if (!request && !paused) {
+      last = performance.now()
+      request = requestAnimationFrame(tick)
+    }
+  }
+  const abort = new AbortController(),
+    opts = { signal: abort.signal }
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (ready || paused || e.altKey || e.ctrlKey || e.metaKey) return
+      if (
+        [
+          'KeyW',
+          'KeyA',
+          'KeyS',
+          'KeyD',
+          'ArrowUp',
+          'ArrowDown',
+          'ArrowRight',
+          'ArrowLeft',
+        ].includes(e.code)
+      ) {
+        e.preventDefault()
+        keys.add(e.code)
+        if (!e.repeat) taps.add(e.code)
+        wake()
+      } else if (e.key === 'Home') {
+        release()
+        entry = 1
+        p.pitch = 0
+        draw()
+      }
+    },
+    opts,
+  )
+  window.addEventListener('keyup', (e) => keys.delete(e.code), opts)
+  window.addEventListener(
+    'blur',
+    () => {
+      release()
+      if (!paused) {
+        draw()
+        wake()
+      }
+    },
+    opts,
+  )
+  window.addEventListener('resize', resize, opts)
+  function steer(e: PointerEvent) {
+    const b = pad.getBoundingClientRect(),
+      r = b.width * 0.36
+    const x = (e.clientX - b.left - b.width / 2) / r,
+      y = (e.clientY - b.top - b.height / 2) / r
+    const l = Math.max(1, Math.hypot(x, y))
+    sx = x / l
+    sy = -y / l
+    pad.style.setProperty('--dx', sx * r + 'px')
+    pad.style.setProperty('--dy', -sy * r + 'px')
+    wake()
+  }
+  pad.onpointerdown = (e) => {
+    if (ready || paused || stick !== -1) return
+    e.preventDefault()
+    stick = e.pointerId
+    pad.setPointerCapture(stick)
+    steer(e)
+  }
+  pad.onpointermove = (e) => {
+    if (stick === e.pointerId) steer(e)
+  }
+  pad.onpointercancel =
+    pad.onpointerup =
+    pad.onlostpointercapture =
+      (e: PointerEvent) => {
+        if (stick === e.pointerId) {
+          stick = -1
+          sx = sy = 0
+          pad.style.removeProperty('--dx')
+          pad.style.removeProperty('--dy')
+        }
+      }
+  canvas.onpointerdown = (e) => {
+    if (ready || paused || drag || e.button !== 0) return
+    canvas.setPointerCapture(e.pointerId)
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, total: 0 }
+  }
+  canvas.onpointermove = (e) => {
+    if (drag?.id !== e.pointerId) return
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y
+    drag.x = e.clientX
+    drag.y = e.clientY
+    drag.total += Math.hypot(dx, dy)
+    if (drag.total < 5) return
+    entry = 1
+    guide = undefined
+    const rate =
+      (e.pointerType === 'touch' ? -1.9 : 1.9) /
+      Math.max(390, Math.min(innerWidth, innerHeight))
+    p.yaw += dx * rate
+    p.pitch = limit(p.pitch + dy * rate, 1.3)
+    wake()
+  }
+  canvas.onpointercancel = canvas.onlostpointercapture = () => {
+    drag = undefined
+  }
+  canvas.onpointerup = (e) => {
+    if (drag?.id !== e.pointerId) return
+    const tap = drag.total < 5
+    drag = undefined
+    if (!tap) return
+    follow()
+  }
+  function follow() {
+    if (ready || paused) return
+    entry = 1
+    const stopping = !!guide
+    release()
+    if (!stopping) guide = route(p)
+    draw()
+    wake()
+  }
+  canvas.addEventListener(
+    'webglcontextlost',
+    () => {
+      abort.abort()
+      release()
+      paused = true
+      pad.onpointerdown =
+        pad.onpointermove =
+        pad.onpointercancel =
+        pad.onpointerup =
+        pad.onlostpointercapture =
+          null
+      renderer.dispose()
+      canvas.remove()
+      lost()
+    },
+    { once: true },
+  )
+  resize()
+  return {
+    pause(on: boolean) {
+      paused = on
+      if (on) release()
+      else {
+        draw()
+        wake()
+      }
+    },
+
+    follow,
+  }
+}

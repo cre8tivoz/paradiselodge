@@ -1,0 +1,331 @@
+import '../cid/station.css'
+import './chase.css'
+import { btn } from '../options.ts'
+import { Save } from '../core/save.ts'
+import { ALL_EVIDENCE } from '../case/evidence.ts'
+import {
+  checks,
+  names,
+  stations,
+  tasks,
+  order,
+  type Person,
+} from '../cid/progress.ts'
+
+const el = (id: string) => document.getElementById(id)!
+const save = new Save(),
+  source = save.read()
+const replay = source?.completed.includes('scene3')
+const campaign = source?.completed.includes('scene2') && !replay
+const clues = ALL_EVIDENCE.filter((e) =>
+  campaign || replay ? source?.evidence.includes(e.id) : e.id !== 'statement',
+)
+const done = order.filter(
+  (t) => (!campaign && !replay) || source?.evidence.includes('cid.' + t),
+)
+const game = el('game'),
+  modal = el('modal')
+let previous: HTMLElement | null = null
+let live: Awaited<ReturnType<typeof import('./walk.ts').chaseView>>
+const stops = ['street', 'passage', 'yard', 'fence', 'lane']
+let stage = 'street',
+  waiting = false,
+  radioTimer = 0
+const captions: Record<string, string> = {
+  street: 'Victor Rakov',
+  passage: 'Round the side',
+  yard: 'The back yard',
+  fence: 'The back fence',
+  lane: 'He’s gone.',
+}
+function focus(where: string, moving: boolean) {
+  stage = where
+  const key = where + moving
+  if (el('focusbar').dataset.actionKey === key) return
+  el('focusbar').dataset.actionKey = key
+  el('loc').querySelector('h2')!.textContent =
+    where === 'street'
+      ? '14 Regent St'
+      : where === 'lane'
+        ? 'Rear lane'
+        : 'Rakov’s place'
+  el('focusname').textContent = captions[where]
+  const action = moving
+    ? 'Stop'
+    : where === 'street'
+      ? 'Approach'
+      : where === 'fence'
+        ? 'Look'
+        : 'Follow'
+  el('touchwords').textContent = moving ? 'Stop ›' : action + ' ›'
+  el('touchverb').textContent = el('verb').textContent = action
+  el('glass').setAttribute('href', moving ? '#cross' : '#right')
+  document.body.classList.toggle('empty-lane', where === 'lane')
+}
+function still(where: string) {
+  const image = el('room') as HTMLImageElement
+  image.src = '/prahran/' + where + '.webp'
+  image.alt = captions[where]
+  focus(where, false)
+  if (where === 'lane') arrived()
+}
+function fallback() {
+  live = undefined
+  document.body.classList.add('static-cid')
+  el('tips').textContent = 'F · Continue'
+  still(stage)
+}
+function follow() {
+  if (waiting || !modal.hidden) return
+  if (live) live.follow()
+  else still(stops[stops.indexOf(stage) + 1])
+}
+function arrived() {
+  waiting = true
+  clearTimeout(radioTimer)
+  if (modal.hidden && !document.hidden)
+    radioTimer = window.setTimeout(() => {
+      if (modal.hidden && !document.hidden) radio()
+    }, 1850)
+}
+function radio() {
+  waiting = false
+  say(
+    'Constable Joey Moretti  ·  Radio',
+    'You can stop running now, sir.',
+    btn(1, 'Where are you, Joey?', 'caught'),
+  )
+}
+document.addEventListener('visibilitychange', () => {
+  if (waiting) arrived()
+})
+function dismiss() {
+  modal.hidden = true
+  modal.replaceChildren()
+  game.inert = false
+  live?.pause(false)
+  previous?.focus({ preventScroll: true })
+  if (waiting) arrived()
+}
+const say = (person: string, line: string, choices: string, kind = '') =>
+  panel(
+    'conversation ' + kind,
+    '<div class="interview"><div class="small">' +
+      person +
+      '</div><p>“' +
+      line +
+      '”</p>' +
+      choices +
+      '</div>',
+  )
+const card = (
+  title: string,
+  description: string,
+  options: string,
+  image = '',
+) =>
+  panel(
+    '',
+    '<div class="sheet">' +
+      image +
+      '<div class="small">Prahran &nbsp; / &nbsp; 26 Feb 1994</div><h2>' +
+      title +
+      '</h2><p>' +
+      description +
+      '</p>' +
+      options +
+      '</div>',
+  )
+function panel(kind: string, html: string) {
+  if (modal.hidden) previous = document.activeElement as HTMLElement
+  game.inert = true
+  live?.pause(true)
+  modal.className = 'screen mask ' + kind
+  modal.innerHTML =
+    (kind === 'ending' || kind.includes('conversation')
+      ? ''
+      : '<button aria-label="Close" class="close" data-action="dismiss"><svg><use href="#cross"/></svg></button>') +
+    html
+  modal.hidden = false
+  modal.scrollTop = 0
+  modal
+    .querySelector<HTMLElement>('.case-scroll, .option:not(:disabled)')
+    ?.focus({ preventScroll: true })
+}
+function casefile() {
+  const entry = (a: string, b: string, img = '') =>
+    '<article>' + img + '<div><h3>' + a + '</h3>' + b + '</div></article>'
+  panel(
+    'dossier',
+    '<div class="case-scroll" role="region" aria-label="Case file" tabindex="0"><section class="case"><header><div class="small">Prahran &nbsp; / &nbsp; Chapter Three</div><h2>Crystal Beckham</h2><div class="small">' +
+      '26 February 1994</div></header>' +
+      entry(
+        '14 Regent Street',
+        stage === 'street'
+          ? 'Victor Rakov. His prints are on the hammer. I want a word with him.'
+          : waiting
+            ? 'Lost him over the back fence.'
+            : 'Rakov took one look at me and bolted. He went round the back.',
+      ) +
+      '<h2>St Kilda CID</h2>' +
+      [...done]
+        .reverse()
+        .filter((k) => k !== 'coffee')
+        .map((k) =>
+          entry(
+            checks.find((id) => id === k)
+              ? 'Terminal · ' + names[k as Person]
+              : stations[tasks[k][0]][0],
+            tasks[k][2],
+            k === 'prints'
+              ? '<img src="/cid/rakov.webp" alt="Rakov’s record">'
+              : '',
+          ),
+        )
+        .join('') +
+      '<h2>Paradise Lodge</h2>' +
+      clues
+        .map((e) =>
+          entry(
+            e.label,
+            e.entry,
+            '<img loading="lazy" alt="' + e.alt + '" src="' + e.image + '">',
+          ),
+        )
+        .join('') +
+      btn(1, 'Close file', 'dismiss') +
+      '</section></div>',
+  )
+}
+
+function start() {
+  game.inert = false
+  el('title').hidden = true
+  live?.pause(false)
+}
+function finish() {
+  const current = save.read()
+  if (
+    campaign &&
+    current?.current === 'scene3' &&
+    !current.completed.includes('scene3')
+  ) {
+    save.completeScene('scene3', [...current.evidence, 'prahran.custody'])
+  }
+  panel(
+    'ending',
+    '<div class="sheet"><div class="small">Back at St Kilda CID</div><h2>End of Chapter Three</h2><p>Next · Interview Room 1</p>' +
+      btn(1, 'Return to title', 'title') +
+      '</div>',
+  )
+}
+const actions: Record<string, () => void> = {
+  start,
+  dismiss,
+  casefile,
+  act: follow,
+  next: follow,
+  pauseGame: () =>
+    card(
+      'Paused',
+      live
+        ? 'Follow Rakov round the back. Use WASD or the stick to move. Drag or use the arrows to look. F follows or stops. Take your time.'
+        : 'Use Follow or F to go round the back.',
+      btn(1, 'Resume', 'dismiss') +
+        btn(2, 'Case file', 'casefile') +
+        btn(3, 'Return to title', 'title'),
+    ),
+  caught: () =>
+    say(
+      'Constable Joey Moretti  ·  Radio',
+      'Other side of the fence, sir. Came straight over and landed at my feet. I’ve got him.',
+      btn(1, 'Nice work, Joey. Bring him in.', 'finish'),
+    ),
+  finish,
+  title: () => location.assign(location.pathname),
+}
+document.addEventListener('click', (e) => {
+  const action = (e.target as Element).closest('button')?.dataset.action
+  if (action) actions[action]?.()
+})
+window.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return
+  if (!el('title').hidden) {
+    if (
+      e.key === 'Enter' &&
+      !el('enter').hidden &&
+      document.activeElement === document.body
+    ) {
+      e.preventDefault()
+      start()
+    }
+    return
+  }
+  if (!modal.hidden) {
+    if (e.key === 'Escape' || e.code === 'KeyN') {
+      if (!modal.matches('.ending,.conversation')) dismiss()
+      return
+    }
+
+    if (!e.repeat && /^\d$/.test(e.key)) {
+      const opts = modal.querySelectorAll<HTMLButtonElement>('.option')
+      opts[+e.key - 1]?.click()
+    }
+    if (e.key === 'Tab') {
+      const all = Array.from(
+        modal.querySelectorAll<HTMLElement>(
+          'button:not(:disabled),.case-scroll',
+        ),
+      )
+      const i = all.indexOf(document.activeElement as HTMLElement)
+      e.preventDefault()
+      all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length]?.focus()
+    }
+    return
+  }
+  const key: Record<string, string> = {
+    KeyE: 'next',
+    KeyF: 'act',
+    KeyN: 'casefile',
+    Escape: 'pauseGame',
+  }
+
+  if (key[e.code]) {
+    e.preventDefault()
+    if (!e.repeat) actions[key[e.code]]()
+  }
+})
+
+async function load() {
+  document.body.classList.add('cid', 'walking', 'prahran')
+  el('loc').querySelector('.small')!.textContent = 'Chapter Three  /  Prahran'
+  el('tips').innerHTML =
+    '<kbd>WASD</kbd> Run <span>· Drag to look</span><button data-action="next"><kbd>E</kbd> Follow</button>'
+  el('pad').setAttribute('aria-label', 'Drag to move')
+  el('ask').hidden = el('call').hidden = true
+  el('aim').classList.add('idle')
+  el('title').querySelector('h1')!.innerHTML = 'Rakov’s<br>place'
+  el('title').querySelector('.the')!.textContent = 'CHAPTER THREE'
+  el('title').querySelector('.small')!.textContent =
+    'Prahran  ·  26 February 1994'
+  el('enter').firstChild!.textContent = 'Get out of the car '
+  el('load').firstElementChild!.setAttribute('style', 'width:40%')
+  try {
+    const { chaseView } = await import('./walk.ts')
+    live = await chaseView(focus, arrived, fallback)
+  } catch (e) {
+    console.warn('Street renderer unavailable', e)
+  }
+  if (!live) fallback()
+  el('mode').textContent = !live
+    ? 'Illustrated mode'
+    : campaign
+      ? 'Walkable 3D'
+      : replay
+        ? 'Replay · Progress protected'
+        : 'Chapter preview · Progress won’t be saved'
+  el('mode').hidden = false
+  el('loading').hidden = true
+  el('enter').hidden = false
+}
+void load()

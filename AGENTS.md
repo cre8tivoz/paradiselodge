@@ -14,13 +14,18 @@ The ground-floor back door opens into the kitchen. Keep the route through it cle
 
 ## Chapter Two · St Kilda CID
 
+Chapter Two is approved and locked at [#13](https://github.com/cre8tivoz/paradiselodge/pull/13). Leave character polish across all chapters until the full game is built.
+
 Saturday afternoon, 26 February. Hand the hammer to Forensics. Joey interrupts twice via dialogue cards. The tox screen will take a day or two. The prints on the handle identify Victor Rakov. Keep the result available on Miller’s desk if the player closes the card. Graham can pour a coffee while he waits.
 
-Miller must file three person enquiries on the terminal. Crystal Beckham has a history of drug use. The prints unlock Rakov’s record and Prahran address. The man in the framed photo has to be identified first. Mark is Crystal’s ex and the M in her diary. He works the door at the Espy and has no criminal record. His occupation comes from the interview. Keep Tuesday’s lunch at three at Mahoney’s, his departure at seven and Crystal staying on. His shift says nothing about Friday. Crystal was due to fly out on 6 April. Leave the destination open. Mahoney’s is fictional and near the Espy.
+Miller must file three person enquiries on the terminal. Crystal Beckham has a history of drug use. The prints unlock Rakov’s record and Prahran address. The man in the framed photo has to be identified first. Mark is Crystal’s ex and the M in her diary. He works the door at the Espy and has no criminal record. His occupation comes from the interview. Keep Tuesday’s lunch at three at Mahoney’s, his departure at seven and Crystal staying on. Separately, Mark says he was on the door at the Espy on Friday night. This is his account. The bar staff have yet to confirm it. Crystal was due to fly out on 6 April. Leave the destination open. Mahoney’s is fictional and near the Espy.
+
+## Chapter Three · Rakov’s place
+
+Miller steps out of the car at 14 Regent Street, Prahran. Follow Rakov down the side passage and round the back. He clears the fence. Hold on the empty lane through Graham’s eyes before Joey radios in. Joe caught him coming over the other side. No countdown, failure or forced restart. Keep the arrest off camera. Return to CID with Rakov in custody and the existing case file intact. Save the interview for Chapter Four.
 
 ## Remaining story · locked outline
 
-- **Three, Rakov’s place.** Stay with Miller when Rakov bolts and clears the fence. Joey catches him on the other side and radios in. No timer or restart.
 - **Four, Interview Room 1.** Rakov’s prints are on his own hammer. Who swung it? Use the injury, tie, syringe and upright photograph. Rakov staged the overdose and missed the diary downstairs. He names Kenneth Stewart, the publican at Mahoney’s. Keep the murder location and transport unresolved.
 - **Five, Mahoney’s.** On 27 February, Joey handles the bar fight. Miller walks through and arrests Stewart for Crystal’s murder. Fade to black. Fade up on Stewart in custody. Slide the cell bars across his face, hear the lock catch and fade out.
 - **Epilogue, some days later.** Graham alone with Rosie on the Lodge steps. The tox screen came back clean. Rosie knew. She thanks Graham, has work to do in 1A and sends him off to the pub. Use cards and keep Miller in first person.
