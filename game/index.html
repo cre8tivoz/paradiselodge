@@ -54,11 +54,7 @@
           </button>
         </div>
       </div>
-      <button
-        id="aim"
-        data-action="marker"
-        aria-label="Police tape"
-      ></button>
+      <button id="aim" data-action="marker" aria-label="Police tape"></button>
       <div id="tips">
         <button aria-label="Previous point of interest" data-action="previous">
           <kbd>←</kbd></button
@@ -108,6 +104,9 @@
           <div id="load"><i></i></div>
         </div>
         <div class="small" role="status" id="mode" hidden></div>
+        <button hidden id="station" data-action="station">
+          Continue to Chapter Two
+        </button>
         <button hidden id="enter" data-action="start">
           Begin Chapter One <svg><use href="#right" /></svg>
         </button>
@@ -121,6 +120,6 @@
       aria-label="Investigation"
       hidden
     ></div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/start.ts"></script>
   </body>
 </html>

@@ -1224,3 +1224,19 @@ kbd {
     max-width: 92%;
   }
 }
+#station {
+  background: var(--ochre);
+  color: #211611;
+  border-radius: 3px;
+  padding: 0.9em 1.45em;
+  margin: 0 auto 0.4em;
+  display: block;
+}
+#station[hidden] {
+  display: none;
+}
+#station:not([hidden]) + #enter {
+  background: #16130eda;
+  color: var(--cream);
+  padding: 0.35em 0.9em;
+}
