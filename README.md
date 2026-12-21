@@ -16,7 +16,7 @@ The chapter uses a single walkable set in metres. Manual and guided walking shar
 
 ## Chapter Two · The station
 
-Open `/?chapter=2` for a direct walkthrough. On a device without a completed first chapter the preview supplies the ten Lodge exhibits in a separate slot. A completed Chapter One save continues the campaign. After Chapter Two, a replay uses a separate slot. Returning to a chapter starts you at the entrance with the evidence intact.
+Open `/?chapter=2` for a direct walkthrough. Use `/?chapter=2&preview=interview` to walk directly to Interview 2 with the earlier enquiries filed. The interview preview keeps its progress in memory and never writes a save. On a device without a completed first chapter the preview supplies the ten Lodge exhibits in a separate slot. A completed Chapter One save continues the campaign. After Chapter Two, a replay uses a separate slot. Returning to a chapter starts you at the entrance with the evidence intact.
 
 Hand the hammer to Forensics. Walk to the beige terminal and use **F** or the touch action. Type a name or number and press Enter, or select an available row. File each result. Have a coffee and take Joey’s print report to unlock Rakov. If you close his card the report is on the desk. Inspect the local board, ring Rosie about the photo and take Mark’s statement in Interview 2. Run his history. Leave through the CID door to save the handoff to Chapter Three. Prahran is the next build.
 

@@ -1,0 +1,1022 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+
+// The archived rigs use the same joint names and portrait layout.
+// Build the CID meshes in the rig's bind space, keeping its joint transforms.
+type V = [number, number, number]
+type UV = [number, number]
+type Ring = [number, number, number, number?, number?]
+const pi = Math.PI
+const sat = (v: number) => Math.min(1, Math.max(0, v))
+const bell = (x: number) => Math.exp(-x * x)
+const smooth = (v: number) => sat(v) ** 2 * (3 - 2 * sat(v))
+type Sample = (a: number, i: number, y: number) => [number, number, number?]
+type Skin = string | ((y: number) => [string, string, number])
+const colour = new T.Color()
+function batch(mesh: T.SkinnedMesh<T.BufferGeometry, T.MeshLambertMaterial>) {
+  const xyz: number[] = [],
+    rgb: number[] = [],
+    uv: number[] = [],
+    ids: number[] = [],
+    weights: number[] = [],
+    indices: number[] = []
+  const joints = new Map(mesh.skeleton.bones.map((b, i) => [b.name, i]))
+  function joint(name: string) {
+    const id = joints.get(name)
+    if (id === undefined) throw new Error('Missing CID joint ' + name)
+    return id
+  }
+  function point(skin: Skin, p: V, t: UV, col: number, gain = 1) {
+    xyz.push(...p)
+    uv.push(...t)
+    colour.setHex(col).multiplyScalar(gain)
+    rgb.push(colour.r, colour.g, colour.b)
+    const [a, b, k] =
+      typeof skin === 'string' ? ([skin, skin, 0] as const) : skin(p[1])
+    ids.push(joint(a), joint(b), 0, 0)
+    weights.push(1 - k, k, 0, 0)
+  }
+  function grid(n: number, m: number, fn: (a: number, i: number) => void) {
+    const start = xyz.length / 3
+    for (let i = 0; i < m; i++)
+      for (let j = 0; j <= n; j++) {
+        fn(((j / n) * 2 - 1) * pi, i)
+        if (i && j) {
+          const k = start + i * (n + 1) + j
+          indices.push(k - n - 2, k - 1, k, k - n - 2, k, k - n - 1)
+        }
+      }
+  }
+  function loft(
+    bone: Skin,
+    rows: Ring[],
+    sample: Sample,
+    col = 0xffffff,
+    n = 32,
+    shape = 1,
+  ) {
+    grid(n, rows.length, (a, i) => {
+      const [y, w, d, z = 0, x = 0] = rows[i]
+      const [u, v, gain] = sample(a, i, y)
+      const f = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), shape)
+      point(
+        bone,
+        [x + w * f(Math.sin(a)), y, z - d * f(Math.cos(a))],
+        [u, v],
+        col,
+        gain,
+      )
+    })
+  }
+  function detail(
+    bone: Skin,
+    geom: T.BufferGeometry,
+    pos: V,
+    tex: UV,
+    col: number,
+    rot: V = [0, 0, 0],
+  ) {
+    geom
+      .rotateX(rot[0])
+      .rotateY(rot[1])
+      .rotateZ(rot[2])
+      .translate(...pos)
+    const start = xyz.length / 3,
+      p = geom.attributes.position
+    for (let i = 0; i < p.count; i++)
+      point(bone, [p.getX(i), p.getY(i), p.getZ(i)], tex, col)
+    for (let i = 0; i < (geom.index?.count ?? p.count); i++)
+      indices.push(start + (geom.index?.getX(i) ?? i))
+    geom.dispose()
+  }
+  function box(bone: Skin, pos: V, size: V, tex: UV, col: number, rot?: V) {
+    detail(
+      bone,
+      new RoundedBoxGeometry(...size, 1, Math.min(...size) * 0.3),
+      pos,
+      tex,
+      col,
+      rot,
+    )
+  }
+  function oval(bone: Skin, pos: V, size: V, tex: UV, col: number, rot?: V) {
+    detail(
+      bone,
+      new T.SphereGeometry(1, 12, 9).scale(...size),
+      pos,
+      tex,
+      col,
+      rot,
+    )
+  }
+  function finish() {
+    const g = new T.BufferGeometry()
+    for (const [key, data, stride] of [
+      ['position', xyz, 3],
+      ['uv', uv, 2],
+      ['color', rgb, 3],
+      ['skinWeight', weights, 4],
+    ] as const)
+      g.setAttribute(key, new T.Float32BufferAttribute(data, stride))
+    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
+    g.setIndex(indices)
+    g.computeVertexNormals()
+    mesh.geometry.dispose()
+    mesh.geometry = g
+    mesh.material.vertexColors = true
+    mesh.material.map!.anisotropy = 4
+    mesh.material.needsUpdate = true
+  }
+  return { point, grid, loft, box, oval, finish }
+}
+type Parts = ReturnType<typeof batch>
+function head({ grid, point, loft, oval }: Parts, mark: boolean, eye: number) {
+  // Height, half-width, front and back profile in mm relative to the eyes.
+  // Last two columns align the jaw, mouth, nose, eyes and hairline of each portrait.
+  const rows = [
+    [-114, 4, 52, -43, 0.831, 0.94],
+    [-112, 14, 79, -38, 0.833, 0.974],
+    [-107, 30, 86, -24, 0.825, 0.965],
+    [-101, 45, 90, 3, 0.803, 0.925],
+    [-91, 57, 91, 32, 0.761, 0.865],
+    [-79, 64, 88, 50, 0.714, 0.805],
+    [-70, 66, 90, 63, 0.669, 0.754],
+    [-65, 67, 92, 68, 0.651, 0.732],
+    [-59, 68, 90, 75, 0.634, 0.708],
+    [-51, 69, 88, 80, 0.601, 0.667],
+    [-46, 70, 87, 84, 0.582, 0.648],
+    [-41, 71, 86, 88, 0.565, 0.625],
+    [-37, 72, 86, 90, 0.546, 0.605],
+    [-32, 73, 86, 93, 0.527, 0.584],
+    [-25, 74, 87, 95, 0.502, 0.556],
+    [-16, 76, 88, 98, 0.469, 0.511],
+    [-8, 76, 87, 100, 0.438, 0.473],
+    [0, 75, 85, 102, 0.408, 0.437],
+    [7, 75, 87, 103, 0.38, 0.41],
+    [14, 75, 91, 104, 0.355, 0.382],
+    [21, 74, 92, 104, 0.326, 0.351],
+    [33, 75, 90, 103, 0.278, 0.302],
+    [48, 77, 86, 100, 0.218, 0.23],
+    [63, 78, 80, 96, 0.159, 0.164],
+    [78, 74, 68, 86, 0.106, 0.105],
+    [91, 65, 54, 75, 0.068, 0.07],
+    [101, 51, 37, 59, 0.043, 0.046],
+    [109, 33, 20, 43, 0.027, 0.03],
+    [113, 13, 2, 25, 0.018, 0.018],
+    [114, 0, -12, 12, 0.01, 0.01],
+  ]
+  const scale = mark ? 1.087 : 1.033
+  grid(80, rows.length, (a, i) => {
+    const [h, w, f, b, joey, m] = rows[i]
+    const c = Math.cos(a),
+      side = Math.abs(a),
+      x = w * Math.sin(a),
+      front = sat(c * 3)
+    const mid = (b - f) / 2
+    let z = mid - ((c > 0 ? Math.pow(c, 0.79) : c) * (b + f)) / 2
+    const nose =
+      bell(x / (8 + 4 * bell((h + 36) / 12))) *
+      (20 * bell((h + 34) / 10) + 12 * bell((h + 19) / 22))
+    const nostril = 6 * bell((Math.abs(x) - 12) / 6) * bell((h + 40) / 6)
+    const socket = 6 * bell((Math.abs(x) - 31) / 17) * bell(h / 10)
+    const cheek = 5 * bell((Math.abs(x) - 42) / 23) * bell((h + 22) / 18)
+    const mouth = 4 * bell(x / 26) * bell((h + 66) / 7)
+    z += front * (socket - cheek - nose - nostril - mouth)
+    // Tuck the rear jaw under the ears and round the chin away from the neck.
+    const jaw = 24 * smooth((-h - 47) / 58) * (1 - front)
+    const u =
+      0.502 +
+      Math.sign(a) *
+        (0.184 * Math.min(side, 0.82) + 0.016 * sat((side - 0.82) / 0.6))
+    const v =
+      (mark ? m : joey) -
+      0.094 * smooth((-h - 58) / 48) * smooth((side - 0.5) / 0.7)
+    const under = smooth((-h - 75) / 33)
+    // The photographed ear belongs on the separate ear rim. Keep the jaw clean.
+    const profile = smooth((side - 0.91) / 0.23)
+    const middle = 0.47 - h * 0.0017
+    const tex: UV = [u, v * (1 - profile) + middle * profile]
+    const rear = smooth((side - 1.07) / 0.56)
+    const lift = 22 * rear * smooth((-h - 15) / 51)
+    const hair = smooth((h - 52) / 48)
+    const tuck = smooth((h - 6) / 50) * smooth((side - 0.4) / 0.6)
+    const underside = 5 * bell((h + 90) / 17) * smooth((side - 0.33) / 1.4)
+    if (h > 62 && side > 0.86) tex[1] = 0.066
+    const temple =
+      smooth((h + 17) / 24) *
+      smooth((side - 1) / 0.21) *
+      smooth((1.47 - side) / 0.13)
+    point(
+      'head',
+      [
+        x * 0.001 * scale * (1 - 0.175 * tuck),
+        eye + (h + jaw + lift - underside) * 0.001,
+        (z + 6 * under) * 0.001 * (1 - 0.16 * tuck) - 0.014,
+      ],
+      tex,
+      0xffffff,
+      (1 - 0.28 * under) * (1 - 0.7 * hair) * (1 - 0.91 * temple),
+    )
+  })
+  for (const s of [-1, 1]) {
+    const skin: UV = [0.364, 0.5]
+    const earX = s * 0.074 * scale
+    oval(
+      'head',
+      [earX, eye - 0.014, -0.005],
+      [0.014, 0.031, 0.017],
+      skin,
+      0xffe4d1,
+      [-0.14, 0, -s * 0.11],
+    )
+    grid(18, 12, (a, i) => {
+      const f = i / 11,
+        r = Math.sin(f * pi)
+      point(
+        'head',
+        [
+          earX + s * 0.016 * r * Math.sin(a),
+          eye - 0.045 + f * 0.063,
+          -0.005 - 0.018 * r * Math.cos(a),
+        ],
+        [
+          0.196 - 0.029 * Math.cos(a) * r,
+          (mark ? 0.646 : 0.58) - (mark ? 0.259 : 0.215) * f,
+        ],
+        0xfff1ea,
+      )
+    })
+  }
+  // Crown follows the curve of the skull down to the nape.
+  grid(144, 21, (a, i) => {
+    const t = i / 20,
+      c = Math.cos(a),
+      front = sat(c)
+    const line =
+      (mark ? 78 : 65) * smooth((front - 0.14) / 0.85) +
+      9 +
+      2 * Math.sin(5 * a) +
+      1.1 * Math.cos(11 * a) +
+      0.5 * Math.sin(a * 18) -
+      74 * smooth((-c - 0.018) / 0.68)
+    const ang = Math.asin((line - 12) / 118) * (1 - t) + (t * pi) / 2
+    const w =
+      (mark ? 91 : 89) * Math.cos(ang) * (1 + 0.012 * Math.sin(35 * a + t * 17))
+    const d =
+      (mark ? 109 : 112) *
+      Math.cos(ang) *
+      (1 + 0.023 * Math.sin(22 * a + 4 * t))
+    const u = 0.483 + 0.416 * Math.sin(a + (mark ? 0.05 : 0.25) * t)
+    const v = 0.008 + (mark ? 0.052 : 0.124) * (1 - t)
+    const z = -0.004 - d * c * 0.001
+    point(
+      'head',
+      [
+        w * Math.sin(a) * 0.001 * (i ? 1 : 0.963),
+        eye +
+          0.012 +
+          (mark ? 0.109 : 0.104) * Math.sin(ang) +
+          0.0005 * Math.sin(a * 21 + t * 5) * (1 - t) ** 4,
+        z * (i ? 1 : 0.978),
+      ],
+      [u, v],
+      mark ? 0x928b88 : 0xfaf4ee,
+      0.91 + 0.16 * Math.cos(a * 91 + t * 6) + 0.08 * Math.sin(a * 39 + t * 3),
+    )
+  })
+  if (mark) {
+    loft(
+      'head',
+      [
+        [eye - 0.249, 0.004, 0.004, 0.161],
+        [eye - 0.237, 0.022, 0.018, 0.159],
+        [eye - 0.195, 0.033, 0.032, 0.152],
+        [eye - 0.135, 0.036, 0.033, 0.155],
+        [eye - 0.085, 0.031, 0.028, 0.138],
+        [eye - 0.052, 0.018, 0.022, 0.112],
+        [eye - 0.025, 0.033, 0.036, 0.088],
+        [eye + 0.02, 0.022, 0.02, 0.084],
+      ],
+      (a, i) => [
+        0.026 + 0.084 * (Math.sin(a) + 1),
+        0.3 - i * 0.028,
+        0.64 + 0.14 * Math.sin(a * 15 + i * 0.52),
+      ],
+      0xe0d5c8,
+    )
+    oval(
+      'head',
+      [0, eye - 0.059, 0.118],
+      [0.025, 0.014, 0.028],
+      [0.03, 0.04],
+      0x524f4d,
+    )
+  }
+}
+
+// Sample clean cloth and leather regions for seams and accessories.
+const hide: UV = [0.237, 0.687],
+  metal: UV = [0.76, 0.32]
+const still =
+  (tex: UV): Sample =>
+  () =>
+    tex
+const leather = 0x29252a,
+  flesh = 0xc09076
+const fabric = (mark: boolean) => (mark ? 0x28282d : 0xabbdd6)
+function upper(
+  { loft, box, oval, grid, point }: Parts,
+  mark: boolean,
+  eye: number,
+) {
+  const dy = mark ? 0.033 : 0,
+    w = mark ? 1.082 : 0.98
+  const shirt: UV = [0.2, 0.213]
+  const tint = fabric(mark)
+  const chest: Skin = (y) => ['hips', 'chest', smooth((y - 1) / 0.25)]
+  // Skin beneath collar and jaw.
+  loft(
+    (y) => ['chest', 'head', smooth((y - eye + 0.18) / 0.14)],
+    [
+      [1.445, 0.119, 0.088],
+      [1.496 + dy, 0.094, 0.084],
+      [1.535 + dy, 0.071, 0.07],
+      [eye - 0.116, 0.056, 0.062, -0.014],
+      [eye - 0.063, 0.057, 0.063, -0.01],
+      [eye - 0.021, 0.061, 0.066],
+    ],
+    (a, i) => [
+      0.5,
+      0.5,
+      [0.65, 0.66, 0.69, 0.56, 0.55, 0.53][i] *
+        (1 - 0.28 * bell((Math.abs(a) - 0.92) / 0.19)),
+    ],
+    flesh,
+  )
+  const rows: Ring[] = [
+    [0.957, 0.15, 0.105],
+    [0.99, 0.167, 0.119],
+    [1.004, 0.174, 0.121],
+    [1.015, 0.179, 0.128],
+    [1.03, 0.177, 0.125],
+    [1.04, 0.182, 0.129],
+    [1.055, 0.178, 0.127],
+    [1.099, 0.174, 0.123],
+    [1.16, 0.17, 0.121],
+    [1.251, 0.178, 0.129],
+    [1.333, 0.194, 0.135, -0.003],
+    [1.39, 0.199, 0.137, -0.005],
+    [1.449, 0.212, 0.118],
+    [1.481, 0.221, 0.105],
+    [1.505, 0.209, 0.092],
+    [1.522, 0.152, 0.088],
+    [1.542, 0.094, 0.078],
+    [1.549, 0.061, 0.064],
+  ]
+  const base = mark ? 1.411 : 1.45
+  const depth = mark ? 1.09 : 1
+  // Interpolate close cross sections for the diagonal folds at the armpit and tuck.
+  const count = rows.length * 4 - 3
+  grid(80, count, (a, i) => {
+    const k = Math.min(rows.length - 2, Math.floor(i / 4)),
+      t = i / 4 - k
+    const at = (j: number) =>
+      (rows[k][j] ?? 0) * (1 - t) + (rows[k + 1][j] ?? 0) * t
+    const y = at(0),
+      c = Math.cos(a),
+      f = Math.sin(a),
+      r = Math.abs(f)
+    const ripple =
+      Math.sin(63 * y + f * 3) * 0.0026 +
+      Math.cos(100 * y - 8 * r) * 0.0028 +
+      Math.sin(231 * y + 6 * f) * 0.0018
+    const tuck = bell((y - 1.065) / 0.083) * ripple
+    const fold =
+      bell((y - 1.28 - 0.17 * (r - 0.6)) / 0.125) *
+      r *
+      (Math.cos(y * 90 - r * 11) * 0.004 + Math.sin(61 * y + r * 6) * 0.003)
+    const crease =
+      tuck + fold + 0.0033 * Math.sin(17 * a + 6 * y) * bell((y - 1.17) / 0.12)
+    const x = f * (at(1) * w + crease)
+    const z =
+      at(3) -
+      Math.sign(c) * Math.pow(Math.abs(c), 0.78) * (depth * at(2) + crease)
+    const g =
+      1 -
+      0.28 * bell((r - 0.88) / 0.13) * bell((y - 1.37) / 0.09) -
+      0.28 * bell((y - 1.01) / 0.024) +
+      crease * 29 -
+      0.19 * bell((y - 1.495) / 0.051) * bell(r / 0.44) -
+      0.11 * bell((y - 1.24) / 0.065)
+    point(
+      chest,
+      [x, y + dy * sat((y - 1.2) / 0.28), z],
+      [0.5 + 0.44 * f, 0.07 + 1.5 * (1.55 - y)],
+      tint,
+      g,
+    )
+  })
+  // Smooth V between the two collar leaves, following the chest profile.
+  const inset: Ring[] = mark
+    ? [
+        [1.448, 0.001, 0.149],
+        [1.46, 0.012, 0.15],
+        [1.494, 0.034, 0.139],
+        [1.51, 0.037, 0.136],
+        [1.552, 0.052, 0.113],
+        [1.581, 0.052, 0.093],
+        [1.607, 0.045, 0.079],
+      ]
+    : [
+        [1.44, 0.001, 0.136],
+        [1.471, 0.029, 0.122],
+        [1.52, 0.063, 0.099],
+        [1.55, 0.061, 0.082],
+        [1.578, 0.054, 0.071],
+      ]
+  grid(12, inset.length, (a, i) => {
+    const [y, r, d] = inset[i]
+    const f = a / pi
+    const t = sat((y - inset[0][0]) / (inset.at(-1)![0] - inset[0][0]))
+    const width = mark ? 0.037 + 0.164 * t : 0.38
+    const tendon = bell((Math.abs(f) - 0.47 - 0.21 * t) / 0.23)
+    point(
+      'chest',
+      [f * r, y, -d + f * f * r * 0.12 - 0.003 * tendon],
+      [0.5 + f * width, 1.024 + 0.205 * (1 - t)],
+      mark ? 0xad9e95 : 0xffebdb,
+      (1 - 0.44 * Math.abs(f) ** 4) *
+        (0.84 + 0.11 * tendon) *
+        (1 - 0.22 * bell((t - 0.68) / 0.14) - 0.33 * smooth((t - 0.71) / 0.28)),
+    )
+  })
+  for (const side of [-1, 1]) {
+    const leaf: V[] = [
+      [0.043, 1.552, -0.087],
+      [0.102, 1.534, -0.094],
+      [0.113, 1.451, -0.124],
+      [0.041, 1.478, -0.135],
+      [0.043, 1.552, -0.087],
+    ]
+    grid(1, leaf.length, (a, i) => {
+      const [x, y, z] = leaf[i]
+      const inner = a < 0
+      point(
+        'chest',
+        [
+          side * (inner ? 0.07 : x),
+          dy + (inner ? 1.51 : y),
+          depth * (inner ? -0.122 : z),
+        ],
+        shirt,
+        tint,
+        inner ? 1.09 : 0.82,
+      )
+    })
+    grid(1, leaf.length, (a, i) => {
+      const [x, y, z] = leaf[i]
+      point(
+        'chest',
+        [side * x, y + dy, depth * z + (a < 0 ? 0.008 : 0)],
+        shirt,
+        tint,
+        a < 0 ? 0.31 : 0.7,
+      )
+    })
+    grid(1, inset.length, (a, i) => {
+      const [y, r, d] = inset[i]
+      point(
+        'chest',
+        [
+          side * (r + (a < 0 ? 0 : 0.012)),
+          y,
+          -d + r * 0.11 - (a < 0 ? 0.002 : 0.001),
+        ],
+        shirt,
+        tint,
+        a < 0 ? 0.52 : 1,
+      )
+    })
+    if (!mark) {
+      box(
+        'chest',
+        [0.154 * side, 1.523, -0.011],
+        [0.116, 0.013, 0.059],
+        shirt,
+        0x323849,
+        [0, 0, -0.17 * side],
+      )
+      oval(
+        'chest',
+        [0.108 * side, 1.538, -0.01],
+        [0.007, 0.003, 0.007],
+        metal,
+        0xb6b7ba,
+      )
+      // Pockets follow the curve of the chest.
+      grid(16, 6, (a, i) => {
+        const x = 0.09 + a * 0.017
+        const y = [
+          1.234 + 0.014 * sat(Math.abs(a) - 1.4),
+          1.328,
+          1.329,
+          1.333,
+          1.34,
+          1.369,
+        ][i]
+        const d =
+          0.14 -
+          Math.max(0, 1.34 - y) * 0.084 +
+          [0.003, 0.003, 0.001, 0.011, 0.013, 0.012][i]
+        const z = -d * Math.pow(1 - (x / 0.198) ** 2, 0.39)
+        point(
+          'chest',
+          [side * x, y, z],
+          [a * 0.09 + 0.5, y - 1],
+          tint,
+          [0.94, 0.93, 0.52, 0.86, 1, 1][i],
+        )
+      })
+      oval(
+        'chest',
+        [0.09 * side, 1.352, -0.142],
+        [0.005, 0.005, 0.003],
+        metal,
+        0xc4cad3,
+      )
+      if (side === -1) {
+        for (let pen = 0; pen < 2; pen++) {
+          box(
+            'chest',
+            [-0.079 - pen * 0.012, 1.365, -0.143 + pen * 0.005],
+            [0.005, 0.043, 0.005],
+            metal,
+            pen ? 0x3f475a : 0x21201e,
+          )
+        }
+      }
+      if (side === 1)
+        box(
+          'chest',
+          [0.087, 1.392, -0.137],
+          [0.069, 0.016, 0.006],
+          shirt,
+          0x353342,
+          [0, -0.26, 0],
+        )
+    }
+  }
+  const placket: Ring[] = [
+    [1.003, 0.128],
+    [1.077, 0.126],
+    [1.155, 0.124],
+    [1.25, 0.132],
+    [1.333, 0.142],
+    [base - 0.008, mark ? 0.145 : 0.134],
+  ].map(([y, z]) => [y, 0.011, 0.003, -z * depth])
+  loft(chest, placket, still(shirt), mark ? 0x2c2b31 : 0xa9b9d2, 12, 0.48)
+  const buttonY = mark ? 1.39 : 1.41
+  oval(
+    'chest',
+    [0, buttonY, -(mark ? 0.16 : 0.143)],
+    [0.005, 0.005, 0.003],
+    metal,
+    mark ? 0x79777b : 0xe3ded8,
+  )
+  for (let i = 0; i < 5; i++) {
+    const y = 1.351 - i * 0.073
+    oval(
+      chest,
+      [0, y, -[0.149, 0.141, 0.133, 0.13, 0.133][i] * depth],
+      [0.005, 0.005, 0.002],
+      metal,
+      mark ? 0x79777b : 0xe3ded8,
+    )
+  }
+  loft(
+    'hips',
+    [
+      [0.944, 0.174 * w, 0.121],
+      [0.952, 0.18 * w, 0.13],
+      [0.996, 0.18 * w, 0.13],
+      [1.003, 0.175 * w, 0.124],
+    ],
+    still(hide),
+    leather,
+    42,
+    0.84,
+  )
+  box('hips', [0, 0.974, -0.133], [0.071, 0.045, 0.012], metal, 0xb4a992)
+  box('hips', [0, 0.974, -0.14], [0.061, 0.036, 0.007], hide, leather)
+  box('hips', [0.025, 0.974, -0.145], [0.031, 0.006, 0.006], metal, 0xd1bfac)
+  for (const side of [-1, 1]) {
+    box(
+      'hips',
+      [side * 0.093, 0.973, -0.12],
+      [0.019, 0.065, 0.016],
+      hide,
+      0x313133,
+      [0, -side * 0.27, 0],
+    )
+    if (!mark) {
+      box(
+        'hips',
+        [side * 0.161, 0.958, -0.069],
+        [0.081, 0.112, 0.054],
+        hide,
+        0x24232a,
+        [0, -side * 0.87, 0],
+      )
+      box(
+        'hips',
+        [side * 0.179, 0.984, -0.087],
+        [0.082, 0.046, 0.018],
+        hide,
+        0x313038,
+        [0, -side * 0.87, 0],
+      )
+      oval(
+        'hips',
+        [side * 0.187, 0.975, -0.097],
+        [0.005, 0.005, 0.005],
+        metal,
+        0x858180,
+      )
+    }
+  }
+}
+function arms({ loft, oval, box }: Parts, mark: boolean) {
+  for (const s of [-1, 1]) {
+    const tag = s < 0 ? 'l' : 'r'
+    const shoulder = 'arm_' + tag + '_0',
+      elbow = 'arm_' + tag + '_1',
+      hand = 'hand_' + tag
+    const top = mark ? 1.53 : 1.496
+    const x0 = mark ? 0.201 : 0.174
+    const wrist = mark ? 0.923 : 0.938
+    const bone: Skin = (y) => [elbow, shoulder, smooth((y - 1.141) / 0.126)]
+    const skin: UV = [0.631, 0.32]
+    const sleeve: Ring[] = [
+      [-0.207, 0.074, 0.078],
+      [-0.204, 0.078, 0.082],
+      [-0.186, 0.078, 0.082],
+      [-0.183, 0.076, 0.08],
+      [-0.161, 0.075, 0.079],
+      [-0.142, 0.078, 0.082],
+      [-0.099, 0.079, 0.086],
+      [-0.058, 0.079, 0.088],
+      [-0.019, 0.075, 0.084],
+      [0.006, 0.059, 0.068],
+      [0.024, 0.04, 0.049],
+      [0.03, 0.009, 0.011],
+    ]
+    loft(
+      shoulder,
+      sleeve.map(([h, w, d]) => [
+        h + top,
+        w * (mark ? 1.06 : 1),
+        d,
+        0.002,
+        s * (x0 - 0.011 - h * 0.245),
+      ]),
+      (a, i) => [
+        0.5 + 0.35 * Math.sin(a),
+        0.9 - i * 0.07,
+        [0.53, 0.77, 0.92, 0.65, 0.94, 0.99, 1, 0.95, 0.97, 1, 0.96, 0.9][i],
+      ],
+      fabric(mark),
+    )
+    if (!mark) {
+      // Navy sleeve patch, gold edging and centre.
+      oval(
+        shoulder,
+        [s * 0.268, 1.389, -0.019],
+        [0.008, 0.042, 0.032],
+        metal,
+        0x192437,
+        [0, s * 0.21, s * 0.13],
+      )
+      oval(
+        shoulder,
+        [s * 0.274, 1.389, -0.019],
+        [0.004, 0.033, 0.027],
+        metal,
+        0xb09961,
+        [0, s * 0.21, s * 0.13],
+      )
+      oval(
+        shoulder,
+        [s * 0.276, 1.389, -0.019],
+        [0.004, 0.029, 0.023],
+        metal,
+        0x273349,
+        [0, s * 0.21, s * 0.13],
+      )
+      oval(
+        shoulder,
+        [s * 0.28, 1.389, -0.019],
+        [0.002, 0.013, 0.01],
+        metal,
+        0xcbac6a,
+        [0, s * 0.21, s * 0.13],
+      )
+    }
+    const sections: Ring[] = [
+      [wrist - 0.024, 0.028, 0.034, -0.016, 0.283],
+      [wrist, 0.03, 0.037, -0.014, 0.28],
+      [wrist + 0.05, 0.034, 0.041, -0.009, 0.277],
+      [1.084, 0.046, 0.053, 0.004, 0.263],
+      [1.132, 0.048, 0.055, 0.008, 0.26],
+      [1.185, 0.041, 0.045, 0.013, 0.252],
+      [1.212, 0.045, 0.045, 0.011, 0.249],
+      [1.273, 0.053, 0.059, 0.002, 0.233],
+      [1.332, 0.056, 0.061, 0.002, 0.219],
+      [1.379, 0.048, 0.057, 0.001, 0.21],
+    ]
+    const dx = mark ? 0.026 : 0
+    loft(
+      bone,
+      sections.map(([y, w, d, z, x]) => [
+        y,
+        w * (mark ? 1.08 : 1),
+        d,
+        z,
+        s * (x! + dx),
+      ]),
+      (a, i) => [
+        0.5 + Math.sin(a) * 0.36,
+        i * 0.1,
+        i > 6 ? 0.69 : 0.86 + 0.08 * Math.cos(5 * a),
+      ],
+      flesh,
+    )
+    const handX = s * (0.283 + dx)
+    oval(
+      hand,
+      [handX, wrist - 0.043, -0.022],
+      [0.029, 0.061, 0.046],
+      skin,
+      flesh,
+      [0.08, 0, -s * 0.13],
+    )
+    for (let j = 0; j < 4; j++) {
+      const z = -0.05 + j * 0.019
+      const len = [0.038, 0.043, 0.04, 0.034][j]
+      oval(
+        hand,
+        [handX - s * 0.009, wrist - 0.078 - len * 0.48, z],
+        [0.0105, len, 0.011],
+        skin,
+        flesh,
+        [0.1, 0, -s * 0.21],
+      )
+      oval(
+        hand,
+        [handX - s * 0.021, wrist - 0.083 - len, z + 0.001],
+        [0.01, 0.017, 0.0098],
+        skin,
+        0xc08465,
+        [0.13, 0, -s * 0.8],
+      )
+    }
+    oval(
+      hand,
+      [handX - s * 0.011, wrist - 0.046, -0.067],
+      [0.014, 0.038, 0.014],
+      skin,
+      flesh,
+      [0.27, 0, -s * 0.34],
+    )
+    if (s < 0) {
+      const x = (0.279 + dx) * s
+      loft(
+        elbow,
+        [
+          [wrist + 0.012, 0.035, 0.042, -0.012, x],
+          [wrist + 0.033, 0.036, 0.044, -0.012, x],
+        ],
+        still(hide),
+        leather,
+      )
+      box(
+        elbow,
+        [x + s * 0.035, wrist + 0.023, -0.012],
+        [0.009, 0.036, 0.038],
+        metal,
+        0x958a80,
+      )
+      oval(
+        elbow,
+        [x + s * 0.042, wrist + 0.023, -0.012],
+        [0.006, 0.016, 0.016],
+        hide,
+        leather,
+      )
+    }
+  }
+}
+function trousers({ loft, box }: Parts, mark: boolean) {
+  const cloth: UV = [0.254, 0.801]
+  const width = mark ? 1.05 : 0.98
+  loft(
+    'hips',
+    [
+      [0.782, 0.114, 0.074],
+      [0.837, 0.176 * width, 0.124],
+      [0.91, 0.181 * width, 0.13],
+      [0.973, 0.174 * width, 0.119],
+    ],
+    (a) => [0.24 + 0.105 * Math.sin(a), 0.411],
+    mark ? 0x252328 : 0x252639,
+    36,
+    0.81,
+  )
+  for (const s of [-1, 1]) {
+    const l = s < 0 ? 'l' : 'r'
+    const leg = 'leg_' + l + '_0',
+      knee = 'leg_' + l + '_1',
+      foot = 'foot_' + l
+    const r: Ring[] = [
+      [0.071, 0.072, 0.073],
+      [0.093, 0.081, 0.086],
+      [0.108, 0.085, 0.086],
+      [0.125, 0.073, 0.08],
+      [0.146, 0.08, 0.083],
+      [0.212, 0.076, 0.082],
+      [0.344, 0.083, 0.086],
+      [0.46, 0.079, 0.083],
+      [0.489, 0.087, 0.094],
+      [0.517, 0.082, 0.088],
+      [0.56, 0.084, 0.098],
+      [0.679, 0.089, 0.103],
+      [0.775, 0.096, 0.114],
+      [0.85, 0.099, 0.12],
+      [0.908, 0.086, 0.112],
+      [0.943, 0.073, 0.102],
+    ]
+    loft(
+      (y) => [knee, leg, smooth((y - 0.436) / 0.145)],
+      r.map(([y, w, d]) => [
+        y,
+        w * width,
+        d,
+        0,
+        s * (0.095 * width + 0.024 * (1 - y)),
+      ]),
+      (a, i, y) => [
+        0.247 + 0.17 * Math.sin(a),
+        0.626 + 0.298 * sat((0.903 - y) / 0.82),
+        i === 3 ? 0.77 : 0.96,
+      ],
+      mark ? 0x252328 : 0x252639,
+      28,
+      0.89,
+    )
+    const x = s * (0.095 * width + 0.022)
+    loft(
+      foot,
+      [
+        [0.009, 0.063, 0.133, -0.055, x],
+        [0.026, 0.065, 0.138, -0.055, x],
+        [0.057, 0.064, 0.135, -0.055, x],
+        [0.075, 0.062, 0.116, -0.047, x],
+        [0.095, 0.056, 0.083, -0.018, x],
+        [0.127, 0.053, 0.063, 0, x],
+      ],
+      still(hide),
+      0x181719,
+      26,
+      0.82,
+    )
+    box(foot, [x, 0.016, -0.055], [0.127, 0.028, 0.269], cloth, 0x161518)
+  }
+}
+export function tailor(root: T.Object3D, mark: boolean) {
+  const eye = mark ? 1.719 : 1.678
+  const face = root
+    .getObjectsByProperty('isSkinnedMesh', true)
+    .find(
+      (m) => m instanceof T.SkinnedMesh && m.material.name.endsWith('_face'),
+    )
+  if (!(face instanceof T.SkinnedMesh)) throw new Error('Missing CID portrait')
+  const portrait = face.material.map.image
+  root.traverse((m) => {
+    if (!(m instanceof T.SkinnedMesh)) return
+    const parts = batch(m)
+    if (m.material.name.endsWith('_face')) {
+      head(parts, mark, eye)
+      // Mark faces the afternoon light. Keep detail in the lit side of his face.
+      m.material.color.multiplyScalar(mark ? 0.72 : 1.08)
+    } else {
+      const canvas = document.createElement('canvas')
+      canvas.width = 512
+      canvas.height = 640
+      const ctx = canvas.getContext('2d')!
+      const data = ctx.createImageData(512, 512)
+      let seed = 79
+      for (let p = 0; p < data.data.length; p += 4) {
+        seed = (seed * 16807) % 2147483647
+        const shade = 226 + (seed % 29)
+        data.data[p] = data.data[p + 1] = data.data[p + 2] = shade
+        data.data[p + 3] = 255
+      }
+      ctx.putImageData(data, 0, 0)
+      // Preserve fine weave from the photograph in the folded fabric.
+      const previous = m.material.map
+      ctx.globalCompositeOperation = 'soft-light'
+      ctx.globalAlpha = 0.65
+      ctx.drawImage(
+        previous.image,
+        mark ? 135 : 175,
+        mark ? 192 : 213,
+        52,
+        95,
+        0,
+        0,
+        512,
+        512,
+      )
+      // Keep a separate patch below the weave for the opening of the shirt.
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 1
+      if (mark)
+        ctx.drawImage(previous.image, 189, 64, 106, 118, 0, 512, 512, 128)
+      else ctx.drawImage(portrait, 420, 855, 184, 98, 0, 512, 512, 128)
+      previous.dispose()
+      m.material.map = new T.CanvasTexture(canvas)
+      m.material.map.flipY = false
+      m.material.map.repeat.y = 0.8
+      m.material.map.colorSpace = T.SRGBColorSpace
+      if (mark) m.material.color.multiplyScalar(0.82)
+      upper(parts, mark, eye)
+      arms(parts, mark)
+      trousers(parts, mark)
+    }
+    parts.finish()
+  })
+}
+
+// Small turns are relative to each man's actual heading. Leave the feet planted.
+export function stance(root: T.Object3D, mark: boolean) {
+  const bone = (id: string) => root.getObjectByName(id)!
+  const head = bone('head'),
+    chest = bone('chest'),
+    hips = bone('hips')
+  const arms = ['l', 'r'].map((id) => {
+    const shoulder = bone('arm_' + id + '_0')
+    return {
+      shoulder,
+      bind: shoulder.quaternion.clone(),
+      elbow: bone('arm_' + id + '_1'),
+      wrist: bone('hand_' + id),
+    }
+  })
+  const right = bone('leg_r_0'),
+    left = bone('leg_l_0')
+  right.rotation.z = 0.038
+  left.rotation.z = -0.018
+  right.rotation.y = -0.13
+  left.rotation.y = 0.085
+  return (x: number, z: number, t: number) => {
+    const angle =
+      Math.atan2(x - root.position.x, z - root.position.z) -
+      root.rotation.y +
+      pi
+    const gaze = Math.max(
+      -0.94,
+      Math.min(0.94, Math.atan2(Math.sin(angle), Math.cos(angle))),
+    )
+    const breath = Math.sin(t * 1.84 + (mark ? 0.7 : 0))
+    hips.rotation.set(0, mark ? 0.06 : -0.09, mark ? -0.017 : 0.019)
+    chest.rotation.set(
+      (mark ? -0.393 : 0.008) + 0.006 * breath,
+      (mark ? 0.035 : 0.16) * gaze + (mark ? -0.035 : 0.12),
+      mark ? 0.011 : -0.041,
+    )
+    head.rotation.set(
+      (mark ? 0.305 : -0.115) + 0.012 * breath,
+      0.63 * gaze + 0.02 * Math.sin(t * 1.128),
+      mark ? 0.025 : 0.028,
+    )
+    for (const [i, { shoulder, bind, elbow, wrist }] of arms.entries()) {
+      const s = i ? 1 : -1
+      shoulder.quaternion.copy(bind)
+      if (mark) {
+        shoulder.rotateX(0.39)
+        shoulder.rotateZ(0.026 * s)
+        elbow.rotation.set(0.162, 0, -s * 0.103)
+        wrist.rotation.set(i ? 0.8 : 0.84, 0, 0.06 * s)
+      } else if (i === 0) {
+        shoulder.rotateX(-0.22)
+        shoulder.rotateZ(-0.134)
+        elbow.rotation.set(0.67, 0.59, 0.56)
+        wrist.rotation.set(-0.45, -0.43, -0.22)
+      } else {
+        shoulder.rotateX(-0.048 + 0.008 * breath)
+        shoulder.rotateZ(-s * 0.015)
+        elbow.rotation.set(0.253 + 0.016 * breath, 0, -s * 0.128)
+        wrist.rotation.set(0.023, 0, -s * 0.076)
+      }
+    }
+  }
+}

@@ -33,6 +33,7 @@ export async function rig(id: string) {
     const original = m.material
     m.frustumCulled = false
     m.material = new MeshLambertMaterial({
+      name: original.name,
       map: original.map,
       color: original.map ? 0xfffcfa : original.color,
       side: DoubleSide,

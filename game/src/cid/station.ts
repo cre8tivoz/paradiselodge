@@ -15,7 +15,9 @@ import {
 } from './progress.ts'
 
 const el = (id: string) => document.getElementById(id)!
-const chapter = investigation(),
+const interviewPreview =
+  new URLSearchParams(location.search).get('preview') === 'interview'
+const chapter = investigation(undefined, interviewPreview),
   { done } = chapter
 const game = el('game'),
   modal = el('modal'),
@@ -381,6 +383,7 @@ function start() {
   el('title').hidden = true
   live?.pause(false)
   el('aim').focus({ preventScroll: true })
+  if (interviewPreview) next()
 }
 const actions: Record<string, () => void> = {
   start,
@@ -445,14 +448,39 @@ const actions: Record<string, () => void> = {
   grief: () =>
     say(
       'Mark  ·  Interview 2',
-      'Christ. She’d been clean a year. She was counting down the days till April. Every time I saw her, she’d tell me how many sleeps.',
-      btn(1, 'Show him the diary · Tuesday at three', 'lunch'),
+      'Christ. I thought you were going to tell me she was in trouble.',
+      btn(1, 'Show him the diary · Is that you, Mark?', 'lunch'),
       'mark',
     ),
   lunch: () =>
     say(
       'Mark  ·  Interview 2',
-      'M. That’s me. We had lunch at Mahoney’s. I left at seven to work the door at the Espy. She stayed on. I thought I’d see her again.',
+      'M. Yeah, that’s me. We had lunch at Mahoney’s. I left at seven to work the door at the Espy. Crystal stayed on.',
+      btn(1, 'And last night, Mark? Where were you?', 'whereabouts'),
+      'mark',
+    ),
+  whereabouts: () =>
+    say(
+      'Mark  ·  Interview 2',
+      'On the door again. At the Espy. Ask the bar staff, they’ll tell you.',
+      btn(
+        1,
+        'Look, have you got any reason to think this was an accident, or otherwise?',
+        'accident',
+      ),
+      'mark',
+    ),
+  accident: () =>
+    say(
+      'Mark  ·  Interview 2',
+      'She’d been clean a year. Look, she was really excited about this trip. Every time I saw her she’d tell me how many sleeps she had left.',
+      btn(1, 'Where was she going?', 'destination'),
+      'mark',
+    ),
+  destination: () =>
+    say(
+      'Mark  ·  Interview 2',
+      'I don’t know. She wouldn’t tell me.',
       done.has('statement')
         ? guide()
         : btn(1, 'File his signed statement', 'statement'),
@@ -571,11 +599,13 @@ async function load() {
   el('ask').hidden = el('call').hidden = true
   el('title').querySelector('h1')!.innerHTML = 'The station'
   el('title').querySelector('.the')!.textContent = 'CHAPTER TWO'
-  el('enter').firstChild!.textContent = done.size
-    ? 'Resume at CID '
-    : chapter.replay
-      ? 'Replay Chapter Two '
-      : 'Enter St Kilda CID '
+  el('enter').firstChild!.textContent = interviewPreview
+    ? 'Walk to Interview 2 '
+    : done.size
+      ? 'Resume at CID '
+      : chapter.replay
+        ? 'Replay Chapter Two '
+        : 'Enter St Kilda CID '
   el('load').firstElementChild!.setAttribute('style', 'width:40%')
   try {
     const { walkCID } = await import('./walk.ts')
@@ -596,6 +626,8 @@ async function load() {
       : chapter.replay
         ? 'Replay · Separate save'
         : 'Chapter preview · Separate save'
+  if (interviewPreview)
+    el('mode').textContent = 'Interview preview · Progress won’t be saved'
   el('mode').hidden = false
   el('loading').hidden = true
   el('enter').hidden = false

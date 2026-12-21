@@ -136,6 +136,15 @@ try {
     await choose('grief')
     await choose('lunch')
     assert.match(await modal(), /work the door at the Espy/i)
+    assert.equal(await page.locator('[data-action=statement]').count(), 0)
+    await choose('whereabouts')
+    assert.match(await modal(), /accident/)
+    await shot('question')
+    await choose('accident')
+    assert.match(await modal(), /Where was she going/)
+    await choose('destination')
+    assert.match(await modal(), /I don’t know. She wouldn’t tell me/)
+    await shot('destination')
     await choose('statement')
     await next()
     await choose('query-mark')
@@ -143,6 +152,8 @@ try {
     await choose('file-mark')
     await press('[data-action=casefile]:visible')
     assert.match(await modal(), /3 of 3 terminal/)
+    assert.match(await modal(), /Check with the bar staff/)
+    assert.match(await modal(), /She never told him where/)
     await choose('dismiss')
     await next()
     await choose('finish')
@@ -154,6 +165,31 @@ try {
       assert.equal(save.current, 'scene3')
       assert(save.evidence.includes('hammer'))
     } else assert.equal(save, null)
+    if (id === 'Phone' || id === 'NoGL') {
+      await page.goto(
+        server.resolvedUrls.local[0] + '?chapter=2&preview=interview',
+      )
+      await press('#enter')
+      if (id !== 'NoGL') await page.waitForSelector('#walk[data-moving=false]')
+      assert.equal(await page.locator('#focusname').textContent(), 'Mark')
+      await shot('interview')
+      await press('#touchAct')
+      for (const choice of [
+        'grief',
+        'lunch',
+        'whereabouts',
+        'accident',
+        'destination',
+      ])
+        await choose(choice)
+      await choose('statement')
+      assert.equal(
+        await page.evaluate(() =>
+          localStorage.getItem('paradise-lodge.v2.save'),
+        ),
+        null,
+      )
+    }
     await page.close()
     console.log(id, 'completed')
   }

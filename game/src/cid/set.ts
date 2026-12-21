@@ -1,8 +1,9 @@
+import { tailor, stance } from './cast.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { rig, contact } from '../room/actors.ts'
-import { morettiGait } from '../room/stride.ts'
+
 import { checks, eligible, names, type Task } from './progress.ts'
 
 const pi = Math.PI
@@ -435,7 +436,7 @@ export async function stationSet(done: Set<Task>) {
   box(black, 3.82, 0.826, 2.21, 0.31, 0.092, 0.22, 0, 0.012)
   for (const a of [-1, 1])
     box(white, 3.82 + a * 0.066, 0.875, 2.24, 0.109, 0.01, 0.064)
-  label('INTERVIEW   2', 3.399, 2.243, 3.55, 0.98, 0.155, pi)
+  label('INTERVIEW   2', 4.23, 1.89, 3.55, 0.8, 0.126, pi)
   image(
     form('INTERVIEW 2', 'ST KILDA CID'),
     3.35,
@@ -747,11 +748,21 @@ export async function stationSet(done: Set<Task>) {
   s.add(mesh)
   const visitor = guest.scene,
     man = joey.scene
-  const feet = shadow(3.43, 0.005, 2.86, 0.88, 0.62)
+  tailor(man, false)
+  tailor(visitor, true)
+  const feet = shadow(3.43, 0.005, 2.765, 0.88, 0.62)
+  const palms = [
+    shadow(3.18, 0.778, 2.407, 0.16, 0.18),
+    shadow(3.69, 0.778, 2.41, 0.16, 0.18),
+  ]
   shadow(-2.41, 0.005, -1.48, 0.98, 0.71)
   s.add(visitor, man)
-  const idle = morettiGait(man)
-  const person = morettiGait(visitor)
+  man.position.set(-2.41, 0, -1.48)
+  man.rotation.y = pi + 0.66
+  visitor.position.set(3.43, 0, 2.765)
+  visitor.rotation.y = -0.047
+  const idle = stance(man, false)
+  const person = stance(visitor, true)
   const cup = new T.Mesh(
     new T.CylinderGeometry(0.052, 0.044, 0.122, 24),
     new T.MeshLambertMaterial({ color: paper }),
@@ -774,20 +785,16 @@ export async function stationSet(done: Set<Task>) {
         lastSize = done.size
       }
       cup.visible = tea.visible = done.has('coffee')
-      copy.visible =
+      palms[0].visible =
+        palms[1].visible =
+        copy.visible =
         page.visible =
         visitor.visible =
         feet.visible =
           done.has('identified')
       const t = performance.now() * 0.001
-      idle.stand(x + 2.41 - 1.79, z + 1.48 - 0.59, t)
-      man.position.set(-2.41, 0, -1.48)
-      man.rotation.y = pi + 0.66
-      if (visitor.visible) {
-        person.stand(0, 1, t)
-        visitor.position.set(3.43, 0, 2.86)
-        visitor.rotation.y = 0.03
-      }
+      idle(x, z, t)
+      if (visitor.visible) person(x, z, t)
     },
   }
 }

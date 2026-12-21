@@ -78,7 +78,7 @@ export const tasks = {
   statement: [
     'guest',
     'Take Mark’s statement in Interview 2.',
-    'Mark confirms Tuesday at three. He left at seven to work the door at the Espy. Crystal stayed at Mahoney’s. His Tuesday shift says nothing about Friday night.',
+    'Mark confirms Tuesday at three. He left at seven to work the door at the Espy. Crystal stayed at Mahoney’s. He says he was on the door again on Friday night. Check with the bar staff. Crystal was counting the sleeps until her trip. She never told him where.',
   ],
   mark: [
     'desk',
@@ -101,22 +101,26 @@ const needs: Record<Task, Task[]> = {
 }
 export const eligible = (done: Set<Task>, task: Task): boolean =>
   needs[task].every((t) => done.has(t))
-export function investigation(save = new Save()) {
-  const source = save.read()
+export function investigation(save = new Save(), interviewPreview = false) {
+  const source = interviewPreview ? undefined : save.read()
   const main =
     !!source?.completed.includes('scene1') &&
     !source.completed.includes('scene2')
   const replay = !!source?.completed.includes('scene2')
   // A review link can be opened on another device without overwriting a campaign.
-  const slot = main
-    ? save
-    : new Save('paradise-lodge.v2.cid.' + (replay ? 'replay' : 'preview'))
+  const slot = interviewPreview
+    ? undefined
+    : main
+      ? save
+      : new Save('paradise-lodge.v2.cid.' + (replay ? 'replay' : 'preview'))
   const lodged = source?.completed.includes('scene1')
     ? source.evidence
     : ALL_EVIDENCE.filter((e) => e.id !== 'statement').map((e) => e.id)
   const clues = ALL_EVIDENCE.filter((e) => lodged.includes(e.id))
   const done = new Set<Task>()
-  const ids = slot.read()?.evidence ?? []
+  const ids = interviewPreview
+    ? order.slice(0, order.indexOf('statement')).map((t) => 'cid.' + t)
+    : (slot?.read()?.evidence ?? [])
   for (const t of order)
     if (ids.includes('cid.' + t) && eligible(done, t)) done.add(t)
   const data = () => [
@@ -126,7 +130,7 @@ export function investigation(save = new Save()) {
   function file(t: Task) {
     if (!eligible(done, t) || done.has(t)) return false
     done.add(t)
-    slot.write({
+    slot?.write({
       version: 1,
       current: 'scene2',
       completed: ['scene1'],
@@ -153,7 +157,7 @@ export function investigation(save = new Save()) {
     finish() {
       if (next()) return false
       if (main) save.completeScene('scene2', data())
-      else slot.clear()
+      else slot?.clear()
       return true
     },
   }
