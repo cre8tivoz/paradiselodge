@@ -129,29 +129,58 @@ try {
     await choose('show-temple')
     await choose('ask-temple')
     await shot('choice')
-    await choose('show-frame')
-    await choose('back')
-    for (const key of ['needle', 'frame', 'sling']) {
-      await choose('show-' + key)
-      await choose('ask-' + key)
-    }
-    assert.doesNotMatch(await page.textContent('#exchange'), /Stewart/)
-    await choose('ask-staged')
+    assert.match(await page.textContent('#exchange'), /What do you mean/)
+    await choose('ask-arrival')
     await choose('ask-search')
+    assert.match(await page.textContent('#exchange'), /Her diary/)
+    await choose('ask-who')
+    assert.match(await page.textContent('#exchange'), /Prime Minister/)
+    await shot('pressure')
+    await choose('ask-pressure')
+    await shot('pile')
     if (!touch) {
+      await page.keyboard.press('4')
+      await page.keyboard.press('f')
+      await page.waitForSelector('[data-photo=frame]', { state: 'detached' })
       await page.reload()
-      await page.waitForSelector('#exchange')
-      assert.match(await page.textContent('#exchange'), /little book/)
-      await page.keyboard.press('1')
-    } else await choose('show-diary')
-    await choose('ask-diary')
-    await choose('ask-swing')
+      await page.waitForSelector('.pile')
+      assert.equal(await page.locator('[data-pick]').count(), 4)
+    } else {
+      await press('[data-pick=frame]')
+      await press('[data-photo=frame]:not([inert])')
+    }
+    await press('#tools [data-action=casefile]')
+    assert.doesNotMatch(await page.textContent('.case'), /Stewart/)
+    await press('#modal [data-action=dismiss]')
+    for (const key of ['sill', 'sling', 'needle', 'diary']) {
+      await page.waitForSelector('[data-photo=' + key + ']:not([inert])')
+      assert.doesNotMatch(
+        await page.textContent('#exchange'),
+        /Stewart|snitched/,
+      )
+      if (key === 'diary') await shot('diary')
+      await press('[data-photo=' + key + ']')
+    }
+    await page.waitForSelector('[data-action=ask-name]')
+    assert.match(await page.textContent('#exchange'), /snitched/)
     await choose('ask-name')
+    assert.match(await page.textContent('#exchange'), /Ken Stewart/)
     await shot('stewart')
+    await choose('ask-blackmail')
+    assert.match(await page.textContent('#exchange'), /blackmailing/)
     await press('#tools [data-action=casefile]')
     assert.match(await page.textContent('.case'), /Kenneth Stewart/)
     await press('#modal [data-action=dismiss]')
-    await choose('file')
+    await choose('ask-filed')
+    if (!touch) {
+      await page.reload()
+      await page.waitForSelector('[data-action=pub]')
+      assert.equal((await save()).current, 'scene4')
+    }
+    assert.match(await page.textContent('#exchange'), /pull the car around/)
+    await page.locator('#room').evaluate((el) => el.decode())
+    await shot('joey')
+    await choose('pub')
     await page.getByText('End of Chapter Three').waitFor()
     assert.match(await page.textContent('#modal'), /Mahoney’s/)
     if (!touch) {

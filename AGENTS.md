@@ -24,8 +24,9 @@ Miller must file three person enquiries on the terminal. Crystal Beckham has a h
 
 Miller steps out of the car at 14 Regent Street, Prahran. Follow Rakov down the side passage and round the back. He clears the fence. Hold on the empty lane through Graham’s eyes before Joey radios in. Joe caught him coming over the other side. No countdown, failure or forced restart. Keep the arrest off camera. Return to CID with Rakov in custody and the existing case file intact. Go straight into Interview Room 1 after “Nice work, Joey. Bring him in.” No chapter break at the fence. Keep the existing scene3 and scene4 save boundaries inside Chapter Three.
 
-**Interview Room 1.** Rakov’s prints are on his own hammer. Who swung it? Use the injury, tie, syringe and upright photograph. Rakov staged the overdose and missed the diary downstairs. He names Kenneth Stewart, the publican at Mahoney’s. Keep the murder location and transport unresolved.
-End Chapter Three when Graham files the statement.
+**Interview Room 1.** Rakov owns the hammer. When he says Crystal was already dead when he arrived, Miller immediately challenges him. Someone sent him to find her diary. He dodges the question of who she was writing about with “The Prime Minister, Detective.” Miller pushes back with the prints, the partial boot print (a suspicion, still unconfirmed) and Rakov’s admission he was there. Let the player turn over the five photographs in any order. Only then does Rakov fear being called a snitch. He names Ken Stewart, the publican at Mahoney’s, and says Crystal was blackmailing him. Keep the staging, killer, murder location and transport out of his admission.
+
+File the statement. Cut to Joey at CID on 27 February offering to pull the car around. End Chapter Three on Graham’s line about a nice day for the pub and fade to black.
 
 ## Remaining story · locked outline
 

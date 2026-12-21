@@ -184,7 +184,18 @@ export async function evidenceTable(stage: HTMLElement, lost: () => void) {
     active = false
     canvas.hidden = true
   }
+  function desk() {
+    hide()
+    canvas.setAttribute('aria-label', 'Interview table and tape recorder')
+    print.visible = false
+    width = 0.29
+    height = 0.18
+    active = true
+    canvas.hidden = false
+    resize()
+  }
   async function show(topic: Topic) {
+    print.visible = true
     const { image: src, alt } = exhibit(topic)!
     canvas.setAttribute('aria-label', alt)
     const version = ++sequence
@@ -193,7 +204,7 @@ export async function evidenceTable(stage: HTMLElement, lost: () => void) {
     maps.set(src, map)
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 4
-    width = topic === 'frame' ? 0.217 : 0.287
+    width = 0.287
     height = (width * map.image.height) / map.image.width
     paper.scale.set(width + 0.021, 1, height + 0.021)
     image.scale.set(width, height, 1)
@@ -229,5 +240,5 @@ export async function evidenceTable(stage: HTMLElement, lost: () => void) {
   canvas.id = 'evidence-table'
   canvas.setAttribute('role', 'img')
   stage.prepend(canvas)
-  return { show, hide }
+  return { show, hide, desk }
 }

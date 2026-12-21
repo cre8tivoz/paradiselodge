@@ -12,67 +12,64 @@ export const questions = {
   ],
   temple: [
     'Then who hit Crystal with it?',
-    'I never hit her. By the time I saw her, she was already dead.',
-    'Rakov says Crystal was dead when he saw her.',
+    'I never hit her. She was already dead when I got there.',
+    'Rakov says Crystal was already dead when he arrived.',
   ],
-  sling: [
-    'See that end tucked under? Try doing that with one hand.',
-    'You pull it tight with your teeth. Then you…',
-    'He started to explain how to fasten the tie.',
-  ],
-  needle: [
-    'What was in the syringe?',
-    'How would I know? It was empty when I got there.',
-    'He says the syringe was empty.',
-  ],
-  frame: [
-    'Someone stood this back up. Was that you?',
-    'It fell when I opened the drawer. I put it back. That’s all.',
-    'He opened the drawer and stood the photograph up.',
-  ],
-  staged: [
-    'She was killed somewhere else. You made it look like she’d overdosed in 1A.',
-    'I did the tie. Put the needle in her arm. I thought you’d see her record and leave it at that.',
-    'Rakov admits staging the overdose in Room 1A.',
+  arrival: [
+    'What do you mean, “already dead when you got there”?',
+    'It wasn’t me. I was just sent to look for something.',
+    'He says someone sent him to look for something.',
   ],
   search: [
-    'What were you looking for in that drawer?',
-    'A little book she wrote in. I went through every bloody drawer in there.',
-    'Rakov searched 1A for Crystal’s diary.',
+    'What?',
+    'Her diary. She was keeping notes on someone.',
+    'Rakov was looking for Crystal’s diary. He says she was keeping notes on someone.',
   ],
-  diary: [
-    'You missed the parlour, Victor.',
-    'Jesus. You’ve got it. What did she write about me?',
-    'He recognises the diary page recovered downstairs.',
+  who: [
+    'Who?',
+    'The Prime Minister, Detective.',
+    'He won’t say who she was writing about.',
   ],
-  swing: [
-    'Your hammer. Your prints. You’re wearing someone else’s swing.',
-    'If I give you his name, you tell him you got it out of that book.',
-    'Rakov wants the source of the name kept from the killer.',
+  pressure: [
+    'Don’t be a smartarse, mate. We’ve got your prints, a boot print I’m sure is yours, and you’ve just admitted you were at the scene.',
+    '',
+    'His prints are on the hammer. I reckon the partial boot print on the sill is his. Still to be confirmed.',
   ],
-  name: [
-    'Who swung the hammer, Victor?',
-    'Kenneth Stewart. The publican at Mahoney’s.',
-    'Rakov names Kenneth Stewart, the publican at Mahoney’s, as the man who struck Crystal.',
+  name: ['Give me a name.', 'Ken Stewart.', 'Rakov names Kenneth Stewart.'],
+  blackmail: [
+    'The publican at Mahoney’s?',
+    'Yeah. Crystal was blackmailing him.',
+    'Rakov says Crystal was blackmailing Stewart, the publican at Mahoney’s.',
+  ],
+  filed: [
+    'File Rakov’s statement',
+    'Want me to pull the car around, sir?',
+    'Statement filed. Follow up at Mahoney’s.',
   ],
 } as const
-export type Topic = keyof typeof questions
-const room: Topic[] = ['sling', 'needle', 'frame']
+
+export const prints = ['sill', 'sling', 'needle', 'frame', 'diary'] as const
+export type Print = (typeof prints)[number]
+export type Topic = keyof typeof questions | Print
+export const isPrint = (key: Topic): key is Print =>
+  prints.some((t) => t === key)
+export const exhibit = (key: Topic) => getEvidence(key)
 const sequence: Topic[] = [
   'hammer',
   'temple',
-  ...room,
-  'staged',
+  'arrival',
   'search',
-  'diary',
-  'swing',
+  'who',
+  'pressure',
+  ...prints,
   'name',
+  'blackmail',
+  'filed',
 ]
-export const exhibit = (key: Topic) => getEvidence(key)
 function available(notes: Topic[]): Topic[] {
   const next = sequence.find((t) => !notes.includes(t))
   if (!next) return []
-  return room.includes(next) ? room.filter((t) => !notes.includes(t)) : [next]
+  return isPrint(next) ? prints.filter((t) => !notes.includes(t)) : [next]
 }
 const prefix = 'interview.'
 export function record(save = new Save()) {
@@ -98,7 +95,10 @@ export function record(save = new Save()) {
     )
       return
     const evidence = [
-      ...new Set([...now.evidence, ...notes.map((t) => prefix + t)]),
+      ...new Set([
+        ...now.evidence.filter((id) => !id.startsWith(prefix)),
+        ...notes.map((t) => prefix + t),
+      ]),
     ]
     if (finish) save.completeScene('scene4', evidence)
     else save.write({ ...now, evidence })

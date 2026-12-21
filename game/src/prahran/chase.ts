@@ -1,6 +1,11 @@
 import '../cid/station.css'
 import './chase.css'
-import { interviewURL, record, questions } from '../interview/record.ts'
+import {
+  interviewURL,
+  record,
+  questions,
+  isPrint,
+} from '../interview/record.ts'
 import { btn } from '../options.ts'
 import { Save } from '../core/save.ts'
 import { ALL_EVIDENCE } from '../case/evidence.ts'
@@ -110,7 +115,10 @@ function dismiss() {
   modal.replaceChildren()
   game.inert = false
   live?.pause(false)
-  previous?.focus({ preventScroll: true })
+  const target = previous?.isConnected
+    ? previous
+    : el('game').querySelector<HTMLElement>('#exchange button:not([inert])')
+  target?.focus({ preventScroll: true })
   if (waiting) arrived()
 }
 const say = (person: string, line: string, choices: string, kind = '') =>
@@ -172,6 +180,7 @@ function casefile() {
       (log
         ? [...log.notes]
             .reverse()
+            .filter((key) => !isPrint(key))
             .map((key) => entry('Rakov · Interview', questions[key][2]))
             .join('')
         : '') +
@@ -250,7 +259,7 @@ const actions: Record<string, () => void> = {
     card(
       'Paused',
       atCID
-        ? 'Choose an exhibit or a question. Use the number keys or tap an option. N opens the case file.'
+        ? 'Choose a question or a photo by number or touch. Tap the top print or press F to turn it over. N opens the case file.'
         : live
           ? 'Follow Rakov round the back. Use WASD or the stick to move. Drag or use the arrows to look. F follows or stops. Take your time.'
           : 'Use Follow or F to go round the back.',
@@ -308,7 +317,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (
     atCID &&
-    (e.key === 'Escape' || /^[1-3ef]$/i.test(e.key)) &&
+    (e.key === 'Escape' || /^[1-5ef]$/i.test(e.key)) &&
     !e.repeat &&
     answer?.(e.key === 'Escape' ? e.key : e.key.toLowerCase())
   ) {

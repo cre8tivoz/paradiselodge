@@ -1,6 +1,13 @@
 import './room.css'
+import { photoPile } from './pile.ts'
 import { btn } from '../options.ts'
-import { questions, exhibit, type Topic, type record } from './record.ts'
+import {
+  questions,
+  exhibit,
+  isPrint,
+  type Topic,
+  type record,
+} from './record.ts'
 
 export async function interviewRoom(
   log: ReturnType<typeof record>,
@@ -31,37 +38,55 @@ export async function interviewRoom(
     illustrated()
   }
   await portrait.decode().catch(() => {})
-  function choices() {
-    const next = log.choices
-    if (!next.length) return btn(1, 'File Rakov’s statement', 'file')
-    return next
-      .map((t, i) => {
-        const clue = exhibit(t)
-        return clue
-          ? btn(
-              i + 1,
-              t === 'temple'
-                ? 'Show him the bruise on Crystal’s temple'
-                : 'Show him the ' + clue.label.toLowerCase(),
-              'show-' + t,
-            )
-          : btn(i + 1, questions[t][0], 'ask-' + t)
-      })
-      .join('')
+  function focus() {
+    if (!panel.closest('[inert]'))
+      panel
+        .querySelector<HTMLButtonElement>('button:not([inert])')
+        ?.focus({ preventScroll: true })
   }
   function dialogue() {
     selected = undefined
-    table?.hide()
     photo.hidden = true
-    stage.classList.remove('presenting')
+    const [key] = log.choices
+    stage.classList.toggle('presenting', isPrint(key))
+    if (isPrint(key)) {
+      if (!panel.classList.contains('pile')) table?.desk()
+      photoPile(panel, log.choices.filter(isPrint), (print) => {
+        if (log.ask(print)) dialogue()
+      })
+      return
+    }
+    panel.classList.remove('pile')
+    table?.hide()
     const last = log.notes.at(-1)
-    const line = last
-      ? questions[last][1]
-      : 'That young bloke of yours. How’d he know I was coming over the fence?'
-    panel.innerHTML =
-      '<div class="small">Victor Rakov</div><p>“' + line + '”</p>' + choices()
+    if (!key) {
+      portrait.src = '/art/moretti.webp'
+      portrait.alt = 'Constable Joey Moretti'
+      document.querySelector('#loc h2')!.textContent = 'St Kilda CID'
+      document.querySelector('#loc .small')!.textContent = '27 February 1994'
+      panel.innerHTML =
+        '<div class="small">Constable Joey Moretti</div><p>“' +
+        questions.filed[1] +
+        '”</p>' +
+        btn(1, 'Well, I guess today’s a nice day for the pub after all.', 'pub')
+    } else {
+      const line = !last
+        ? 'That young bloke of yours. How’d he know I was coming over the fence?'
+        : isPrint(last)
+          ? 'Oh, for fuck’s sake. I’ll tell you. But if you tell ’em I snitched, I’m done for.'
+          : questions[last][1]
+      const response =
+        key === 'hammer'
+          ? btn(1, 'Show him the hammer', 'show-hammer')
+          : key === 'temple'
+            ? btn(1, 'Show him the bruise on Crystal’s temple', 'show-temple')
+            : btn(1, questions[key][0], 'ask-' + key)
+      panel.innerHTML =
+        '<div class="small">Victor Rakov</div><p>“' + line + '”</p>' + response
+    }
+    focus()
   }
-  function show(key: Topic) {
+  function show(key: 'hammer' | 'temple') {
     const clue = exhibit(key)!
     selected = key
     stage.classList.add('presenting')
@@ -73,35 +98,37 @@ export async function interviewRoom(
       '<div class="small">' +
       clue.label +
       ' &nbsp; / &nbsp; Detective Miller</div>' +
-      btn(1, questions[key][0], 'ask-' + key) +
-      (log.choices.length > 1 ? btn(2, 'Choose another exhibit', 'back') : '')
+      btn(1, questions[key][0], 'ask-' + key)
+    focus()
   }
   panel.onclick = (e) => {
     const action = (e.target as Element).closest('button')?.dataset.action
     if (!action) return
-    if (action === 'file') {
+    if (action === 'pub') {
       if (log.finish()) end()
       return
     }
-    if (action === 'back') dialogue()
-    else {
-      const [verb, t] = action.split('-') as [string, Topic]
-      if (!log.choices.includes(t)) return
-      if (verb === 'show') show(t)
-      else if (verb === 'ask' && log.ask(t)) dialogue()
-    }
-    panel.querySelector('button')?.focus({ preventScroll: true })
+    const [verb, t] = action.split('-') as [string, Topic]
+    if (!log.choices.includes(t)) return
+    if (verb === 'show' && (t === 'hammer' || t === 'temple')) show(t)
+    else if (verb === 'ask' && log.ask(t)) dialogue()
   }
   dialogue()
   return (key: string) => {
     if (key === 'Escape' && selected) {
       dialogue()
-      panel.querySelector('button')?.focus()
       return true
     }
-    const n = key === 'f' || key === 'e' ? 1 : Number(key)
-    if (n >= 1 && n <= 3) {
-      panel.querySelectorAll('button')[n - 1]?.click()
+    const advance = key === 'f' || key === 'e'
+    const n = advance ? 1 : Number(key)
+    if (n >= 1 && n <= 5) {
+      if (panel.classList.contains('pile')) {
+        const selector = advance
+          ? '.print:not([inert])'
+          : '[data-number="' + n + '"]'
+        panel.querySelector<HTMLButtonElement>(selector)?.click()
+      } else
+        panel.querySelectorAll<HTMLButtonElement>('.option')[n - 1]?.click()
       return true
     }
     return false

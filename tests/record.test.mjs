@@ -15,10 +15,10 @@ function slot() {
   })
   return new Save()
 }
-const start = ['hammer', 'temple'],
-  rest = ['staged', 'search', 'diary', 'swing', 'name']
-const room = ['needle', 'frame', 'sling']
-test('A chase save resumes at the table and the chapter ends only on filing', () => {
+const start = ['hammer', 'temple', 'arrival', 'search', 'who', 'pressure']
+const rest = ['name', 'blackmail', 'filed']
+const room = ['needle', 'frame', 'sling', 'sill', 'diary']
+test('A chase save resumes at the table and the chapter ends only on Miller’s reply to Joey', () => {
   const save = slot()
   const clues = ['diary', 'hammer', 'cid.statement', 'prahran.custody']
   for (const scene of ['scene1', 'scene2', 'scene3'])
@@ -28,13 +28,14 @@ test('A chase save resumes at the table and the chapter ends only on filing', ()
   for (const t of start) assert(r.ask(t))
   assert.equal(r.ask('temple'), false)
   assert(r.ask('needle'))
-  assert.equal(r.ask('staged'), false)
+  assert.equal(r.ask('name'), false)
   const resumed = record(save)
-  assert.deepEqual(resumed.choices, ['sling', 'frame'])
+  assert.deepEqual(resumed.choices, ['sill', 'sling', 'frame', 'diary'])
   assert.equal(resumed.finish(), false)
   for (const t of [...room.slice(1), ...rest]) {
     assert(resumed.ask(t))
     assert.equal(save.read().current, 'scene4')
+    if (t !== 'filed') assert(!resumed.finish())
   }
   assert(record(save).finish())
   const final = save.read()
@@ -55,15 +56,45 @@ test('Direct visits cannot overwrite a Lodge or CID save', () => {
   assert(preview.finish())
   assert.deepEqual(save.read(), before)
 })
-test('All six orders for the three room exhibits reach the same admission', () => {
+test('All 120 photo orders withhold Stewart until the last print turns', () => {
   const save = slot()
-  for (const a of room)
-    for (const b of room) {
-      if (a === b) continue
-      const r = record(save)
-      for (const t of [...start, a, b]) assert(r.ask(t))
-      assert(!r.ask('staged'))
-      assert(r.ask(room.find((t) => t !== a && t !== b)))
-      assert.deepEqual(r.choices, ['staged'])
+  function check(order, left) {
+    if (left.length) {
+      for (const t of left)
+        check(
+          [...order, t],
+          left.filter((v) => v !== t),
+        )
+      return
     }
+    const r = record(save)
+    for (const key of start) assert(r.ask(key))
+    for (const key of order) {
+      assert(!r.ask('name'))
+      assert(r.ask(key))
+      assert(!r.ask(key))
+    }
+    assert.deepEqual(r.choices, ['name'])
+  }
+  check([], room)
+})
+test('An older unfinished interview keeps the hammer and injury without carrying over the old confession', () => {
+  const save = slot()
+  save.completeScene('scene3', [
+    'hammer',
+    'interview.hammer',
+    'interview.temple',
+    'interview.staged',
+    'interview.search',
+    'interview.name',
+  ])
+  const r = record(save)
+  assert.deepEqual(r.choices, ['arrival'])
+  assert(r.ask('arrival'))
+  assert.deepEqual(save.read().evidence, [
+    'hammer',
+    'interview.hammer',
+    'interview.temple',
+    'interview.arrival',
+  ])
 })
