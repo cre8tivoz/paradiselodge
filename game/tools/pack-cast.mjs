@@ -31,7 +31,8 @@ for (const id of ['moretti', 'rosie-rigged', 'mark', 'victor', 'stewart']) {
         const size = Number(a.type.at(-1)),
           scale =
             key === 'POSITION'
-              ? id !== 'rosie-rigged'
+              ? id !== 'rosie-rigged' ||
+                gltf.materials[primitive.material].name.startsWith('rosie_')
                 ? 4096
                 : 128
               : key === 'TEXCOORD_0'

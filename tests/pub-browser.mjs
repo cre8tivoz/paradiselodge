@@ -23,7 +23,8 @@ try {
       viewport: { width, height },
       isMobile: touch,
       hasTouch: touch,
-      reducedMotion: touch ? 'reduce' : 'no-preference',
+      reducedMotion:
+        touch && id !== 'Phone' && id !== 'NoGL' ? 'reduce' : 'no-preference',
       deviceScaleFactor: Number(process.env.TEST_DPR ?? 1),
     })
     page.setDefaultTimeout(150000)
@@ -148,14 +149,33 @@ try {
       }
     }
     await choose('do-office')
+    await choose('noise')
+    assert.match(
+      await page.textContent('#modal'),
+      /fight has broken out behind you/,
+    )
     await choose('turn')
+    if (id === 'Desktop' || id === 'Phone') {
+      await page.waitForSelector('#walk[data-take=split]')
+      assert.equal(await page.locator('[data-action=help]').count(), 0)
+    } else if (fallback) await page.waitForSelector('video')
+    await page.waitForSelector('[data-action=help]')
     await shot('fight')
-    await choose('do-fight')
+    await choose('help')
+    await page.waitForSelector('[data-action=pursue]')
+    assert.match(await page.textContent('#modal'), /Stewart’s on the run/)
+    await shot('warning')
+    await choose('pursue')
+    await page.waitForSelector('#modal', { state: 'hidden' })
     await shot('chase')
+    if (!touch) {
+      assert(+(await page.getAttribute('#walk', 'data-flight')) < 3.1)
+      assert.match(await page.textContent('#verb'), /Chase/)
+    }
     if (!touch)
       assert.equal(
         await page.getAttribute('#walk', 'data-position'),
-        '-0.250,0.370',
+        '-0.450,0.400',
       )
     await press('#tools [data-action=casefile]')
     assert.match(await page.textContent('.case'), /Stewart confirms/)
@@ -167,7 +187,7 @@ try {
     await shot('arrest')
     await choose('do-arrest')
     await choose('do-custody')
-    if (touch) await choose('do-steps')
+    if (touch && id !== 'Phone' && !fallback) await choose('do-steps')
     else if (await page.locator('video').count()) {
       await page.waitForFunction(
         () =>
@@ -194,7 +214,7 @@ try {
       await choose(a)
     await shot('graham')
     for (const a of ['do-joe', 'do-toast', 'do-last']) await choose(a)
-    if (touch) await choose('finish')
+    if (touch && id !== 'Phone' && !fallback) await choose('finish')
     await page.waitForSelector('.final')
     if (!touch) {
       await page.waitForSelector('.final button:enabled')

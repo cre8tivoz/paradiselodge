@@ -196,8 +196,6 @@ export function placeCrystal(add: Add) {
     (u, v) => portrait(u, v).p,
     (u, v) => portrait(u, v).uv,
   )
-  // The underside of the chin rolls back into the throat.
-
   // Connect the outline to the back of the jaw, keeping the shaded seam
   // behind the cheek instead of exposing a cut edge at grazing angles.
   for (const side of [-1, 1]) {
@@ -209,20 +207,31 @@ export function placeCrystal(add: Add) {
         const [x, y, z] = portrait(side < 0 ? 1 : 0, 0.5 + u * 0.5).p
         return [
           x * (1 - v) + side * 0.011 * v - 0.008 * v,
-          y * (1 - v) + 0.843 * v - 0.003 * sin(v * PI),
-          z + 0.031 * v,
+          y * (1 - v) + 0.843 * v + (0.004 * u - 0.003) * sin(v * PI),
+          z + 0.031 * v + 0.005 * sin(v * PI) * (1 - u),
         ]
       },
       (u, v) => detail(950 + u * 90, 433 + 36 * v),
     )
   }
-  shape(skin, [
-    [4.348, -0.003, 0.825, 0.04, 0.04],
-    [4.377, -0.005, 0.839, 0.044, 0.044],
-    [4.412, -0.009, 0.849, 0.048, 0.042],
-    [4.46, -0.002, 0.847, 0.06, 0.048],
-    [4.517, 0, 0.851, 0.062, 0.066],
-  ])
+  shape(
+    skin,
+    [
+      [4.348, -0.003, 0.825, 0.04, 0.04],
+      [4.377, -0.005, 0.839, 0.044, 0.044],
+      [4.412, -0.009, 0.849, 0.048, 0.042],
+      [4.46, -0.002, 0.847, 0.06, 0.048],
+      [4.517, 0, 0.851, 0.062, 0.066],
+    ],
+    32,
+    (u, v) => detail(1005 + 44 * sin(2 * PI * u), 453 - 32 * v),
+    ([x, y, z], u, v) => {
+      // The two sternomastoid contours follow the turn towards the pillow.
+      const a = (u - 0.5) * 2 * PI + 0.45 * v
+      const ridge = bump((abs(a) - 0.42 - 0.93 * v) / 0.23)
+      return [x - 0.003 * v, y + 0.0035 * ridge * sin(v * PI), z]
+    },
+  )
   // A full underlayer sits behind the face and fills the silhouette in profile.
   shape(
     hair,

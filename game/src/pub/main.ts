@@ -25,11 +25,13 @@ function focus(moving: boolean, near: boolean) {
   const verb = moving
     ? 'Stop'
     : !near
-      ? 'Approach'
+      ? pursuit()
+        ? 'Chase'
+        : 'Approach'
       : pursuit()
         ? 'Catch him'
         : 'Talk'
-  const label = pursuit() ? 'Office door' : 'Ken Stewart'
+  const label = pursuit() ? 'Catch Stewart' : 'Ken Stewart'
   if (el('verb').textContent === verb && el('focusname').textContent === label)
     return
   el('focusname').textContent = label
@@ -39,11 +41,19 @@ function focus(moving: boolean, near: boolean) {
 }
 function still() {
   live = undefined
+  if (!modal.hidden && modal.classList.contains('action')) {
+    const take = modal.classList.contains('split')
+      ? 'split'
+      : modal.classList.contains('help')
+        ? 'help'
+        : 'turn'
+    play(take)
+  }
   document.body.classList.add('static-cid')
   const image = el('room') as HTMLImageElement
-  image.src = pub(pursuit() ? '06' : '04')
+  image.src = pub(pursuit() ? 'office' : '04')
   image.alt = pursuit()
-    ? 'Joey separates the two men while Stewart heads for his office.'
+    ? 'Stewart is at the office door trying to lock it.'
     : 'Stewart watches from behind the bar.'
   el('tips').textContent = 'F · Continue'
   focus(false, true)
@@ -74,8 +84,12 @@ function resume() {
   modal.hidden = true
   modal.replaceChildren()
   game.inert = false
-  if (live) live.pause(false, pursuit())
-  else still()
+  if (live) {
+    if (pursuit())
+      el('tips').innerHTML =
+        '<kbd>WASD</kbd> Move <button data-action="next"><kbd>E</kbd> Chase</button>'
+    live.pause(false, pursuit())
+  } else still()
   if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true })
 }
 function casefile() {
@@ -223,7 +237,7 @@ function render() {
       pub('05'),
       'Kenneth Stewart',
       line('You got a warrant? Then you’re not going in there.'),
-      btn(1, 'Turn towards the pool table', 'turn'),
+      btn(1, 'What are you hiding, Ken?', 'noise'),
       'ken',
     )
     return
@@ -437,6 +451,122 @@ function start() {
   title.hidden = true
   render()
 }
+// A chair scrapes and two pool balls strike before Miller turns.
+// The caption carries the same information in silent play.
+function disturbance() {
+  if (!window.AudioContext) return
+  try {
+    const ctx = new AudioContext()
+    void ctx.resume().catch(() => {})
+    const noise = ctx.createBuffer(
+      1,
+      Math.ceil(ctx.sampleRate * 0.42),
+      ctx.sampleRate,
+    )
+    const samples = noise.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    for (const [offset, frequency, decay, volume] of [
+      [0, 164, 0.29, 0.63],
+      [0.07, 1350, 0.081, 0.29],
+      [0.138, 1820, 0.074, 0.18],
+      [0.2, 514, 0.38, 0.38],
+      [0.51, 130, 0.18, 0.56],
+    ]) {
+      const when = ctx.currentTime + offset,
+        source = ctx.createBufferSource(),
+        filter = ctx.createBiquadFilter(),
+        gain = ctx.createGain()
+      source.buffer = noise
+      filter.type = 'bandpass'
+      filter.frequency.setValueAtTime(frequency, when)
+      filter.frequency.exponentialRampToValueAtTime(
+        frequency * 0.68,
+        when + decay,
+      )
+      gain.gain.setValueAtTime(volume, when)
+      gain.gain.exponentialRampToValueAtTime(0.001, when + decay)
+      source.connect(filter).connect(gain).connect(ctx.destination)
+      source.start(when)
+      source.stop(when + decay)
+    }
+    setTimeout(() => void ctx.close().catch(() => {}), 1250)
+  } catch {
+    /* The caption remains available. */
+  }
+}
+type Take = 'split' | 'help' | 'turn'
+function play(take: Take) {
+  const heading =
+    take === 'help'
+      ? 'Constable Joey Moretti'
+      : take === 'split'
+        ? 'Pool table'
+        : 'Office door'
+  const prompt =
+    take === 'help'
+      ? line('I’ve got this, sir. Quick! Stewart’s on the run!')
+      : ''
+  const pending =
+    take === 'turn'
+      ? 'Miller turns back towards the bar.'
+      : take === 'split'
+        ? 'Moretti runs between the two men and pulls them apart.'
+        : 'Miller stands up.'
+  const choice =
+    take === 'help'
+      ? btn(1, 'Turn back to Stewart', 'pursue')
+      : btn(1, 'Stand up to help', 'help')
+  const panel =
+    '<div class="dialogue" aria-live="polite"><span class="sr-only">' +
+    pending +
+    '</span></div>'
+  const complete = () => {
+    if (take === 'turn') {
+      advance('fight')
+      return
+    }
+    const box = modal.querySelector<HTMLElement>('.dialogue')!
+    box.innerHTML =
+      '<div class="small">' +
+      heading +
+      '</div>' +
+      (prompt ? '<p>' + prompt + '</p>' : '') +
+      choice
+    box.querySelector('button')!.focus({ preventScroll: true })
+  }
+  if (live) {
+    overlay('scene action ' + take, panel)
+    live.stage(take, complete)
+  } else {
+    const clip = !reduced.matches && take !== 'help'
+    overlay(
+      'scene action illustrated ' + take,
+      (clip
+        ? '<video class="backdrop" playsinline muted src="/pub/' +
+          take +
+          '.mp4" poster="/pub/06.webp"></video>'
+        : '<img class="backdrop" src="/pub/06.webp" alt="Joey separates the men at the pool table">') +
+        panel,
+    )
+    const video = modal.querySelector('video')
+    if (!video) {
+      complete()
+      return
+    }
+    let finished = false
+    const finish = () => {
+      if (video.isConnected && !finished) {
+        finished = true
+        complete()
+      }
+    }
+    video.onended = video.onerror = finish
+    video.muted = true
+    void video.play().catch(finish)
+    setTimeout(finish, 5200)
+  }
+}
+
 function doAction(action: string) {
   if (action === 'finish') {
     credits()
@@ -470,14 +600,28 @@ function doAction(action: string) {
     interview()
     return
   }
-  if (action === 'turn') {
+
+  if (action === 'noise') {
+    disturbance()
     frame(
-      pub('06'),
-      'Constable Joey Moretti',
-      line('I’ve got these two, sir. He’s making for the office!'),
-      reply('fight', 'Go after Stewart'),
-      'fight',
+      pub('05'),
+      'Mahoney’s',
+      'A loud fight has broken out behind you.',
+      btn(1, 'Turn around', 'turn'),
+      'ken',
     )
+    return
+  }
+  if (action === 'turn') {
+    play('split')
+    return
+  }
+  if (action === 'help') {
+    play('help')
+    return
+  }
+  if (action === 'pursue') {
+    play('turn')
     return
   }
   if (action === 'listen') {

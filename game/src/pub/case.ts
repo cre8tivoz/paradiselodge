@@ -25,7 +25,7 @@ export const leads = Object.keys(exhibits) as Exhibit[]
 export const captions = {
   talk: 'Question Stewart',
   office: 'Ask about the office',
-  fight: 'Send Joey to the pool table',
+  fight: 'Stand up to help Moretti',
   catch: 'Catch Stewart at the office',
   arrest: 'Arrest Kenneth Stewart',
   custody: 'Take Stewart into custody',

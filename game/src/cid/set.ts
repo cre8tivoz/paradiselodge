@@ -1,4 +1,4 @@
-import { tailor, stance } from './cast.ts'
+import { stance } from './cast.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -748,8 +748,6 @@ export async function stationSet(done: Set<Task>) {
   s.add(mesh)
   const visitor = guest.scene,
     man = joey.scene
-  tailor(man, false)
-  tailor(visitor, true)
   const feet = shadow(3.43, 0.005, 2.765, 0.88, 0.62)
   const palms = [
     shadow(3.18, 0.778, 2.407, 0.16, 0.18),

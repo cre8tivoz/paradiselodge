@@ -34,7 +34,7 @@ File the statement. Cut to Joey at CID on 27 February offering to pull the car a
 
 Use the approved Mahoney’s day and evening photographs. Keep the pool fight separate from the investigation. The revised toast and wide image set the likenesses for Graham and off-duty Joey. Scene 5 covers the pub and epilogue. Complete the case on the toast.
 
-- **Four, Mahoney’s.** On 27 February, Joey handles the bar fight. Miller walks through and arrests Stewart for Crystal’s murder. Fade to black. Fade up on Stewart in custody. Slide the cell bars across his face, hear the lock catch and fade out.
+- **Four, Mahoney’s.** On 27 February, a loud fight breaks out behind Miller. Turn to see Joey run between two men by the pool table. Stand up to help. Joey has it under control and warns Miller that Stewart is running. Turn back and chase Stewart to the office before he locks the door. Give the player time to catch him without a countdown. Miller pins him against the wall and arrests him for Crystal’s murder. Fade to black. Fade up on Stewart in custody. Slide the cell bars across his face, hear the lock catch and fade out.
 - **Epilogue, some days later.** Graham alone with Rosie on the Lodge steps. The tox screen came back clean. Rosie knew. She thanks Graham, has work to do in 1A and sends him off to the pub. Use cards and keep Miller in first person.
 - **Last shot.** Someone else is serving at Mahoney’s. Reveal Graham’s face and speaking voice for the first time over a beer with Joe off duty. Graham remembers Crystal. St Kilda eats people for breakfast. Joey’s learnt to read between the lines and be grubbier himself. He raises his glass. “To Crystal.” Pull back on the pair and fade out. Keep voice production for later.
 

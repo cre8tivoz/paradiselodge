@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rig } from '../room/actors.ts'
-import { stance } from '../cid/cast.ts'
-import { bar, door, type Point } from './layout.ts'
+import { company } from './action.ts'
 
 const pi = Math.PI
 export async function buildPub() {
@@ -14,7 +13,7 @@ export async function buildPub() {
     loader.loadAsync('/pub/02.webp'),
     loader.loadAsync('/pub/03.webp'),
     loader.loadAsync('/pub/04.webp'),
-    loader.loadAsync('/pub/players.webp'),
+    loader.loadAsync('/pub/pool-faces.webp'),
     loader.loadAsync('/room/timber-dark.jpg'),
     rig('stewart'),
   ])
@@ -413,17 +412,6 @@ export async function buildPub() {
     cylinder(x, y - 0.012, z, r * 0.95, 0.012, 0xffffff, light)
   }
 
-  // Cropped photographic extras in the pool alcove. Keep them behind
-  // the table and cast contact shadows beneath both groups.
-  const pair = surface(players, 0, 0, 1774, 887)
-  pair.map!.wrapS = T.ClampToEdgeWrapping
-  pair.map!.repeat.x = 0.48
-  pair.alphaTest = 0.45
-  pair.color.set(0xc8b09a)
-  pair.vertexColors = false
-  const crowd = new T.Mesh(new T.PlaneGeometry(1.91, 1.99), pair)
-  scene.add(crowd)
-  ao(2.4, -1.53, 2.45, 1.44)
   for (const [mat, parts] of groups) {
     const merged = mergeGeometries(parts)
     const mesh = new T.Mesh(merged, mat)
@@ -436,50 +424,13 @@ export async function buildPub() {
   const shine = new T.PointLight(0xffdda4, 5.4, 6)
   shine.position.set(-1.21, 2.48, 2.22)
   scene.add(sky, key, shine)
-  const man = ken.scene
-  scene.add(man)
-  man.rotation.y = -2.24
-
-  // Round the crown and bring the jaw and cheekbones in under the
-  // portrait. Retain the original skin weights and neck attachment.
-  man.traverse((m) => {
-    if (!(m instanceof T.SkinnedMesh) || !m.material.name.endsWith('_face'))
-      return
-    const { position, uv } = m.geometry.attributes
-    for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i),
-        y = position.getY(i),
-        z = position.getZ(i)
-      const jaw = T.MathUtils.smoothstep(1.61 - y, 0, 0.115)
-      const crown = T.MathUtils.smoothstep(y, 1.694, 1.746)
-      const forward = T.MathUtils.smoothstep(-z, 0, 0.06)
-      position.setXYZ(
-        i,
-        x * (0.94 - 0.092 * jaw),
-        y - 0.014 * crown + 0.009 * jaw * (1 - forward),
-        z + 0.009 * jaw,
-      )
-      const u = uv.getX(i),
-        v = uv.getY(i)
-      uv.setXY(i, 0.5 + (u - 0.5) * (1.08 + 0.13 * jaw), v + 0.028 * jaw)
-    }
-    m.geometry.computeVertexNormals()
-  })
-  const turn = stance(man, false)
-  function pose(p: Point, t: number, pursuit: boolean) {
-    crowd.position.set(2.38, 0.965, -1.56)
-    crowd.rotation.y = Math.atan2(p.x - 2.38, p.z + 1.56)
-    pair.map!.offset.x = pursuit ? 0.49 : 0
-    pair.map!.repeat.x = pursuit ? 0.51 : 0.48
-    const pt = pursuit ? door : bar
-    man.position.set(pt.x, 0, pt.z)
-    man.rotation.y = pursuit ? -pi : -1.94
-    turn(p.x, p.z, t)
-  }
+  const pose = await company(scene, ken.scene, players)
+  players.dispose()
   function dispose() {
     scene.traverse((m) => {
       if (m instanceof T.Mesh) {
         m.geometry.dispose()
+        if (m instanceof T.SkinnedMesh) m.skeleton.dispose()
         if (m.material.map) maps.add(m.material.map)
         m.material.dispose()
       }

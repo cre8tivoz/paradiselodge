@@ -8,6 +8,15 @@ import {
   distance,
   type Point,
 } from './layout.ts'
+import {
+  bearing,
+  ease,
+  escape,
+  mix,
+  seat,
+  splitAt,
+  escapeAt,
+} from './blocking.ts'
 import { buildPub } from './set.ts'
 const limit = (v: number, n: number) => Math.max(-n, Math.min(v, n))
 export async function walk(
@@ -35,26 +44,49 @@ export async function walk(
   document.getElementById('stage')!.prepend(canvas)
   const cam = new PerspectiveCamera(53, 1, 0.035, 40)
   const p = { ...spawn }
-  const pursuitAngle = () => (innerWidth / innerHeight < 0.95 ? -0.1 : -0.59)
-  if (chase || atBar) {
-    p.z = 0.37
-    p.yaw = chase ? pursuitAngle() : 1.2
-  } else if (innerWidth < innerHeight) p.yaw = 0.18
-  let guide: Point[] | undefined,
+  if (chase || atBar) Object.assign(p, seat, { yaw: 1.21 })
+  else if (innerWidth < innerHeight) p.yaw = 0.18
+  let fight = chase ? splitAt : -1,
+    flight = chase ? escapeAt : -1,
+    help = chase ? 2 : -1
+  let view: 'play' | 'split' | 'help' | 'turn' = 'play'
+  let ready: (() => void) | undefined
+  if (chase) p.yaw = 0.12
+  let tracking = chase,
+    guide: Point[] | undefined,
     stride = 0,
     clock = 0,
     settle = 0
   function near() {
-    return chase ? distance(p, door) < 1.85 : distance(p, bar) < 2.7
+    return chase
+      ? flight >= escapeAt && distance(p, door) < 1.85
+      : distance(p, bar) < 2.7
   }
   function draw() {
+    const staged = view !== 'play'
+    const rise = help < 0 ? 0 : ease(help / 0.48)
+    const pan = ease(fight / 0.83)
+    let yaw = p.yaw,
+      pitch = p.pitch,
+      height = 1.585
+    if (staged) {
+      height = mix(1.305, 1.585, rise)
+      yaw = mix(1.21, bearing, pan)
+      pitch = mix(0.053, -0.089 - 0.065 * rise, pan)
+      if (view === 'turn') {
+        yaw = mix(bearing, 1.21, ease(flight / 0.79))
+        pitch = mix(-0.154, -0.05, ease(flight / 0.78))
+      }
+    }
     cam.position.set(
       p.x,
-      1.585 + (reduced ? 0 : Math.sin(stride * 5) * 0.019),
+      height + (reduced || staged ? 0 : Math.sin(stride * 5) * 0.019),
       p.z,
     )
-    cam.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
-    world.pose(p, clock, chase)
+    cam.rotation.set(pitch, yaw, 0, 'YXZ')
+    world.pose(p, clock, fight, flight, help)
+    canvas.dataset.take = view
+    canvas.dataset.flight = flight.toFixed(2)
     renderer.render(world.scene, cam)
     canvas.dataset.position = [p.x, p.z].map((v) => v.toFixed(3)).join(',')
     canvas.dataset.moving = String(!!guide)
@@ -102,10 +134,50 @@ export async function walk(
   }
   function tick(time: number) {
     request = 0
-    if (paused) return
+    if (paused && view === 'play') return
     const dt = Math.min(0.1, Math.max(0.009, (time - last) / 1000))
     last = time
+    if (fight >= 0 && !reduced) fight += dt
+    if (help >= 0 && !reduced) help += dt
+    if (flight >= 0 && !reduced) flight += dt
+    if (view !== 'play') {
+      draw()
+      const done =
+        view === 'split'
+          ? fight >= splitAt
+          : view === 'help'
+            ? help >= 0.55
+            : flight >= 0.8
+      if (done && ready) {
+        const doneFn = ready
+        ready = undefined
+        doneFn()
+      }
+      if (
+        paused &&
+        !reduced &&
+        ((view === 'split' && fight < 4.45) ||
+          (view === 'help' && help < 1.23) ||
+          view === 'turn')
+      )
+        request = requestAnimationFrame(tick)
+      return
+    }
     const before = { ...p }
+    const steering = keys.size || taps.size || sx || sy
+    if (steering || drag) tracking = false
+    if (
+      tracking &&
+      chase &&
+      flight < escapeAt &&
+      !steering &&
+      !drag &&
+      !guide
+    ) {
+      const k = escape(flight)
+      p.yaw = Math.atan2(p.x - k.x, p.z - k.z)
+      p.pitch = -0.063
+    }
     if (keys.size || taps.size || sx || sy) {
       guide = undefined
       const held = (k: string) => Number(keys.has(k) || taps.has(k))
@@ -142,7 +214,7 @@ export async function walk(
     stride += distance(before, p)
 
     if (guide) {
-      const target = chase ? door : bar
+      const target = chase ? escape(flight) : bar
       const blend = chase ? 1 : Math.min(1, Math.max(0, (3.7 - p.z) / 3.3))
       const angle =
         Math.atan2(p.x - target.x, p.z - target.z) * blend +
@@ -151,16 +223,28 @@ export async function walk(
       const k = reduced ? 1 : 1 - Math.exp(-dt * 6)
       p.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * k
       p.pitch += ((chase ? 0.004 : -0.055) - p.pitch) * k
-      if (!guide.length && Math.abs(Math.sin(d / 2)) < 0.012) guide = undefined
+      if (
+        !guide.length &&
+        (!chase || flight >= escapeAt) &&
+        Math.abs(Math.sin(d / 2)) < 0.012
+      )
+        guide = undefined
     }
     clock += dt
     settle = Math.max(0, settle - dt)
     draw()
-    if (guide || keys.size || sx || sy || settle > 0)
+    if (
+      guide ||
+      keys.size ||
+      sx ||
+      sy ||
+      settle > 0 ||
+      (chase && !reduced && flight < 4.45)
+    )
       request = requestAnimationFrame(tick)
   }
   function wake() {
-    if (!request && !paused) {
+    if (!request && (!paused || view !== 'play')) {
       last = performance.now()
       request = requestAnimationFrame(tick)
     }
@@ -201,7 +285,7 @@ export async function walk(
     'blur',
     () => {
       release()
-      if (!paused) {
+      if (!paused || view !== 'play') {
         draw()
         wake()
       }
@@ -309,10 +393,25 @@ export async function walk(
       draw()
       wake()
     },
+    stage(take: 'split' | 'help' | 'turn', done: () => void) {
+      release()
+      Object.assign(p, seat)
+      paused = true
+      view = take
+      ready = done
+      if (take === 'split') fight = reduced ? splitAt : 0
+      if (take === 'help') help = reduced ? 0.95 : 0
+      if (take === 'turn') flight = reduced ? escapeAt : 0
+      draw()
+      wake()
+    },
     pause(on: boolean, pursuit: boolean) {
+      view = 'play'
+      ready = undefined
       if (chase !== pursuit) {
         chase = pursuit
-        p.yaw = pursuitAngle()
+        tracking = true
+        p.yaw = reduced ? 0.12 : 1.21
         p.pitch = -0.06
       }
       paused = on

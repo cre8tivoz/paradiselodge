@@ -130,7 +130,15 @@ function batch(mesh: T.SkinnedMesh<T.BufferGeometry, T.MeshLambertMaterial>) {
   return { point, grid, loft, box, oval, finish }
 }
 type Parts = ReturnType<typeof batch>
-function head({ grid, point, loft, oval }: Parts, mark: boolean, eye: number) {
+
+export type Role =
+  'mark' | 'moretti' | 'stewart' | 'victor' | 'singlet' | 'checks'
+function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
+  const mark = role === 'mark',
+    ken = role === 'stewart',
+    older = ken || role === 'victor',
+    player = role === 'singlet' || role === 'checks'
+
   // Height, half-width, front and back profile in mm relative to the eyes.
   // Last two columns align the jaw, mouth, nose, eyes and hairline of each portrait.
   const rows = [
@@ -165,7 +173,7 @@ function head({ grid, point, loft, oval }: Parts, mark: boolean, eye: number) {
     [113, 13, 2, 25, 0.018, 0.018],
     [114, 0, -12, 12, 0.01, 0.01],
   ]
-  const scale = mark ? 1.087 : 1.033
+  const scale = ken ? 1.09 : role === 'victor' ? 0.99 : mark ? 1.087 : 1.033
   grid(80, rows.length, (a, i) => {
     const [h, w, f, b, joey, m] = rows[i]
     const c = Math.cos(a),
@@ -176,46 +184,56 @@ function head({ grid, point, loft, oval }: Parts, mark: boolean, eye: number) {
     let z = mid - ((c > 0 ? Math.pow(c, 0.79) : c) * (b + f)) / 2
     const nose =
       bell(x / (8 + 4 * bell((h + 36) / 12))) *
-      (20 * bell((h + 34) / 10) + 12 * bell((h + 19) / 22))
+      (13 * bell((h + 34) / 12) + 9 * bell((h + 19) / 22))
     const nostril = 6 * bell((Math.abs(x) - 12) / 6) * bell((h + 40) / 6)
     const socket = 6 * bell((Math.abs(x) - 31) / 17) * bell(h / 10)
     const cheek = 5 * bell((Math.abs(x) - 42) / 23) * bell((h + 22) / 18)
     const mouth = 4 * bell(x / 26) * bell((h + 66) / 7)
     z += front * (socket - cheek - nose - nostril - mouth)
     // Tuck the rear jaw under the ears and round the chin away from the neck.
-    const jaw = 24 * smooth((-h - 47) / 58) * (1 - front)
+    const jaw = 22 * smooth((-h - 54) / 50) * smooth((side - 0.42) / 1.32)
     const u =
-      0.502 +
+      (role === 'singlet' ? 0.519 : 0.502) +
       Math.sign(a) *
-        (0.184 * Math.min(side, 0.82) + 0.016 * sat((side - 0.82) / 0.6))
+        ((player ? 0.215 : ken ? 0.18 : 0.184) * Math.min(side, 0.82) +
+          0.016 * sat((side - 0.82) / 0.6))
     const v =
-      (mark ? m : joey) -
-      0.094 * smooth((-h - 58) / 48) * smooth((side - 0.5) / 0.7)
+      (mark
+        ? m
+        : player
+          ? joey - 0.016
+          : role === 'victor'
+            ? joey + 0.02
+            : joey) -
+      0.067 * smooth((-h - 58) / 48) * smooth((side - 0.5) / 0.7)
     const under = smooth((-h - 75) / 33)
     // The photographed ear belongs on the separate ear rim. Keep the jaw clean.
     const profile = smooth((side - 0.91) / 0.23)
-    const middle = 0.47 - h * 0.0017
+    const middle = 0.49 - h * 0.0021
     const tex: UV = [u, v * (1 - profile) + middle * profile]
-    const rear = smooth((side - 1.07) / 0.56)
-    const lift = 22 * rear * smooth((-h - 15) / 51)
+    const rear = smooth((side - 1.02) / 0.76)
+    const lift = 18 * rear * smooth((-h - 15) / 51)
     const hair = smooth((h - 52) / 48)
     const tuck = smooth((h - 6) / 50) * smooth((side - 0.4) / 0.6)
     const underside = 5 * bell((h + 90) / 17) * smooth((side - 0.33) / 1.4)
     if (h > 62 && side > 0.86) tex[1] = 0.066
     const temple =
+      (older ? 0.38 : 1) *
       smooth((h + 17) / 24) *
       smooth((side - 1) / 0.21) *
       smooth((1.47 - side) / 0.13)
     point(
       'head',
       [
-        x * 0.001 * scale * (1 - 0.175 * tuck),
+        x * 0.001 * scale * (1 - 0.102 * tuck + (ken ? 0.06 : 0) * under),
         eye + (h + jaw + lift - underside) * 0.001,
         (z + 6 * under) * 0.001 * (1 - 0.16 * tuck) - 0.014,
       ],
       tex,
       0xffffff,
-      (1 - 0.28 * under) * (1 - 0.7 * hair) * (1 - 0.91 * temple),
+      (1 - 0.43 * under - 0.21 * rear) *
+        (1 - (older ? 0.3 : 0.66) * hair) *
+        (1 - 0.91 * temple),
     )
   })
   for (const s of [-1, 1]) {
@@ -224,7 +242,7 @@ function head({ grid, point, loft, oval }: Parts, mark: boolean, eye: number) {
     oval(
       'head',
       [earX, eye - 0.014, -0.005],
-      [0.014, 0.031, 0.017],
+      [0.014, 0.031, 0.016],
       skin,
       0xffe4d1,
       [-0.14, 0, -s * 0.11],
@@ -240,7 +258,7 @@ function head({ grid, point, loft, oval }: Parts, mark: boolean, eye: number) {
           -0.005 - 0.018 * r * Math.cos(a),
         ],
         [
-          0.196 - 0.029 * Math.cos(a) * r,
+          (ken ? 0.209 : 0.196) - 0.026 * Math.cos(a) * r,
           (mark ? 0.646 : 0.58) - (mark ? 0.259 : 0.215) * f,
         ],
         0xfff1ea,
@@ -253,21 +271,29 @@ function head({ grid, point, loft, oval }: Parts, mark: boolean, eye: number) {
       c = Math.cos(a),
       front = sat(c)
     const line =
-      (mark ? 78 : 65) * smooth((front - 0.14) / 0.85) +
+      (older ? 105 : player ? 49 : mark ? 78 : 65) *
+        smooth((front - 0.14) / 0.85) +
       9 +
       2 * Math.sin(5 * a) +
       1.1 * Math.cos(11 * a) +
       0.5 * Math.sin(a * 18) -
-      74 * smooth((-c - 0.018) / 0.68)
+      (ken ? 56 : 70) * smooth((-c + 0.035) / 0.65) +
+      2.1 * Math.sin(a * 37)
     const ang = Math.asin((line - 12) / 118) * (1 - t) + (t * pi) / 2
     const w =
-      (mark ? 91 : 89) * Math.cos(ang) * (1 + 0.012 * Math.sin(35 * a + t * 17))
+      (player ? 98 : ken ? 90 : mark ? 91 : 89) *
+      Math.cos(ang) *
+      (1 + 0.012 * Math.sin(35 * a + t * 17))
     const d =
-      (mark ? 109 : 112) *
+      (mark ? 109 : older ? 110 : 112) *
       Math.cos(ang) *
       (1 + 0.023 * Math.sin(22 * a + 4 * t))
-    const u = 0.483 + 0.416 * Math.sin(a + (mark ? 0.05 : 0.25) * t)
-    const v = 0.008 + (mark ? 0.052 : 0.124) * (1 - t)
+    const u = older
+      ? 0.181 + 0.091 * Math.sin(a * 1.8 + t * 0.66)
+      : 0.483 + 0.416 * Math.sin(a + (mark ? 0.05 : 0.25) * t)
+    const v = older
+      ? 0.084 + 0.074 * Math.cos(6 * a + 3 * t)
+      : 0.012 + (mark ? 0.046 : 0.12) * (1 - t)
     const z = -0.004 - d * c * 0.001
     point(
       'head',
@@ -275,15 +301,36 @@ function head({ grid, point, loft, oval }: Parts, mark: boolean, eye: number) {
         w * Math.sin(a) * 0.001 * (i ? 1 : 0.963),
         eye +
           0.012 +
-          (mark ? 0.109 : 0.104) * Math.sin(ang) +
+          (player ? 0.121 : mark ? 0.116 : 0.111) * Math.sin(ang) +
           0.0005 * Math.sin(a * 21 + t * 5) * (1 - t) ** 4,
         z * (i ? 1 : 0.978),
       ],
       [u, v],
-      mark ? 0x928b88 : 0xfaf4ee,
-      0.91 + 0.16 * Math.cos(a * 91 + t * 6) + 0.08 * Math.sin(a * 39 + t * 3),
+      ken ? 0xc4dcf2 : older ? 0x94a5b4 : mark ? 0x928b88 : 0xfaf4ee,
+      0.91 + 0.27 * Math.cos(a * 91 + t * 13) + 0.18 * Math.sin(a * 39 + t * 7),
     )
   })
+  if (player) {
+    for (let i = 0; i < 42; i++) {
+      const a = 2.399 * i,
+        c = Math.cos(a),
+        v = 0.08 + (0.9 * i) / 42
+      const h =
+        v + (1 - v) * (0.12 + 0.445 * Math.max(0, c) - 0.45 * Math.max(0, -c))
+      const r = Math.sqrt(1 - h * h)
+      oval(
+        'head',
+        [
+          0.091 * r * Math.sin(a),
+          eye + 0.012 + 0.123 * h,
+          -0.006 - 0.113 * r * c,
+        ],
+        [0.022, 0.016, 0.023],
+        [0.04 + 0.23 * v, 0.13],
+        i % 3 ? 0xddc5a9 : 0xb69b80,
+      )
+    }
+  }
   if (mark) {
     loft(
       'head',
@@ -323,36 +370,54 @@ const still =
     tex
 const leather = 0x29252a,
   flesh = 0xc09076
-const fabric = (mark: boolean) => (mark ? 0x28282d : 0xabbdd6)
+const fabric = {
+  singlet: 0x353138,
+  checks: 0xb34935,
+  stewart: 0xeee9df,
+  victor: 0x383230,
+  mark: 0x28282d,
+  moretti: 0xabbdd6,
+}
 function upper(
   { loft, box, oval, grid, point }: Parts,
-  mark: boolean,
+  role: Role,
   eye: number,
 ) {
+  const mark = role === 'mark'
   const dy = mark ? 0.033 : 0,
     w = mark ? 1.082 : 0.98
   const shirt: UV = [0.2, 0.213]
-  const tint = fabric(mark)
+  const tint = fabric[role]
   const chest: Skin = (y) => ['hips', 'chest', smooth((y - 1) / 0.25)]
-  // Skin beneath collar and jaw.
-  loft(
-    (y) => ['chest', 'head', smooth((y - eye + 0.18) / 0.14)],
-    [
-      [1.445, 0.119, 0.088],
-      [1.496 + dy, 0.094, 0.084],
-      [1.535 + dy, 0.071, 0.07],
-      [eye - 0.116, 0.056, 0.062, -0.014],
-      [eye - 0.063, 0.057, 0.063, -0.01],
-      [eye - 0.021, 0.061, 0.066],
-    ],
-    (a, i) => [
-      0.5,
-      0.5,
-      [0.65, 0.66, 0.69, 0.56, 0.55, 0.53][i] *
-        (1 - 0.28 * bell((Math.abs(a) - 0.92) / 0.19)),
-    ],
-    flesh,
-  )
+
+  // The neck has a forward throat, two diagonal tendons and a longer
+  // nape. Transfer the turn progressively from the collar to the skull.
+  const girth = role === 'stewart' ? 1.14 : mark ? 1.07 : 1
+  grid(44, 19, (a, i) => {
+    const k = i / 18,
+      f = Math.cos(a),
+      side = Math.abs(a)
+    const tendon = bell((side - 0.39 - 0.94 * k) / 0.21)
+    const y = eye - 0.182 + 0.159 * k
+    const notch = bell(a / 0.22) * bell((k - 0.23) / 0.135)
+    const throat = bell(a / 0.27) * bell((k - 0.47) / 0.083)
+    const muscle = 0.0045 * tendon + 0.0038 * throat - 0.004 * notch
+    const r = (0.054 + 0.046 * (1 - k) ** 4 + 0.011 * k * k) * girth + muscle
+    const d = (0.06 + 0.032 * (1 - k) ** 3 + 0.004 * k) * girth + muscle
+    const shade =
+      0.72 -
+      0.3 * smooth((k - 0.18) / 0.49) -
+      0.14 * notch -
+      0.12 * bell((side - 0.64 - 0.94 * k) / 0.17) +
+      0.08 * tendon
+    point(
+      () => ['chest', 'head', smooth((k - 0.29) / 0.67)],
+      [r * Math.sin(a), y, -d * f - 0.008 + 0.011 * (1 - k)],
+      [0.49 + 0.11 * Math.sin(a), 1.066 + 0.097 * (1 - k)],
+      0xfff7f4,
+      shade,
+    )
+  })
   const rows: Ring[] = [
     [0.957, 0.15, 0.105],
     [0.99, 0.167, 0.119],
@@ -397,10 +462,14 @@ function upper(
       (Math.cos(y * 90 - r * 11) * 0.004 + Math.sin(61 * y + r * 6) * 0.003)
     const crease =
       tuck + fold + 0.0033 * Math.sin(17 * a + 6 * y) * bell((y - 1.17) / 0.12)
-    const x = f * (at(1) * w + crease)
+    const build = role === 'stewart' ? 0.035 : role === 'checks' ? 0.023 : 0
+    const gut = build * bell((y - 1.21) / 0.19)
+    const x = f * (at(1) * w + crease + 0.54 * gut)
     const z =
       at(3) -
-      Math.sign(c) * Math.pow(Math.abs(c), 0.78) * (depth * at(2) + crease)
+      Math.sign(c) *
+        Math.pow(Math.abs(c), 0.78) *
+        (depth * at(2) + crease + gut)
     const g =
       1 -
       0.28 * bell((r - 0.88) / 0.13) * bell((y - 1.37) / 0.09) -
@@ -411,7 +480,10 @@ function upper(
     point(
       chest,
       [x, y + dy * sat((y - 1.2) / 0.28), z],
-      [0.5 + 0.44 * f, 0.07 + 1.5 * (1.55 - y)],
+      [
+        0.5 + 0.44 * f,
+        (0.07 + 1.5 * (1.55 - y)) * (role === 'checks' ? 0.58 : 1),
+      ],
       tint,
       g,
     )
@@ -425,31 +497,48 @@ function upper(
         [1.51, 0.037, 0.136],
         [1.552, 0.052, 0.113],
         [1.581, 0.052, 0.093],
-        [1.607, 0.045, 0.079],
+        [1.584, 0.048, 0.082],
       ]
     : [
         [1.44, 0.001, 0.136],
         [1.471, 0.029, 0.122],
         [1.52, 0.063, 0.099],
         [1.55, 0.061, 0.082],
-        [1.578, 0.054, 0.071],
+        [1.553, 0.054, 0.078],
       ]
   grid(12, inset.length, (a, i) => {
     const [y, r, d] = inset[i]
     const f = a / pi
     const t = sat((y - inset[0][0]) / (inset.at(-1)![0] - inset[0][0]))
-    const width = mark ? 0.037 + 0.164 * t : 0.38
+    const width = 0.08 + 0.18 * t
     const tendon = bell((Math.abs(f) - 0.47 - 0.21 * t) / 0.23)
     point(
-      'chest',
+      () => ['chest', 'head', 0.17 * t * t],
       [f * r, y, -d + f * f * r * 0.12 - 0.003 * tendon],
       [0.5 + f * width, 1.024 + 0.205 * (1 - t)],
-      mark ? 0xad9e95 : 0xffebdb,
+      0xeee4de,
       (1 - 0.44 * Math.abs(f) ** 4) *
-        (0.84 + 0.11 * tendon) *
+        (0.76 + 0.115 * tendon) *
         (1 - 0.22 * bell((t - 0.68) / 0.14) - 0.33 * smooth((t - 0.71) / 0.28)),
     )
   })
+  if (role !== 'singlet')
+    grid(42, 5, (a, i) => {
+      const phi = a * 0.855 + pi,
+        opening = Math.abs(a) / pi
+      const r = (0.083 - 0.003 * i) * (role === 'stewart' ? 1.09 : 1)
+      point(
+        'chest',
+        [
+          r * Math.sin(phi),
+          1.515 + dy + 0.0095 * i - 0.021 * opening ** 6,
+          -(r + 0.012) * Math.cos(phi),
+        ],
+        shirt,
+        tint,
+        i === 4 ? 0.83 : 0.72,
+      )
+    })
   for (const side of [-1, 1]) {
     const leaf: V[] = [
       [0.043, 1.552, -0.087],
@@ -458,31 +547,33 @@ function upper(
       [0.041, 1.478, -0.135],
       [0.043, 1.552, -0.087],
     ]
-    grid(1, leaf.length, (a, i) => {
-      const [x, y, z] = leaf[i]
-      const inner = a < 0
-      point(
-        'chest',
-        [
-          side * (inner ? 0.07 : x),
-          dy + (inner ? 1.51 : y),
-          depth * (inner ? -0.122 : z),
-        ],
-        shirt,
-        tint,
-        inner ? 1.09 : 0.82,
-      )
-    })
-    grid(1, leaf.length, (a, i) => {
-      const [x, y, z] = leaf[i]
-      point(
-        'chest',
-        [side * x, y + dy, depth * z + (a < 0 ? 0.008 : 0)],
-        shirt,
-        tint,
-        a < 0 ? 0.31 : 0.7,
-      )
-    })
+    if (role !== 'singlet')
+      grid(1, leaf.length, (a, i) => {
+        const [x, y, z] = leaf[i]
+        const inner = a < 0
+        point(
+          'chest',
+          [
+            side * (inner ? 0.07 : x),
+            dy + (inner ? 1.51 : y),
+            depth * (inner ? -0.122 : z),
+          ],
+          shirt,
+          tint,
+          inner ? 1.09 : 0.82,
+        )
+      })
+    if (role !== 'singlet')
+      grid(1, leaf.length, (a, i) => {
+        const [x, y, z] = leaf[i]
+        point(
+          'chest',
+          [side * x, y + dy, depth * z + (a < 0 ? 0.008 : 0)],
+          shirt,
+          tint,
+          a < 0 ? 0.31 : 0.7,
+        )
+      })
     grid(1, inset.length, (a, i) => {
       const [y, r, d] = inset[i]
       point(
@@ -497,7 +588,7 @@ function upper(
         a < 0 ? 0.52 : 1,
       )
     })
-    if (!mark) {
+    if (role === 'moretti') {
       box(
         'chest',
         [0.154 * side, 1.523, -0.011],
@@ -574,7 +665,7 @@ function upper(
     [1.333, 0.142],
     [base - 0.008, mark ? 0.145 : 0.134],
   ].map(([y, z]) => [y, 0.011, 0.003, -z * depth])
-  loft(chest, placket, still(shirt), mark ? 0x2c2b31 : 0xa9b9d2, 12, 0.48)
+  loft(chest, placket, still(shirt), tint, 12, 0.48)
   const buttonY = mark ? 1.39 : 1.41
   oval(
     'chest',
@@ -618,7 +709,7 @@ function upper(
       0x313133,
       [0, -side * 0.27, 0],
     )
-    if (!mark) {
+    if (role === 'moretti') {
       box(
         'hips',
         [side * 0.161, 0.958, -0.069],
@@ -645,7 +736,8 @@ function upper(
     }
   }
 }
-function arms({ loft, oval, box }: Parts, mark: boolean) {
+function arms({ loft, oval, box }: Parts, role: Role) {
+  const mark = role === 'mark'
   for (const s of [-1, 1]) {
     const tag = s < 0 ? 'l' : 'r'
     const shoulder = 'arm_' + tag + '_0',
@@ -656,6 +748,14 @@ function arms({ loft, oval, box }: Parts, mark: boolean) {
     const wrist = mark ? 0.923 : 0.938
     const bone: Skin = (y) => [elbow, shoulder, smooth((y - 1.141) / 0.126)]
     const skin: UV = [0.631, 0.32]
+    // Keep a rounded deltoid under the sleeve when the upper arm lifts.
+    oval(
+      shoulder,
+      [s * x0, top - 0.041, 0],
+      [0.076, 0.079, 0.078],
+      [0.26, 0.71],
+      role === 'singlet' ? flesh : fabric[role],
+    )
     const sleeve: Ring[] = [
       [-0.207, 0.074, 0.078],
       [-0.204, 0.078, 0.082],
@@ -681,12 +781,12 @@ function arms({ loft, oval, box }: Parts, mark: boolean) {
       ]),
       (a, i) => [
         0.5 + 0.35 * Math.sin(a),
-        0.9 - i * 0.07,
+        (0.9 - i * 0.07) * (role === 'checks' ? 0.58 : 1),
         [0.53, 0.77, 0.92, 0.65, 0.94, 0.99, 1, 0.95, 0.97, 1, 0.96, 0.9][i],
       ],
-      fabric(mark),
+      role === 'singlet' ? flesh : fabric[role],
     )
-    if (!mark) {
+    if (role === 'moretti') {
       // Navy sleeve patch, gold edging and centre.
       oval(
         shoulder,
@@ -745,7 +845,7 @@ function arms({ loft, oval, box }: Parts, mark: boolean) {
       ]),
       (a, i) => [
         0.5 + Math.sin(a) * 0.36,
-        i * 0.1,
+        0.61 + i * 0.038,
         i > 6 ? 0.69 : 0.86 + 0.08 * Math.cos(5 * a),
       ],
       flesh,
@@ -815,7 +915,8 @@ function arms({ loft, oval, box }: Parts, mark: boolean) {
     }
   }
 }
-function trousers({ loft, box }: Parts, mark: boolean) {
+function trousers({ loft, box }: Parts, role: Role) {
+  const mark = role === 'mark'
   const cloth: UV = [0.254, 0.801]
   const width = mark ? 1.05 : 0.98
   loft(
@@ -826,8 +927,12 @@ function trousers({ loft, box }: Parts, mark: boolean) {
       [0.91, 0.181 * width, 0.13],
       [0.973, 0.174 * width, 0.119],
     ],
-    (a) => [0.24 + 0.105 * Math.sin(a), 0.411],
-    mark ? 0x252328 : 0x252639,
+    (a) => [0.24 + 0.105 * Math.sin(a), 0.711],
+    role === 'singlet' || role === 'checks'
+      ? 0x435468
+      : mark
+        ? 0x252328
+        : 0x252639,
     36,
     0.81,
   )
@@ -868,7 +973,11 @@ function trousers({ loft, box }: Parts, mark: boolean) {
         0.626 + 0.298 * sat((0.903 - y) / 0.82),
         i === 3 ? 0.77 : 0.96,
       ],
-      mark ? 0x252328 : 0x252639,
+      role === 'singlet' || role === 'checks'
+        ? 0x435468
+        : mark
+          ? 0x252328
+          : 0x252639,
       28,
       0.89,
     )
@@ -891,22 +1000,56 @@ function trousers({ loft, box }: Parts, mark: boolean) {
     box(foot, [x, 0.016, -0.055], [0.127, 0.028, 0.269], cloth, 0x161518)
   }
 }
-export function tailor(root: T.Object3D, mark: boolean) {
-  const eye = mark ? 1.719 : 1.678
+export function tailor(root: T.Object3D, role: Role, atlas?: T.Texture) {
+  const mark = role === 'mark'
+  const eye = mark
+    ? 1.701
+    : role === 'stewart'
+      ? 1.646
+      : role === 'victor'
+        ? 1.65
+        : 1.661
   const face = root
     .getObjectsByProperty('isSkinnedMesh', true)
     .find(
       (m) => m instanceof T.SkinnedMesh && m.material.name.endsWith('_face'),
     )
   if (!(face instanceof T.SkinnedMesh)) throw new Error('Missing CID portrait')
+  if (atlas) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 640
+    canvas.height = 548
+    const w = atlas.image.width / 2
+    canvas
+      .getContext('2d')!
+      .drawImage(
+        atlas.image,
+        role === 'checks' ? w : 0,
+        0,
+        w,
+        atlas.image.height,
+        0,
+        0,
+        640,
+        548,
+      )
+    face.material.map.dispose()
+    face.material.map = new T.CanvasTexture(canvas)
+    face.material.map.flipY = false
+    face.material.map.colorSpace = T.SRGBColorSpace
+  }
   const portrait = face.material.map.image
   root.traverse((m) => {
+    if (m instanceof T.Mesh && m.material.name.endsWith('hair_cards')) {
+      m.visible = false
+      return
+    }
     if (!(m instanceof T.SkinnedMesh)) return
     const parts = batch(m)
     if (m.material.name.endsWith('_face')) {
-      head(parts, mark, eye)
+      head(parts, role, eye)
       // Mark faces the afternoon light. Keep detail in the lit side of his face.
-      m.material.color.multiplyScalar(mark ? 0.72 : 1.08)
+      m.material.color.multiplyScalar(mark ? 0.72 : 1.04)
     } else {
       const canvas = document.createElement('canvas')
       canvas.width = 512
@@ -936,21 +1079,41 @@ export function tailor(root: T.Object3D, mark: boolean) {
         512,
         512,
       )
+      if (role === 'checks') {
+        ctx.globalCompositeOperation = 'multiply'
+        for (let x = 0; x < 512; x += 42) {
+          ctx.fillStyle = '#683c32'
+          ctx.fillRect(x, 0, 14, 300)
+          if (x < 300) ctx.fillRect(0, x, 512, 14)
+          ctx.fillStyle = '#c48253'
+          ctx.fillRect(x + 21, 0, 3, 300)
+          if (x < 300) ctx.fillRect(0, x + 21, 512, 3)
+        }
+      }
       // Keep a separate patch below the weave for the opening of the shirt.
       ctx.globalCompositeOperation = 'source-over'
       ctx.globalAlpha = 1
-      if (mark)
-        ctx.drawImage(previous.image, 189, 64, 106, 118, 0, 512, 512, 128)
-      else ctx.drawImage(portrait, 420, 855, 184, 98, 0, 512, 512, 128)
+      // The same cheek sample continues into the throat and open shirt.
+      ctx.drawImage(
+        portrait,
+        portrait.width * 0.582,
+        portrait.height * 0.492,
+        portrait.width * 0.028,
+        portrait.height * 0.084,
+        0,
+        512,
+        512,
+        128,
+      )
       previous.dispose()
       m.material.map = new T.CanvasTexture(canvas)
       m.material.map.flipY = false
       m.material.map.repeat.y = 0.8
       m.material.map.colorSpace = T.SRGBColorSpace
       if (mark) m.material.color.multiplyScalar(0.82)
-      upper(parts, mark, eye)
-      arms(parts, mark)
-      trousers(parts, mark)
+      upper(parts, role, eye)
+      arms(parts, role)
+      trousers(parts, role)
     }
     parts.finish()
   })

@@ -122,3 +122,45 @@ test('the doorway, stools, pool table, office and both approach routes agree', (
       }
     }
 })
+
+import {
+  intervention,
+  escape,
+  seat,
+  splitAt,
+  escapeAt,
+  latch,
+} from '../game/src/pub/blocking.ts'
+
+test('Moretti runs round the pool table, braces and gets between the two men', () => {
+  let last = intervention(0)
+  assert.equal(last.split, 0)
+  for (let step = 1; step <= 300; step++) {
+    const t = step / 100,
+      now = intervention(t)
+    assert(distance(now, last) < 0.06)
+    assert(distance(now, seat) > 0.65)
+    // Clearance from the nearest point on the actual cushion, including the rounded path past its corner.
+    assert(
+      Math.hypot(Math.max(0, 1.109 - now.x), Math.max(0, -0.29 - now.z)) > 0.25,
+    )
+    assert(now.split >= last.split)
+    last = now
+  }
+  assert.equal(intervention(splitAt).split, 1)
+  assert.equal(last.speed, 0)
+})
+test('Stewart must clear the counter before crossing to the office latch', () => {
+  let last = escape(0)
+  assert.equal(distance(last, bar), 0)
+  for (let step = 1; step < 320; step++) {
+    const now = escape(step / 100)
+    assert(distance(now, last) < 0.034)
+    assert(now.x < -2.47 || now.z < -3.88)
+    if (now.lock > 0.98) assert(distance(now, latch) < 0.67)
+    last = now
+  }
+  assert.equal(escape(escapeAt).lock, 1)
+  assert(distance(last, door) < 0.16)
+  assert.deepEqual(escape(escapeAt), escape(300))
+})
