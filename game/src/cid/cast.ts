@@ -1,5 +1,6 @@
+import { likeness as fitHead } from './likeness.ts'
 import {
-  portrait as joeyHead,
+  portrait as buildPortrait,
   uniform,
   eyelids,
   facePartner,
@@ -347,53 +348,15 @@ function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
   if (mark) ponytail({ loft, oval }, eye)
 }
 
-// Keep the topology and eyelid islands registered to the same UV bake.
-// Adjust the bind surface below the eyes, including the neck and underjaw.
 function principal(parts: Parts, eye: number, role: Role) {
-  const mark = role === 'mark',
-    ken = role === 'stewart'
-  joeyHead(
-    {
-      ...parts,
-      point(skin, [x, y, z], uv, colour, gain = 1) {
-        const h = (y - eye) * 1000,
-          r = Math.abs(x) * 1000
-        const jaw = smooth((-h - 17) / 73),
-          neck = smooth((-h - 98) / 45)
-        const width = mark
-          ? 1.067 + 0.075 * neck
-          : ken
-            ? 1.057 + 0.096 * jaw
-            : 0.974 - 0.065 * jaw
-        const jowl = bell((h + 78) / 31) * bell((r - 44) / 25)
-        const nose = bell(r / 13) * bell((h + 34) / 17)
-        const beard = bell((h + 83) / 27) * bell(x / 0.033)
-        const front = smooth((-z - 0.018) / 0.051)
-        const depth = mark
-          ? 8 * beard
-          : ken
-            ? 5 * jowl - 2 * nose
-            : 6 * nose - 5 * jowl
-        const crown = smooth((h - 51) / 66)
-        const temple = bell((h - 17) / 35) * bell((r - 74) / 12)
-        const length = ken ? -4 * jaw : mark ? -6 * beard : 0
-        parts.point(
-          skin,
-          [
-            x * width,
-            y + 0.001 * (length - (mark ? 2 : ken ? 4 : 10) * crown),
-            z * (1 - 0.45 * smooth((-h - 154) / 50) * front) -
-              0.001 * depth * front,
-          ],
-          uv,
-          colour,
-          gain * (1 - (ken ? 0.03 : 0.12) * temple),
-        )
-      },
-    },
+  const subject = role === 'mark' || role === 'stewart' ? role : 'victor'
+  buildPortrait(
+    parts,
     eye,
+    fitHead(subject),
+    subject === 'stewart' ? 80 : subject === 'mark' ? 76 : 72,
   )
-  if (mark) ponytail(parts, eye)
+  if (subject === 'mark') ponytail(parts, eye)
 }
 
 function ponytail({ loft, oval }: Pick<Parts, 'loft' | 'oval'>, eye: number) {
@@ -1362,7 +1325,7 @@ export function tailor(
       if (likeness) {
         m.material.map.dispose()
         m.material.map = likeness
-        if (role === 'moretti') joeyHead(parts, eye)
+        if (role === 'moretti') buildPortrait(parts, eye)
         else principal(parts, eye, role)
       } else head(parts, role, eye)
       // Mark faces the afternoon light. Keep detail in the lit side of his face.

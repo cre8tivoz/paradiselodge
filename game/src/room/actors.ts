@@ -1,7 +1,7 @@
-import { dressRosie } from './rosie.ts'
+import { dressRosie, joinFace } from './rosie.ts'
 import { focus, blink, smooth } from '../cid/moretti.ts'
 import { tailor, type Role } from '../cid/cast.ts'
-import type { Texture } from 'three'
+import type { BufferGeometry, Texture } from 'three'
 import {
   AnimationMixer,
   CanvasTexture,
@@ -47,6 +47,15 @@ export async function rig(
     response.body.pipeThrough(new DecompressionStream('gzip')),
   ).arrayBuffer()
   const gltf = await new GLTFLoader().parseAsync(bytes, '')
+  if (id === 'rosie-rigged') {
+    const meshes = gltf.scene.getObjectsByProperty('isMesh', true) as Mesh<
+      BufferGeometry,
+      MeshStandardMaterial
+    >[]
+    const geometry = (name: string) =>
+      meshes.find((m) => m.material.name === name)?.geometry
+    joinFace(geometry('rosie_face'), geometry('rosie_body'))
+  }
   gltf.scene.traverse((m) => {
     if (!(m instanceof Mesh) || !(m.material instanceof MeshStandardMaterial))
       return
@@ -183,7 +192,7 @@ export async function loadActors(scene: Scene) {
         spine.rotateX(0.024 + 0.015 * Math.sin(clock * 1.81))
         collar.rotateY(0.18 * gaze)
         head.rotateY(0.39 * gaze + 0.022 * Math.sin(2.6 * clock))
-        head.rotateX(0.07 + 0.038 * Math.cos(clock * 1.93))
+        head.rotateX(-0.016 + 0.023 * Math.cos(clock * 1.93))
       }
     },
     dispose() {

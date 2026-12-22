@@ -136,8 +136,8 @@ const eyeColumns = 8,
   eyeRows = 3
 const perEye = (eyeColumns + 1) * eyeRows
 const aperture = sections.findIndex(([h]) => h === -4)
-function socket(a: number, i: number) {
-  const p = surface(a, sections[i])
+function socket(a: number, i: number, shape: typeof surface) {
+  const p = shape(a, sections[i])
   const h = sections[i][0]
   if (Math.abs(a) > 0.7 || Math.abs(h) > 8) return p
   const u = ((Math.abs(a) * columns) / (2 * Math.PI) - 8) / 4
@@ -154,12 +154,17 @@ function socket(a: number, i: number) {
   return p
 }
 
-export function portrait({ grid, point }: Parts, eye: number) {
+export function portrait(
+  { grid, point }: Parts,
+  eye: number,
+  shape = surface,
+  earRadius = 77,
+) {
   grid(
     columns,
     sections.length,
     (a, i) => {
-      const { x, y, z, hair, tendon } = socket(a, i)
+      const { x, y, z, hair, tendon } = socket(a, i, shape)
       const h = sections[i][0]
       const blend = smooth((h + 155) / 67)
       const base = 1 - smooth((h + 221) / 76)
@@ -194,7 +199,7 @@ export function portrait({ grid, point }: Parts, eye: number) {
   for (const side of [-1, 1]) {
     grid(eyeColumns, eyeRows, (a, i) => {
       const angle = ((side * 8 + (4 * a) / Math.PI) * 2 * Math.PI) / columns
-      const { x, y, z } = socket(angle, aperture + i)
+      const { x, y, z } = socket(angle, aperture + i, shape)
       point(
         'head',
         [x * 0.001, eye + y * 0.001, z * 0.001],
@@ -217,7 +222,7 @@ export function portrait({ grid, point }: Parts, eye: number) {
       point(
         'head',
         [
-          side * (77 + out + 5 * h + 8 * d) * 0.001,
+          side * (earRadius + out + 5 * h + 8 * d) * 0.001,
           eye + (-23 + 31 * h) * 0.001,
           (14 + 16 * d + 6 * h) * 0.001,
         ],

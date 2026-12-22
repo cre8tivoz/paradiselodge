@@ -1,7 +1,8 @@
 // Node 24 + ffmpeg, from the repo root. Offline UV projection only.
 // The historical files stay out of the build and the browser.
 import { execFileSync } from 'node:child_process'
-import { sections, surface, smooth } from '../src/cid/moretti.ts'
+import { likeness } from '../src/cid/likeness.ts'
+import { sections, smooth } from '../src/cid/moretti.ts'
 const dir = 'archive/v1/images/characters/'
 const load = (file) =>
   execFileSync(
@@ -40,14 +41,14 @@ for (const [
   top,
   belt,
 ] of [
-  ['mark', 1045, 228, 59, 477, 910, 274, 236, 641, 76, -1, 1536, 294, 171, 426],
+  ['mark', 1045, 228, 59, 477, 904, 270, 236, 641, 76, -1, 1536, 294, 171, 426],
   [
     'victor',
     1053,
     283,
     70,
     538,
-    891,
+    889,
     326,
     224,
     657,
@@ -64,8 +65,8 @@ for (const [
     228,
     52,
     407,
-    913,
-    268,
+    916,
+    278,
     281,
     664,
     77,
@@ -88,6 +89,27 @@ for (const [
   }
   const ken = name === 'sterling',
     mark = name === 'mark'
+  const surface = likeness(ken ? 'stewart' : name)
+  // Photo rows at the brow, hairline and swept crown, then nose, lip
+  // and underjaw. The beard extends well below Mark's bottom lip.
+  const rows = mark
+    ? [191, 94, 45, 309, 358, 454]
+    : ken
+      ? [194, 96, 37, 293, 331, 404]
+      : [239, 132, 62, 390, 436, 527]
+  const landmark = [-109, -65, -42, 0, 18, 62, 90]
+  const photo = [rows[5], rows[4], rows[3], cy, rows[0], rows[1], rows[2]]
+  function project(y) {
+    const i = Math.max(
+      1,
+      landmark.findIndex((p) => p >= Math.min(90, y)),
+    )
+    return mix(
+      photo[i - 1],
+      photo[i],
+      clamp((y - landmark[i - 1]) / (landmark[i] - landmark[i - 1]), 0, 1),
+    )
+  }
   for (let v = 0; v < 660; v++) {
     const h = Math.min(125, 125 - (v - 4) / 1.8)
     const i = Math.max(
@@ -106,15 +128,12 @@ for (const [
         smooth((side - 1.1) / 0.6) *
           smooth((-h - 79) / 24) *
           (1 - smooth((-h - 104) / 19))
-      // Narrow the frontal projection below the cheek so it cannot sample
-      // the grey background either side of the jaw.
-      const limit = iris * (1.9 - 0.64 * smooth((-y - 24) / 68))
-      const fx = cx + clamp((x * iris) / 31, -limit, limit)
-      const fy =
-        cy -
-        (y > 0
-          ? (y * (cy - (ken ? 28 : mark ? 29 : 48))) / 114
-          : (y * (chin - cy)) / 111)
+      const fy = project(y)
+      const jaw = smooth((-y - 30) / 72)
+      const fx =
+        cx + ((x * iris) / 31) * (1 + (mark ? 0.12 : ken ? 0.04 : 0) * jaw)
+      // Turn towards the side photograph before the edge of the face.
+      // No repeated border texel across the underside of a cheek.
       const py = clamp(
         profileY - y * 0.426,
         ken ? 24 : mark ? 34 : 42,
@@ -129,8 +148,25 @@ for (const [
         smooth((py - profileY + 7) / 6) *
         smooth((profileY + 30 - py) / 6)
       const rear = smooth((side - 1.55) / 0.54)
-      const blend = smooth((side - 0.68) / 0.61)
-      const crown = smooth((y - 85) / 30)
+      const blend = smooth((side - 0.66 + 0.14 * jaw) / 0.64)
+      const crown = smooth((y - 75) / 28)
+      const hairTop = ken ? 24 : mark ? 29 : 46
+      const hairRadius = ken ? 151 : mark ? 145 : 165
+      // Follow the photographed arc into the temples and keep the grey
+      // studio surround outside the projection, even at the parting.
+      const hx = Math.sin(a * 1.15) * hairRadius
+      const hy = hairTop + hairRadius * (1 - Math.abs(Math.cos(a * 1.15))) + 12
+      const scalp = smooth((y - 6) / 42)
+      const hairX = mix(fx, cx + hx + (ken ? 0.25 : 0.12) * (y - 48), scalp)
+      const hairY = mix(fy, Math.max(hy + (89 - y) * 0.33, fy), scalp)
+      // Fill the gap between the receding frontal hairline and sideburn
+      // with a strip from each man's own side view, above the ear.
+      const temples =
+        smooth((side - 0.71) / 0.34) *
+        (1 - smooth((side - 1.25) / 0.32)) *
+        smooth((y - 11 - 33 * (1 - smooth((side - 0.84) / 0.42))) / 20) *
+        (1 - crown)
+      const sweep = (1.35 - side) * 32 - (y - 50) * 0.12
       for (let k = 0; k < 3; k++) {
         const temple = mix(
           sample(px, py, k),
@@ -142,12 +178,25 @@ for (const [
           clamp(profileY - y * 0.45, ken ? 30 : mark ? 35 : 41, profileY + 39),
           k,
         )
-        let colour = mix(sample(fx, fy, k), mix(temple, nape, rear), blend)
+        let colour = mix(
+          sample(hairX, hairY, k),
+          mix(temple, nape, rear),
+          blend,
+        )
         colour = mix(
           colour,
           sample(
-            cx + 55 * Math.sin(a),
-            (ken ? 49 : mark ? 57 : 78) + z * 0.28,
+            profile - sign * (sweep - (ken ? 8 : 0)),
+            clamp(profileY - y * 0.38, ken ? 34 : mark ? 37 : 48, profileY - 6),
+            k,
+          ),
+          temples * 0.93,
+        )
+        colour = mix(
+          colour,
+          sample(
+            cx + x * 1.17 + (ken ? 0.34 : 0.1) * (z + 60),
+            hairTop + 12 + x * x * 0.006 + (z + 65) * 0.25,
             k,
           ),
           crown,
@@ -156,7 +205,11 @@ for (const [
           colour,
           sample(cx + x * 0.84, chin + 34 + clamp(-h - 122, 0, 61) * 0.57, k) *
             0.9,
-          neck,
+          Math.max(
+            neck,
+            smooth((-h - 108) / 10),
+            smooth((-y - 62) / 36) * smooth((side - 0.38) / 0.55),
+          ),
         )
         tex[(v * 1024 + u) * 3 + k] = colour
       }
@@ -166,8 +219,8 @@ for (const [
     for (let x = -30; x <= 30; x++)
       for (let k = 0; k < 3; k++)
         tex[((716 + y) * 1024 + 32 + x) * 3 + k] = sample(
-          ear + x * (mark ? 0.46 : 0.58),
-          earY + y * 1.12,
+          ear + x * (ken ? 0.29 : mark ? 0.4 : 0.52),
+          earY + y * (ken ? 0.78 : 0.97),
           k,
         )
   for (let y = -26; y <= 26; y++)

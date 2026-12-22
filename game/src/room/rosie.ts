@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  Vector3,
   Float32BufferAttribute,
   Uint16BufferAttribute,
   MeshLambertMaterial,
@@ -10,6 +11,74 @@ import {
   type Mesh,
 } from 'three'
 import { smooth } from '../cid/moretti.ts'
+
+// The export assigns isolated triangles at the nostril, eye and cheek
+// to the cardigan material. Put them back before subdividing or blinking.
+// Keep the existing UV islands. A corner must belong to the same island
+// as its neighbours, otherwise it would sample the far side of the face.
+function key(g: BufferGeometry, i: number) {
+  const p = g.attributes.position
+  return [p.getX(i), p.getY(i), p.getZ(i)]
+    .map((x) => Math.round(x * 100000))
+    .join(',')
+}
+export function joinFace(face?: BufferGeometry, body?: BufferGeometry) {
+  if (!face?.index || !body?.index) return
+  const ids = new Map<string, number[]>()
+  for (let i = 0; i < face.attributes.position.count; i++) {
+    const k = key(face, i)
+    const group = ids.get(k) ?? []
+    group.push(i)
+    ids.set(k, group)
+  }
+  const source = body.index.array,
+    p = body.attributes.position,
+    uv = face.attributes.uv
+  const keep: number[] = [],
+    tri = Array.from(face.index.array)
+  for (let i = 0; i < source.length; i += 3) {
+    const a = source[i],
+      b = source[i + 1],
+      c = source[i + 2]
+    if (p.getY(a) > 1.37 && p.getY(a) < 1.58 && p.getZ(a) > 0.06) {
+      const corners = [a, b, c].map((v) => ids.get(key(body, v)) ?? [])
+      const island = corners.find((row) => row.length === 1)
+      if (island) {
+        const t = uv.getY(island[0])
+        const indices = corners.map((row) =>
+          row.find((j) => Math.abs(uv.getY(j) - t) < 0.09),
+        )
+        if (indices.every((j) => j !== undefined)) {
+          tri.push(...indices)
+          continue
+        }
+      }
+    }
+    keep.push(a, b, c)
+  }
+  body.setIndex(keep)
+  face.setIndex(tri)
+}
+
+// Average lighting across coincident vertices without welding texture seams.
+function smoothNormals(g: BufferGeometry) {
+  g.computeVertexNormals()
+  const n = g.attributes.normal,
+    groups = new Map<string, Vector3>()
+  const v = new Vector3(),
+    normals: Vector3[] = []
+  for (let i = 0; i < n.count; i++) {
+    const k = key(g, i),
+      total = groups.get(k) ?? new Vector3()
+    total.add(v.fromBufferAttribute(n, i))
+    groups.set(k, total)
+    normals.push(total)
+  }
+  normals.forEach((v, i) => {
+    v.normalize()
+    n.setXYZ(i, v.x, v.y, v.z)
+  })
+}
 
 // Split indexed edges, not coincident positions. The two cheeks have
 // separate islands and even vertices on the seam can have different UVs.
@@ -117,16 +186,18 @@ export function dressRosie(mesh: Mesh, knit?: Texture) {
   }
   const skin = old.name === 'rosie_face'
   if (!skin && old.name !== 'rosie_glasses') return
-  mesh.material = new MeshPhongMaterial({
-    name: old.name,
-    map: old.map,
-    side: old.side,
-    color: old.color,
-    specular: skin ? 0x211b19 : 0x897364,
-    shininess: skin ? 21 : 61,
-  })
-  old.dispose()
-  if (!skin) return
+  if (!skin) {
+    mesh.material = new MeshPhongMaterial({
+      name: old.name,
+      map: old.map,
+      side: old.side,
+      color: old.color,
+      specular: 0x897364,
+      shininess: 61,
+    })
+    old.dispose()
+    return
+  }
   const g = (mesh.geometry = refine(refine(mesh.geometry)))
   const p = g.attributes.position
   const delta = new Float32Array(p.count * 3)
@@ -137,15 +208,33 @@ export function dressRosie(mesh: Mesh, knit?: Texture) {
     const front = smooth((1000 * p.getZ(i) - 93) / 40)
     const relief = (cx: number, cy: number, w: number, d: number) =>
       Math.exp(-(((x - cx) / w) ** 2 + ((h - cy) / d) ** 2))
-    const depth =
-      3.3 * relief(34, 14, 22, 8) +
-      2.5 * relief(34, 0, 13, 5) +
-      4 * relief(43, -23, 24, 16) +
-      2.8 * relief(12, -42, 6, 6) +
-      2.7 * relief(6, -75, 16, 4) +
-      3 * relief(4, -82, 18, 4) +
-      3.1 * relief(2, -100, 29, 10)
-    p.setZ(i, p.getZ(i) + depth * front * 0.001)
+    // Fit a single continuous sagittal profile from the forehead to
+    // the chin. The old triangulation already contains an asymmetric
+    // wedge at the nose, so replace its depth instead of adding to it.
+    const z = p.getZ(i) * 1000
+    const plane =
+      148 -
+      0.0059 * x * x -
+      0.00095 * h * h +
+      6 * relief(24, 17, 43, 13) -
+      7 * relief(34, 0, 16, 9) +
+      5 * relief(34, 0, 13, 4) +
+      7 * relief(43, -27, 24, 16)
+    const bridge =
+      11 * relief(0, -18, 11, 21) +
+      16 * relief(0, -29, 13, 11) +
+      9 * relief(13, -36, 8, 8)
+    const lips =
+      12 * relief(0, -66, 28, 23) +
+      5 * relief(0, -68, 17, 4.5) +
+      6 * relief(0, -77, 19, 5)
+    const chin = 18 * relief(0, -105, 28, 17)
+    const mix =
+      front *
+      smooth((72 - x) / 26) *
+      smooth((h + 123) / 16) *
+      smooth((68 - h) / 23)
+    p.setZ(i, (z + (plane + bridge + lips + chin - z) * mix * 0.9) * 0.001)
     const lid =
       front *
       smooth((21 - Math.abs(x - 34)) / 9) *
@@ -154,7 +243,7 @@ export function dressRosie(mesh: Mesh, knit?: Texture) {
     delta[i * 3 + 1] = (-2 - h + 0.005 * (x - 34) ** 2) * lid * 0.001
     delta[i * 3 + 2] = 0.001 * lid
   }
-  g.computeVertexNormals()
+  smoothNormals(g)
   g.morphTargetsRelative = true
   g.morphAttributes.position = [new Float32BufferAttribute(delta, 3)]
   mesh.updateMorphTargets()

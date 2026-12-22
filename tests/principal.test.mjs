@@ -162,7 +162,7 @@ test('Crystal’s heels and calves reach the quilt and the light bake covers eve
 
 test('Rosie’s actual face keeps four normalised influences and both UV islands after subdivision', async () => {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
-  const { dressRosie } = await import('../game/src/room/rosie.ts')
+  const { dressRosie, joinFace } = await import('../game/src/room/rosie.ts')
   const data = gunzipSync(readFileSync(dir + 'rosie-rigged.bin'))
   const end = 20 + data.readUInt32LE(12)
   const gltf = JSON.parse(data.subarray(20, end))
@@ -206,13 +206,27 @@ test('Rosie’s actual face keeps four normalised influences and both UV islands
       await reader.getDependency('accessor', primitive.attributes[key]),
     )
   m.geometry.setIndex(await reader.getDependency('accessor', primitive.indices))
+  const torso = gltf.meshes
+    .flatMap((m) => m.primitives)
+    .find((p) => gltf.materials[p.material].name === 'rosie_body')
+  const body = new Mesh().geometry
+  body.setAttribute(
+    'position',
+    await reader.getDependency('accessor', torso.attributes.POSITION),
+  )
+  body.setIndex(await reader.getDependency('accessor', torso.indices))
+  const faces = (m.geometry.index.count + body.index.count) / 3
+  joinFace(m.geometry, body)
+  const joined = m.geometry.index.count / 3
+  assert.equal(joined, 920)
+  assert.equal(joined + body.index.count / 3, faces)
   const original = m.geometry.attributes.uv
   m.normalizeSkinWeights()
   dressRosie(m)
   const g = m.geometry,
     w = g.attributes.skinWeight,
     uv = g.attributes.uv
-  assert.equal(g.index.count / 3, 14464)
+  assert.equal(g.index.count / 3, joined * 16)
   for (let i = 0; i < original.count; i++) {
     assert.equal(uv.getX(i), original.getX(i))
     assert.equal(uv.getY(i), original.getY(i))
@@ -224,4 +238,51 @@ test('Rosie’s actual face keeps four normalised influences and both UV islands
     if (blink.getY(i) !== 0) sides.add(Math.sign(g.attributes.position.getX(i)))
   }
   assert.equal(sides.size, 2)
+  // UV islands stay separate but no longer create a centre lighting seam.
+  const { position: p, normal: n } = g.attributes
+  const seams = new Map()
+  let shared = 0,
+    tip = 0
+  for (let i = 0; i < p.count; i++) {
+    const key = [p.getX(i), p.getY(i), p.getZ(i)]
+      .map((x) => Math.round(x * 1e5))
+      .join(',')
+    const j = seams.get(key)
+    if (j !== undefined && Math.abs(uv.getY(i) - uv.getY(j)) > 0.01) {
+      const a = new Vector3().fromBufferAttribute(n, i)
+      const b = new Vector3().fromBufferAttribute(n, j)
+      assert(a.distanceTo(b) < 1e-5)
+      shared++
+    }
+    seams.set(key, i)
+    if (p.getZ(i) > p.getZ(tip)) tip = i
+  }
+  assert(shared > 10)
+  assert(p.getY(tip) > 1.45 && p.getY(tip) < 1.48)
+  assert(p.getZ(tip) < 0.18)
+})
+
+test('The three portraits taper above the temples and meet at a single crown', async () => {
+  const { likeness } = await import('../game/src/cid/likeness.ts')
+  const { sections } = await import('../game/src/cid/moretti.ts')
+  const halfWidths = {}
+  for (const role of ['mark', 'victor', 'stewart']) {
+    const fit = likeness(role)
+    const width = (h) =>
+      fit(
+        Math.PI / 2,
+        sections.find((s) => s[0] === h),
+      ).x
+    const cap = sections.at(-1)
+    const peak = fit(0, cap)
+    for (let i = -56; i <= 56; i++) {
+      const p = fit((i * Math.PI) / 56, cap)
+      assert(Math.hypot(p.x - peak.x, p.y - peak.y, p.z - peak.z) < 0.001)
+    }
+    assert(width(104) < 0.82 * width(18))
+    assert(width(-97) < width(-21))
+    halfWidths[role] = width(18)
+  }
+  assert(halfWidths.victor < halfWidths.mark)
+  assert(halfWidths.mark < halfWidths.stewart)
 })
