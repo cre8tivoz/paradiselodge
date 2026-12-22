@@ -10,10 +10,10 @@ const el = (id: string) => document.getElementById(id)!
 const game = el('game'),
   modal = el('modal'),
   title = el('title')
-const rehearsal = new URLSearchParams(location.search).get('scene') === 'fight'
-const log = finale(undefined, rehearsal)
-if (rehearsal)
-  for (const beat of ['talk', ...leads, 'office'] as Beat[]) log.advance(beat)
+// Old test links remain isolated from saves, but never pre-answer Ken's interview.
+const legacyPreview =
+  new URLSearchParams(location.search).get('scene') === 'fight'
+const log = finale(undefined, legacyPreview)
 const has = (id: Beat) => log.done.includes(id)
 const next = () => log.choices[0]
 const wantsWalk = () => next() === 'talk' || next() === 'catch'
@@ -890,7 +890,6 @@ async function init() {
     ? 'Resume the case '
     : 'Enter the bar '
   el('load').firstElementChild!.setAttribute('style', 'width:45%')
-  if (rehearsal) el('enter').firstChild!.textContent = 'At the bar '
   if (!has('catch')) {
     try {
       const { walk } = await import('./walk.ts')

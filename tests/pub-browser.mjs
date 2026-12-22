@@ -96,7 +96,10 @@ try {
       await choose('mahoneys')
       await page.waitForURL('**/?chapter=4')
       assert.equal((await save()).current, 'scene5')
-    } else await page.goto(base + '?chapter=4')
+    } else
+      await page.goto(
+        base + (id === 'iPad' ? '?chapter=4&scene=fight' : '?chapter=4'),
+      )
     await page.waitForSelector('#enter')
     assert.equal(await page.locator('#walk').count(), fallback ? 0 : 1)
     await shot('title')
@@ -110,7 +113,66 @@ try {
       ),
       'bytes',
     )
+    const move = async (key, until) => {
+      // Exercise actual pointer capture on the stick, not the approach button.
+      if (touch) {
+        const r = await page.locator('#pad').boundingBox()
+        const x = r.x + r.width / 2,
+          y = r.y + r.height / 2
+        const cdp = await page.context().newCDPSession(page)
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x, y }],
+        })
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [
+            { x: x + (key === 'd' ? 34 : 0), y: y - (key === 'w' ? 34 : 0) },
+          ],
+        })
+        try {
+          await until()
+        } finally {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+          })
+          await cdp.detach()
+        }
+      } else {
+        await page.keyboard.down(key)
+        try {
+          await until()
+        } finally {
+          await page.keyboard.up(key)
+        }
+      }
+    }
+    if (!fallback) {
+      assert.equal(
+        await page.getAttribute('#walk', 'data-position'),
+        '-0.250,5.920',
+      )
+      assert.equal(
+        await page.innerText('#verb').then((t) => t.toLowerCase()),
+        'approach',
+      )
+      assert(await page.locator('#exchange').isHidden())
+    }
     await shot('door')
+    if (id === 'Phone') {
+      await move('w', () =>
+        page.waitForFunction(
+          () =>
+            Number(
+              document.querySelector('#walk').dataset.position.split(',')[1],
+            ) < 2.9,
+          null,
+          { timeout: 30000 },
+        ),
+      )
+      await shot('inside')
+    }
     const walk = async () => {
       if (!fallback) {
         await act()
@@ -134,6 +196,8 @@ try {
     await shot('ken')
     await act()
     await page.waitForSelector(fallback ? '.ken' : '#exchange:visible')
+    if (!fallback)
+      assert.equal(await page.locator('#exchange button').count(), 3)
     await shot('talk')
     if (fallback) {
       await choose('show-lighter')
@@ -193,41 +257,6 @@ try {
         return snapshot.text
       }
       const position = () => page.getAttribute('#walk', 'data-position')
-      const move = async (key, until) => {
-        // Exercise actual pointer capture on the stick, not the approach button.
-        if (touch) {
-          const r = await page.locator('#pad').boundingBox()
-          const x = r.x + r.width / 2,
-            y = r.y + r.height / 2
-          const cdp = await page.context().newCDPSession(page)
-          await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchStart',
-            touchPoints: [{ x, y }],
-          })
-          await cdp.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [
-              { x: x + (key === 'd' ? 34 : 0), y: y - (key === 'w' ? 34 : 0) },
-            ],
-          })
-          try {
-            await until()
-          } finally {
-            await cdp.send('Input.dispatchTouchEvent', {
-              type: 'touchEnd',
-              touchPoints: [],
-            })
-            await cdp.detach()
-          }
-        } else {
-          await page.keyboard.down(key)
-          try {
-            await until()
-          } finally {
-            await page.keyboard.up(key)
-          }
-        }
-      }
       assert.match(await phase('noise'), /fight has broken out/)
       if (touch && id !== 'Phone') await act()
       await phase('separate')

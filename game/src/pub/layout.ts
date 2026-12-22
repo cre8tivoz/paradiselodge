@@ -6,7 +6,9 @@ export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 // The centre of every row is clear, including through the open street door.
 export function open({ x, z }: Point) {
   if (z > 5.96 || z < -3.82) return false
-  if (z > 3.5) return Math.abs(x + 0.25) < 0.56
+  // Align the left edge of the doorway with the first stool. A held
+  // forward input can slide past it without getting trapped at the jamb.
+  if (z > 3.5) return x >= -0.65 && x < 0.31
   if (x < -1.04 || x > 3.17) return false
   if (z > -2.66 && z < 3.05 && x > 0.68) return false
   if (

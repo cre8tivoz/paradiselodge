@@ -39,7 +39,6 @@ export async function walk(
   const cam = new PerspectiveCamera(53, 1, 0.035, 40)
   const p = { ...spawn }
   if (chase || atBar) Object.assign(p, seat, { yaw: chase ? 0.12 : 1.19 })
-  else if (innerWidth < innerHeight) p.yaw = 0.18
   let autoTurn = !reduced
   const event = new Encounter(chase)
   if (atBar && !chase) event.standing = false

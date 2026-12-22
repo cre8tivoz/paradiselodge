@@ -198,7 +198,7 @@ test('the pub stays live until Miller looks, intervenes and closes the distance'
   assert(!story.canCatch(p))
   assert(story.canCatch({ x: -0.25, z: -3.4 }))
 })
-test('a direct fight rehearsal cannot advance an active campaign', () => {
+test('legacy preview links start fresh without advancing an active campaign', () => {
   const active = {
     ...handoff,
     evidence: [...handoff.evidence, 'pub.talk', 'pub.diary'],
@@ -208,4 +208,11 @@ test('a direct fight rehearsal cannot advance an active campaign', () => {
   assert.deepEqual(trial.done, [])
   while (trial.choices.length) assert(trial.advance(trial.choices[0]))
   assert.deepEqual(save.read(), active)
+})
+
+test('forward from either edge of the doorway clears the first stool', () => {
+  for (let x = -1; x <= 0.6; x += 0.01) {
+    if (!open({ x, z: 3.52 })) continue
+    for (let z = 3.51; z >= 2.67; z -= 0.01) assert(open({ x, z }))
+  }
 })
