@@ -1,3 +1,4 @@
+import { blink, focus } from './moretti.ts'
 import { stance } from './cast.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -759,7 +760,8 @@ export async function stationSet(done: Set<Task>) {
   man.rotation.y = pi + 0.66
   visitor.position.set(3.43, 0, 2.765)
   visitor.rotation.y = -0.047
-  const idle = stance(man, false)
+  const idle = stance(man, false, true)
+  const look = focus(man)
   const person = stance(visitor, true)
   const cup = new T.Mesh(
     new T.CylinderGeometry(0.052, 0.044, 0.122, 24),
@@ -776,7 +778,7 @@ export async function stationSet(done: Set<Task>) {
   s.add(tea)
   return {
     scene: s,
-    update(x: number, z: number) {
+    update(x: number, z: number, moving: boolean) {
       if (lastSize !== done.size) {
         screen(crt.image.getContext('2d')!)
         crt.needsUpdate = true
@@ -792,6 +794,7 @@ export async function stationSet(done: Set<Task>) {
           done.has('identified')
       const t = performance.now() * 0.001
       idle(x, z, t)
+      look?.(x, 1.57, z, moving ? blink(t) : 0)
       if (visitor.visible) person(x, z, t)
     },
   }

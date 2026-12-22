@@ -1,3 +1,9 @@
+import {
+  portrait as joeyHead,
+  uniform,
+  eyelids,
+  facePartner,
+} from './moretti.ts'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -11,7 +17,7 @@ const sat = (v: number) => Math.min(1, Math.max(0, v))
 const bell = (x: number) => Math.exp(-x * x)
 const smooth = (v: number) => sat(v) ** 2 * (3 - 2 * sat(v))
 type Sample = (a: number, i: number, y: number) => [number, number, number?]
-type Skin = string | ((y: number) => [string, string, number])
+type Skin = string | ((y: number, x: number) => [string, string, number])
 const colour = new T.Color()
 function batch(mesh: T.SkinnedMesh<T.BufferGeometry, T.MeshLambertMaterial>) {
   const xyz: number[] = [],
@@ -32,16 +38,21 @@ function batch(mesh: T.SkinnedMesh<T.BufferGeometry, T.MeshLambertMaterial>) {
     colour.setHex(col).multiplyScalar(gain)
     rgb.push(colour.r, colour.g, colour.b)
     const [a, b, k] =
-      typeof skin === 'string' ? ([skin, skin, 0] as const) : skin(p[1])
+      typeof skin === 'string' ? ([skin, skin, 0] as const) : skin(p[1], p[0])
     ids.push(joint(a), joint(b), 0, 0)
     weights.push(1 - k, k, 0, 0)
   }
-  function grid(n: number, m: number, fn: (a: number, i: number) => void) {
+  function grid(
+    n: number,
+    m: number,
+    fn: (a: number, i: number) => void,
+    omit?: (column: number, row: number) => boolean,
+  ) {
     const start = xyz.length / 3
     for (let i = 0; i < m; i++)
       for (let j = 0; j <= n; j++) {
         fn(((j / n) * 2 - 1) * pi, i)
-        if (i && j) {
+        if (i && j && !omit?.(j - 1, i - 1)) {
           const k = start + i * (n + 1) + j
           indices.push(k - n - 2, k - 1, k, k - n - 2, k, k - n - 1)
         }
@@ -129,7 +140,7 @@ function batch(mesh: T.SkinnedMesh<T.BufferGeometry, T.MeshLambertMaterial>) {
   }
   return { point, grid, loft, box, oval, finish }
 }
-type Parts = ReturnType<typeof batch>
+export type Parts = ReturnType<typeof batch>
 
 export type Role =
   'mark' | 'moretti' | 'stewart' | 'victor' | 'singlet' | 'checks'
@@ -382,6 +393,7 @@ function upper(
   { loft, box, oval, grid, point }: Parts,
   role: Role,
   eye: number,
+  fitted: boolean,
 ) {
   const mark = role === 'mark'
   const dy = mark ? 0.033 : 0,
@@ -393,31 +405,32 @@ function upper(
   // The neck has a forward throat, two diagonal tendons and a longer
   // nape. Transfer the turn progressively from the collar to the skull.
   const girth = role === 'stewart' ? 1.14 : mark ? 1.07 : 1
-  grid(44, 19, (a, i) => {
-    const k = i / 18,
-      f = Math.cos(a),
-      side = Math.abs(a)
-    const tendon = bell((side - 0.39 - 0.94 * k) / 0.21)
-    const y = eye - 0.182 + 0.159 * k
-    const notch = bell(a / 0.22) * bell((k - 0.23) / 0.135)
-    const throat = bell(a / 0.27) * bell((k - 0.47) / 0.083)
-    const muscle = 0.0045 * tendon + 0.0038 * throat - 0.004 * notch
-    const r = (0.054 + 0.046 * (1 - k) ** 4 + 0.011 * k * k) * girth + muscle
-    const d = (0.06 + 0.032 * (1 - k) ** 3 + 0.004 * k) * girth + muscle
-    const shade =
-      0.72 -
-      0.3 * smooth((k - 0.18) / 0.49) -
-      0.14 * notch -
-      0.12 * bell((side - 0.64 - 0.94 * k) / 0.17) +
-      0.08 * tendon
-    point(
-      () => ['chest', 'head', smooth((k - 0.29) / 0.67)],
-      [r * Math.sin(a), y, -d * f - 0.008 + 0.011 * (1 - k)],
-      [0.49 + 0.11 * Math.sin(a), 1.066 + 0.097 * (1 - k)],
-      0xfff7f4,
-      shade,
-    )
-  })
+  if (!fitted)
+    grid(44, 19, (a, i) => {
+      const k = i / 18,
+        f = Math.cos(a),
+        side = Math.abs(a)
+      const tendon = bell((side - 0.39 - 0.94 * k) / 0.21)
+      const y = eye - 0.182 + 0.159 * k
+      const notch = bell(a / 0.22) * bell((k - 0.23) / 0.135)
+      const throat = bell(a / 0.27) * bell((k - 0.47) / 0.083)
+      const muscle = 0.0045 * tendon + 0.0038 * throat - 0.004 * notch
+      const r = (0.054 + 0.046 * (1 - k) ** 4 + 0.011 * k * k) * girth + muscle
+      const d = (0.06 + 0.032 * (1 - k) ** 3 + 0.004 * k) * girth + muscle
+      const shade =
+        0.72 -
+        0.3 * smooth((k - 0.18) / 0.49) -
+        0.14 * notch -
+        0.12 * bell((side - 0.64 - 0.94 * k) / 0.17) +
+        0.08 * tendon
+      point(
+        () => ['chest', 'head', smooth((k - 0.29) / 0.67)],
+        [r * Math.sin(a), y, -d * f - 0.008 + 0.011 * (1 - k)],
+        [0.49 + 0.11 * Math.sin(a), 1.066 + 0.097 * (1 - k)],
+        0xfff7f4,
+        shade,
+      )
+    })
   const rows: Ring[] = [
     [0.957, 0.15, 0.105],
     [0.99, 0.167, 0.119],
@@ -442,7 +455,7 @@ function upper(
   const depth = mark ? 1.09 : 1
   // Interpolate close cross sections for the diagonal folds at the armpit and tuck.
   const count = rows.length * 4 - 3
-  grid(80, count, (a, i) => {
+  grid(fitted ? 64 : 80, count, (a, i) => {
     const k = Math.min(rows.length - 2, Math.floor(i / 4)),
       t = i / 4 - k
     const at = (j: number) =>
@@ -477,6 +490,41 @@ function upper(
       crease * 29 -
       0.19 * bell((y - 1.495) / 0.051) * bell(r / 0.44) -
       0.11 * bell((y - 1.24) / 0.065)
+    if (fitted) {
+      // Dip the neckline to the first button, lower the shoulder seam
+      // and project each panel independently to avoid a mirrored back.
+      const shoulder = smooth((y - 1.435) / 0.09) * smooth((r - 0.42) / 0.48)
+      const notch = sat(1 - Math.abs(x) / 0.068) * sat(c * 2)
+      const yy = Math.min(y - 0.009 * shoulder, 1.549 - 0.15 * notch ** 0.85)
+      const u = c > 0 ? 182 + 397 * x : 536 + 320 * x
+      const v =
+        c > 0
+          ? Math.max(110, 297 - (yy - 1) * 438)
+          : Math.max(77, 257 - (yy - 1) * 388)
+      const seam =
+        bell((Math.abs(x) - 0.153) / 0.005) * bell((yy - 1.407) / 0.088)
+      const tension =
+        0.0052 *
+        Math.sin(79 * yy + 107 * Math.abs(x) + 6 * x) *
+        bell((yy - 1.436) / 0.07) *
+        bell((Math.abs(x) - 0.135) / 0.053)
+      point(
+        chest,
+        [x, yy, z + 0.014 * notch * smooth((y - 1.413) / 0.055) + tension],
+        [u / 944, (672 + Math.max(50, v)) / 512],
+        0xd3daf0,
+        g *
+          (0.98 -
+            0.22 * seam +
+            21 * tension -
+            0.21 * shoulder -
+            0.23 * bell((y - 1.51) / 0.045) -
+            0.53 *
+              bell((y - 1.47) / 0.048) *
+              bell((Math.abs(x) - 0.074) / 0.047)),
+      )
+      return
+    }
     point(
       chest,
       [x, y + dy * sat((y - 1.2) / 0.28), z],
@@ -506,23 +554,26 @@ function upper(
         [1.55, 0.061, 0.082],
         [1.553, 0.054, 0.078],
       ]
-  grid(12, inset.length, (a, i) => {
-    const [y, r, d] = inset[i]
-    const f = a / pi
-    const t = sat((y - inset[0][0]) / (inset.at(-1)![0] - inset[0][0]))
-    const width = 0.08 + 0.18 * t
-    const tendon = bell((Math.abs(f) - 0.47 - 0.21 * t) / 0.23)
-    point(
-      () => ['chest', 'head', 0.17 * t * t],
-      [f * r, y, -d + f * f * r * 0.12 - 0.003 * tendon],
-      [0.5 + f * width, 1.024 + 0.205 * (1 - t)],
-      0xeee4de,
-      (1 - 0.44 * Math.abs(f) ** 4) *
-        (0.76 + 0.115 * tendon) *
-        (1 - 0.22 * bell((t - 0.68) / 0.14) - 0.33 * smooth((t - 0.71) / 0.28)),
-    )
-  })
-  if (role !== 'singlet')
+  if (!fitted)
+    grid(12, inset.length, (a, i) => {
+      const [y, r, d] = inset[i]
+      const f = a / pi
+      const t = sat((y - inset[0][0]) / (inset.at(-1)![0] - inset[0][0]))
+      const width = 0.08 + 0.18 * t
+      const tendon = bell((Math.abs(f) - 0.47 - 0.21 * t) / 0.23)
+      point(
+        () => ['chest', 'head', 0.17 * t * t],
+        [f * r, y, -d + f * f * r * 0.12 - 0.003 * tendon],
+        [0.5 + f * width, 1.024 + 0.205 * (1 - t)],
+        0xeee4de,
+        (1 - 0.44 * Math.abs(f) ** 4) *
+          (0.76 + 0.115 * tendon) *
+          (1 -
+            0.22 * bell((t - 0.68) / 0.14) -
+            0.33 * smooth((t - 0.71) / 0.28)),
+      )
+    })
+  if (!fitted && role !== 'singlet')
     grid(42, 5, (a, i) => {
       const phi = a * 0.855 + pi,
         opening = Math.abs(a) / pi
@@ -547,7 +598,7 @@ function upper(
       [0.041, 1.478, -0.135],
       [0.043, 1.552, -0.087],
     ]
-    if (role !== 'singlet')
+    if (!fitted && role !== 'singlet')
       grid(1, leaf.length, (a, i) => {
         const [x, y, z] = leaf[i]
         const inner = a < 0
@@ -563,7 +614,7 @@ function upper(
           inner ? 1.09 : 0.82,
         )
       })
-    if (role !== 'singlet')
+    if (!fitted && role !== 'singlet')
       grid(1, leaf.length, (a, i) => {
         const [x, y, z] = leaf[i]
         point(
@@ -574,68 +625,71 @@ function upper(
           a < 0 ? 0.31 : 0.7,
         )
       })
-    grid(1, inset.length, (a, i) => {
-      const [y, r, d] = inset[i]
-      point(
-        'chest',
-        [
-          side * (r + (a < 0 ? 0 : 0.012)),
-          y,
-          -d + r * 0.11 - (a < 0 ? 0.002 : 0.001),
-        ],
-        shirt,
-        tint,
-        a < 0 ? 0.52 : 1,
-      )
-    })
-    if (role === 'moretti') {
-      box(
-        'chest',
-        [0.154 * side, 1.523, -0.011],
-        [0.116, 0.013, 0.059],
-        shirt,
-        0x323849,
-        [0, 0, -0.17 * side],
-      )
-      oval(
-        'chest',
-        [0.108 * side, 1.538, -0.01],
-        [0.007, 0.003, 0.007],
-        metal,
-        0xb6b7ba,
-      )
-      // Pockets follow the curve of the chest.
-      grid(16, 6, (a, i) => {
-        const x = 0.09 + a * 0.017
-        const y = [
-          1.234 + 0.014 * sat(Math.abs(a) - 1.4),
-          1.328,
-          1.329,
-          1.333,
-          1.34,
-          1.369,
-        ][i]
-        const d =
-          0.14 -
-          Math.max(0, 1.34 - y) * 0.084 +
-          [0.003, 0.003, 0.001, 0.011, 0.013, 0.012][i]
-        const z = -d * Math.pow(1 - (x / 0.198) ** 2, 0.39)
+    if (!fitted)
+      grid(1, inset.length, (a, i) => {
+        const [y, r, d] = inset[i]
         point(
           'chest',
-          [side * x, y, z],
-          [a * 0.09 + 0.5, y - 1],
+          [
+            side * (r + (a < 0 ? 0 : 0.012)),
+            y,
+            -d + r * 0.11 - (a < 0 ? 0.002 : 0.001),
+          ],
+          shirt,
           tint,
-          [0.94, 0.93, 0.52, 0.86, 1, 1][i],
+          a < 0 ? 0.52 : 1,
         )
       })
-      oval(
-        'chest',
-        [0.09 * side, 1.352, -0.142],
-        [0.005, 0.005, 0.003],
-        metal,
-        0xc4cad3,
-      )
-      if (side === -1) {
+    if (role === 'moretti') {
+      if (!fitted) {
+        box(
+          'chest',
+          [0.154 * side, 1.523, -0.011],
+          [0.116, 0.013, 0.059],
+          shirt,
+          0x323849,
+          [0, 0, -0.17 * side],
+        )
+        oval(
+          'chest',
+          [0.108 * side, 1.538, -0.01],
+          [0.007, 0.003, 0.007],
+          metal,
+          0xb6b7ba,
+        )
+        // Pockets follow the curve of the chest.
+        grid(16, 6, (a, i) => {
+          const x = 0.09 + a * 0.017
+          const y = [
+            1.234 + 0.014 * sat(Math.abs(a) - 1.4),
+            1.328,
+            1.329,
+            1.333,
+            1.34,
+            1.369,
+          ][i]
+          const d =
+            0.14 -
+            Math.max(0, 1.34 - y) * 0.084 +
+            [0.003, 0.003, 0.001, 0.011, 0.013, 0.012][i]
+          const z = -d * Math.pow(1 - (x / 0.198) ** 2, 0.39)
+          point(
+            'chest',
+            [side * x, y, z],
+            [a * 0.09 + 0.5, y - 1],
+            tint,
+            [0.94, 0.93, 0.52, 0.86, 1, 1][i],
+          )
+        })
+        oval(
+          'chest',
+          [0.09 * side, 1.352, -0.142],
+          [0.005, 0.005, 0.003],
+          metal,
+          0xc4cad3,
+        )
+      }
+      if (!fitted && side === -1) {
         for (let pen = 0; pen < 2; pen++) {
           box(
             'chest',
@@ -646,7 +700,7 @@ function upper(
           )
         }
       }
-      if (side === 1)
+      if (!fitted && side === 1)
         box(
           'chest',
           [0.087, 1.392, -0.137],
@@ -657,32 +711,34 @@ function upper(
         )
     }
   }
-  const placket: Ring[] = [
-    [1.003, 0.128],
-    [1.077, 0.126],
-    [1.155, 0.124],
-    [1.25, 0.132],
-    [1.333, 0.142],
-    [base - 0.008, mark ? 0.145 : 0.134],
-  ].map(([y, z]) => [y, 0.011, 0.003, -z * depth])
-  loft(chest, placket, still(shirt), tint, 12, 0.48)
-  const buttonY = mark ? 1.39 : 1.41
-  oval(
-    'chest',
-    [0, buttonY, -(mark ? 0.16 : 0.143)],
-    [0.005, 0.005, 0.003],
-    metal,
-    mark ? 0x79777b : 0xe3ded8,
-  )
-  for (let i = 0; i < 5; i++) {
-    const y = 1.351 - i * 0.073
+  if (!fitted) {
+    const placket: Ring[] = [
+      [1.003, 0.128],
+      [1.077, 0.126],
+      [1.155, 0.124],
+      [1.25, 0.132],
+      [1.333, 0.142],
+      [base - 0.008, mark ? 0.145 : 0.134],
+    ].map(([y, z]) => [y, 0.011, 0.003, -z * depth])
+    loft(chest, placket, still(shirt), tint, 12, 0.48)
+    const buttonY = mark ? 1.39 : 1.41
     oval(
-      chest,
-      [0, y, -[0.149, 0.141, 0.133, 0.13, 0.133][i] * depth],
-      [0.005, 0.005, 0.002],
+      'chest',
+      [0, buttonY, -(mark ? 0.16 : 0.143)],
+      [0.005, 0.005, 0.003],
       metal,
       mark ? 0x79777b : 0xe3ded8,
     )
+    for (let i = 0; i < 5; i++) {
+      const y = 1.351 - i * 0.073
+      oval(
+        chest,
+        [0, y, -[0.149, 0.141, 0.133, 0.13, 0.133][i] * depth],
+        [0.005, 0.005, 0.002],
+        metal,
+        mark ? 0x79777b : 0xe3ded8,
+      )
+    }
   }
   loft(
     'hips',
@@ -736,7 +792,7 @@ function upper(
     }
   }
 }
-function arms({ loft, oval, box }: Parts, role: Role) {
+function arms({ loft, oval, box }: Parts, role: Role, fitted: boolean) {
   const mark = role === 'mark'
   for (const s of [-1, 1]) {
     const tag = s < 0 ? 'l' : 'r'
@@ -749,13 +805,14 @@ function arms({ loft, oval, box }: Parts, role: Role) {
     const bone: Skin = (y) => [elbow, shoulder, smooth((y - 1.141) / 0.126)]
     const skin: UV = [0.631, 0.32]
     // Keep a rounded deltoid under the sleeve when the upper arm lifts.
-    oval(
-      shoulder,
-      [s * x0, top - 0.041, 0],
-      [0.076, 0.079, 0.078],
-      [0.26, 0.71],
-      role === 'singlet' ? flesh : fabric[role],
-    )
+    if (!fitted)
+      oval(
+        shoulder,
+        [s * x0, top - 0.041, 0],
+        [0.076, 0.079, 0.078],
+        [0.26, 0.71],
+        role === 'singlet' ? flesh : fabric[role],
+      )
     const sleeve: Ring[] = [
       [-0.207, 0.074, 0.078],
       [-0.204, 0.078, 0.082],
@@ -770,23 +827,24 @@ function arms({ loft, oval, box }: Parts, role: Role) {
       [0.024, 0.04, 0.049],
       [0.03, 0.009, 0.011],
     ]
-    loft(
-      shoulder,
-      sleeve.map(([h, w, d]) => [
-        h + top,
-        w * (mark ? 1.06 : 1),
-        d,
-        0.002,
-        s * (x0 - 0.011 - h * 0.245),
-      ]),
-      (a, i) => [
-        0.5 + 0.35 * Math.sin(a),
-        (0.9 - i * 0.07) * (role === 'checks' ? 0.58 : 1),
-        [0.53, 0.77, 0.92, 0.65, 0.94, 0.99, 1, 0.95, 0.97, 1, 0.96, 0.9][i],
-      ],
-      role === 'singlet' ? flesh : fabric[role],
-    )
-    if (role === 'moretti') {
+    if (!fitted)
+      loft(
+        shoulder,
+        sleeve.map(([h, w, d]) => [
+          h + top,
+          w * (mark ? 1.06 : 1),
+          d,
+          0.002,
+          s * (x0 - 0.011 - h * 0.245),
+        ]),
+        (a, i) => [
+          0.5 + 0.35 * Math.sin(a),
+          (0.9 - i * 0.07) * (role === 'checks' ? 0.58 : 1),
+          [0.53, 0.77, 0.92, 0.65, 0.94, 0.99, 1, 0.95, 0.97, 1, 0.96, 0.9][i],
+        ],
+        role === 'singlet' ? flesh : fabric[role],
+      )
+    if (role === 'moretti' && !fitted) {
       // Navy sleeve patch, gold edging and centre.
       oval(
         shoulder,
@@ -862,6 +920,34 @@ function arms({ loft, oval, box }: Parts, role: Role) {
     for (let j = 0; j < 4; j++) {
       const z = -0.05 + j * 0.019
       const len = [0.038, 0.043, 0.04, 0.034][j]
+      if (fitted) {
+        // Curl progressively from the knuckle. Keep a single skin surface
+        // over the two creases rather than intersecting ellipsoids.
+        const length = [0.079, 0.087, 0.082, 0.066][j]
+        const curl = 0.028 + j * 0.002
+        const finger: Ring[] = [
+          1, 0.94, 0.79, 0.68, 0.61, 0.54, 0.42, 0.35, 0.22, 0.09, 0,
+        ].map((t) => {
+          const radius =
+            (0.0105 - 0.0028 * t + 0.001 * bell((t - 0.44) / 0.08)) *
+            (1 - smooth((t - 0.86) / 0.14))
+          return [
+            wrist - 0.069 - length * (t - 0.12 * t * t * t),
+            radius,
+            radius * 1.04,
+            z + 0.006 * t * t,
+            handX - s * (0.004 + curl * t * t),
+          ]
+        })
+        loft(
+          hand,
+          finger,
+          (_, i) => [0.48, 0.36, i === 3 || i === 7 ? 0.78 : 0.96],
+          flesh,
+          10,
+        )
+        continue
+      }
       oval(
         hand,
         [handX - s * 0.009, wrist - 0.078 - len * 0.48, z],
@@ -920,7 +1006,13 @@ function trousers({ loft, box }: Parts, role: Role) {
   const cloth: UV = [0.254, 0.801]
   const width = mark ? 1.05 : 0.98
   loft(
-    'hips',
+    role === 'moretti'
+      ? (y, x = 0) => [
+          'hips',
+          x < 0 ? 'leg_l_0' : 'leg_r_0',
+          0.62 * smooth((0.964 - y) / 0.17) * smooth(Math.abs(x) / 0.082),
+        ]
+      : 'hips',
     [
       [0.782, 0.114, 0.074],
       [0.837, 0.176 * width, 0.124],
@@ -1000,7 +1092,12 @@ function trousers({ loft, box }: Parts, role: Role) {
     box(foot, [x, 0.016, -0.055], [0.127, 0.028, 0.269], cloth, 0x161518)
   }
 }
-export function tailor(root: T.Object3D, role: Role, atlas?: T.Texture) {
+export function tailor(
+  root: T.Object3D,
+  role: Role,
+  atlas?: T.Texture,
+  likeness?: T.Texture,
+) {
   const mark = role === 'mark'
   const eye = mark
     ? 1.701
@@ -1038,6 +1135,15 @@ export function tailor(root: T.Object3D, role: Role, atlas?: T.Texture) {
     face.material.map.flipY = false
     face.material.map.colorSpace = T.SRGBColorSpace
   }
+  if (likeness) {
+    // Carry the skull slightly forward of the shoulder line. The neck
+    // weights taper this offset to zero at the fixed shirt opening.
+    const head = face.skeleton.getBoneByName('head')!
+    head.position.z = -0.021
+    head.position.y = 0.705
+    likeness.flipY = false
+    likeness.colorSpace = T.SRGBColorSpace
+  }
   const portrait = face.material.map.image
   root.traverse((m) => {
     if (m instanceof T.Mesh && m.material.name.endsWith('hair_cards')) {
@@ -1047,13 +1153,17 @@ export function tailor(root: T.Object3D, role: Role, atlas?: T.Texture) {
     if (!(m instanceof T.SkinnedMesh)) return
     const parts = batch(m)
     if (m.material.name.endsWith('_face')) {
-      head(parts, role, eye)
+      if (likeness) {
+        m.material.map.dispose()
+        m.material.map = likeness
+        joeyHead(parts, eye)
+      } else head(parts, role, eye)
       // Mark faces the afternoon light. Keep detail in the lit side of his face.
       m.material.color.multiplyScalar(mark ? 0.72 : 1.04)
     } else {
       const canvas = document.createElement('canvas')
-      canvas.width = 512
-      canvas.height = 640
+      canvas.width = likeness ? 944 : 512
+      canvas.height = likeness ? 1024 : 640
       const ctx = canvas.getContext('2d')!
       const data = ctx.createImageData(512, 512)
       let seed = 79
@@ -1064,6 +1174,7 @@ export function tailor(root: T.Object3D, role: Role, atlas?: T.Texture) {
         data.data[p + 3] = 255
       }
       ctx.putImageData(data, 0, 0)
+      if (likeness) ctx.putImageData(data, 512, 0)
       // Preserve fine weave from the photograph in the folded fabric.
       const previous = m.material.map
       ctx.globalCompositeOperation = 'soft-light'
@@ -1076,7 +1187,7 @@ export function tailor(root: T.Object3D, role: Role, atlas?: T.Texture) {
         95,
         0,
         0,
-        512,
+        canvas.width,
         512,
       )
       if (role === 'checks') {
@@ -1093,34 +1204,56 @@ export function tailor(root: T.Object3D, role: Role, atlas?: T.Texture) {
       // Keep a separate patch below the weave for the opening of the shirt.
       ctx.globalCompositeOperation = 'source-over'
       ctx.globalAlpha = 1
-      // The same cheek sample continues into the throat and open shirt.
-      ctx.drawImage(
-        portrait,
-        portrait.width * 0.582,
-        portrait.height * 0.492,
-        portrait.width * 0.028,
-        portrait.height * 0.084,
-        0,
-        512,
-        512,
-        128,
-      )
+      // The original throat sample is only used by the shared fallback cut.
+      if (!likeness)
+        ctx.drawImage(
+          portrait,
+          portrait.width * 0.582,
+          portrait.height * 0.492,
+          portrait.width * 0.028,
+          portrait.height * 0.084,
+          0,
+          512,
+          canvas.width,
+          128,
+        )
+      if (likeness) {
+        // Reserve the lower half for the front and rear shirt panels.
+        ctx.drawImage(likeness.image, 80, 672, 944, 340, 0, 672, 944, 340)
+      }
       previous.dispose()
       m.material.map = new T.CanvasTexture(canvas)
       m.material.map.flipY = false
-      m.material.map.repeat.y = 0.8
+      m.material.map.repeat.y = likeness ? 0.5 : 0.8
       m.material.map.colorSpace = T.SRGBColorSpace
       if (mark) m.material.color.multiplyScalar(0.82)
-      upper(parts, role, eye)
-      arms(parts, role)
+      upper(parts, role, eye, !!likeness)
+      if (likeness) uniform(parts)
+      arms(parts, role, !!likeness)
       trousers(parts, role)
     }
     parts.finish()
+    if (likeness) {
+      // One restrained highlight per existing material, no extra passes.
+      const old = m.material
+      const skin = old.name.endsWith('_face')
+      if (skin) eyelids(m, eye)
+      m.material = new T.MeshPhongMaterial({
+        name: old.name,
+        map: old.map,
+        color: old.color,
+        side: T.DoubleSide,
+        vertexColors: true,
+        specular: skin ? 0x211e1c : 0x10111a,
+        shininess: skin ? 23 : 9,
+      })
+      old.dispose()
+    }
   })
 }
 
 // Small turns are relative to each man's actual heading. Leave the feet planted.
-export function stance(root: T.Object3D, mark: boolean) {
+export function stance(root: T.Object3D, mark: boolean, partner = false) {
   const bone = (id: string) => root.getObjectByName(id)!
   const head = bone('head'),
     chest = bone('chest'),
@@ -1145,22 +1278,28 @@ export function stance(root: T.Object3D, mark: boolean) {
       Math.atan2(x - root.position.x, z - root.position.z) -
       root.rotation.y +
       pi
-    const gaze = Math.max(
-      -0.94,
-      Math.min(0.94, Math.atan2(Math.sin(angle), Math.cos(angle))),
-    )
+    const gaze = partner
+      ? 0
+      : Math.max(
+          -0.94,
+          Math.min(0.94, Math.atan2(Math.sin(angle), Math.cos(angle))),
+        )
     const breath = Math.sin(t * 1.84 + (mark ? 0.7 : 0))
+    const shift = partner ? Math.sin(t * 0.85) * 0.014 : 0
     hips.rotation.set(0, mark ? 0.06 : -0.09, mark ? -0.017 : 0.019)
     chest.rotation.set(
-      (mark ? -0.393 : 0.008) + 0.006 * breath,
+      (mark ? -0.393 : partner ? -0.014 : 0.008) +
+        0.006 * breath +
+        shift * 0.36,
       (mark ? 0.035 : 0.16) * gaze + (mark ? -0.035 : 0.12),
-      mark ? 0.011 : -0.041,
+      mark ? 0.011 : -0.041 + shift,
     )
     head.rotation.set(
-      (mark ? 0.305 : -0.115) + 0.012 * breath,
+      (mark ? 0.305 : partner ? -0.055 : -0.115) + 0.012 * breath,
       0.63 * gaze + 0.02 * Math.sin(t * 1.128),
-      mark ? 0.025 : 0.028,
+      mark ? 0.025 : 0.028 - shift * 0.8,
     )
+    if (partner) facePartner(chest, head, angle)
     for (const [i, { shoulder, bind, elbow, wrist }] of arms.entries()) {
       const s = i ? 1 : -1
       shoulder.quaternion.copy(bind)
@@ -1175,8 +1314,8 @@ export function stance(root: T.Object3D, mark: boolean) {
         elbow.rotation.set(0.67, 0.59, 0.56)
         wrist.rotation.set(-0.45, -0.43, -0.22)
       } else {
-        shoulder.rotateX(-0.048 + 0.008 * breath)
-        shoulder.rotateZ(-s * 0.015)
+        shoulder.rotateX(-0.048 + 0.008 * breath - shift)
+        shoulder.rotateZ(-s * 0.015 - shift)
         elbow.rotation.set(0.253 + 0.016 * breath, 0, -s * 0.128)
         wrist.rotation.set(0.023, 0, -s * 0.076)
       }

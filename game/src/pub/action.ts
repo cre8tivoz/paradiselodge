@@ -216,18 +216,27 @@ export async function company(scene: T.Scene, ken: T.Group, faces: T.Texture) {
     )
     if (fight < 0) {
       joey.run(join)
-      joey.chest.rotation.set(-0.04 + 0.018 * Math.sin(clock * 2), -0.2, 0.025)
-      joey.head.rotation.y = -0.36 + 0.43 * Math.sin(clock * 1.12)
-      if (noise >= 0) joey.head.rotation.y = -0.75
+      const turn = noise >= 0 ? -0.8 : -0.44 + 0.28 * Math.sin(clock * 1.12)
+      joey.chest.rotation.set(
+        -0.04 + 0.018 * Math.sin(clock * 2),
+        turn * 0.64,
+        0.025,
+      )
+      joey.head.rotation.y = turn * 0.36
       joey.limbs[0].elbow.rotation.x = 1.02
       joey.limbs[0].arm.rotateX(-0.46)
     } else {
       joey.run(join, join.split)
       joey.chest.rotation.z += join.split * 0.082 * Math.sin(clock * 4.7)
-      joey.head.rotation.y += join.split * 0.4 * Math.sin(clock * 3.1)
       const glance = ease(help / 0.49) * (1 - ease((help - 1.32) / 0.53))
-      joey.head.rotation.y += 1.03 * glance
-      joey.chest.rotation.y += 0.5 * glance
+      // Blend the glance back to Miller with watching the players.
+      // Adding both twists could turn his face past the line of his back.
+      joey.head.rotation.y += mix(
+        join.split * 0.22 * Math.sin(clock * 3.1),
+        0.38,
+        glance,
+      )
+      joey.chest.rotation.y += 0.55 * glance
       const reach = ease((fight - 1.81) / 0.52)
       pair.forEach((b, i) => {
         const s = i ? 1 : -1

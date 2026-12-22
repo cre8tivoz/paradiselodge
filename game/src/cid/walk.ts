@@ -64,10 +64,10 @@ export async function walkCID(
     score: number
   }[] = []
   const interview = () => p.x > 2.2 && p.z > -0.27
-  function draw() {
+  function draw(moving = false) {
     cam.position.set(p.x, 1.57, p.z)
     cam.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
-    world.update(p.x, p.z)
+    world.update(p.x, p.z, moving && !reduced)
     renderer.render(world.scene, cam)
     canvas.dataset.draws = String(renderer.info.render.calls)
     canvas.dataset.moving = String(!!guide)
@@ -183,8 +183,9 @@ export async function walkCID(
         guide = undefined
       }
     }
-    draw()
-    if (guide || keys.size || sx || sy) request = requestAnimationFrame(tick)
+    const moving = !!(guide || keys.size || sx || sy)
+    draw(moving)
+    if (moving) request = requestAnimationFrame(tick)
   }
   function wake() {
     if (!request && !paused) {

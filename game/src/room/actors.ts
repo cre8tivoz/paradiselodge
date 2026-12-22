@@ -1,3 +1,4 @@
+import { focus } from '../cid/moretti.ts'
 import { tailor, type Role } from '../cid/cast.ts'
 import type { Texture } from 'three'
 import {
@@ -11,20 +12,27 @@ import {
   MeshLambertMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
-  SkinnedMesh,
+  TextureLoader,
   type Scene,
   type Object3D,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { clamp, groundY, type Position } from './layout.ts'
-import { fitUniform, morettiGait } from './stride.ts'
+import { clamp, eye, groundY, height, type Position } from './layout.ts'
+import { morettiGait } from './stride.ts'
 const pi = Math.PI
 export async function rig(
   id: Exclude<Role, 'checks' | 'singlet'> | 'rosie-rigged',
   extra?: 'checks' | 'singlet',
   atlas?: Texture,
 ) {
-  const response = await fetch('/chapter/' + id + '.bin')
+  const [response, portrait] = await Promise.all([
+    fetch('/chapter/' + id + '.bin'),
+    id === 'moretti' && !extra
+      ? new TextureLoader()
+          .loadAsync('/chapter/joey.webp')
+          .catch(() => undefined)
+      : undefined,
+  ])
   if (!response.ok || !response.body) throw Error('Missing ' + id)
   const bytes = await new Response(
     response.body.pipeThrough(new DecompressionStream('gzip')),
@@ -34,8 +42,6 @@ export async function rig(
     if (!(m instanceof Mesh) || !(m.material instanceof MeshStandardMaterial))
       return
     if (id === 'rosie-rigged') m.userData.rosie = true
-    if (m instanceof SkinnedMesh && m.material.name === 'moretti_body')
-      fitUniform(m)
     const original = m.material
     m.frustumCulled = false
     m.material = new MeshLambertMaterial({
@@ -56,7 +62,7 @@ export async function rig(
     }
     original.dispose()
   })
-  if (id !== 'rosie-rigged') tailor(gltf.scene, extra ?? id, atlas)
+  if (id !== 'rosie-rigged') tailor(gltf.scene, extra ?? id, atlas, portrait)
   return gltf
 }
 export function contact(w: number, h: number) {
@@ -98,6 +104,7 @@ export async function loadActors(scene: Scene) {
   }))
   let gaze = 0
   const gait = morettiGait(man)
+  const look = focus(man)
   let clock = 0
   return {
     update(p: Position, met: boolean, dt: number, departing: boolean) {
@@ -122,6 +129,7 @@ export async function loadActors(scene: Scene) {
         )
       } else if (inside) {
         gait.stand(p.x, p.z, clock)
+        look?.(p.x, height(p) + eye, p.z)
         feet.position.set(-1.79, 0.009, -0.59)
       }
       woman.visible = shadow.visible =
