@@ -288,6 +288,14 @@ try {
       if (scene !== 'Verandah') await use()
       await settle(name)
       await shot(scene)
+      if (scene === 'Descent' && id !== 'NoGL') {
+        const aim = await p.locator('#aim').boundingBox()
+        const caption = await label.boundingBox()
+        assert(
+          aim && caption && aim.y + aim.height < caption.y,
+          'stair marker covers the action label',
+        )
+      }
       if (id !== 'NoGL') {
         const start = await position()
         await click('#aim')
