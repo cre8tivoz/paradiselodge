@@ -61,6 +61,9 @@ try {
     await click('#enter')
     if (id !== 'NoGL') {
       assert(requests.some((path) => path.endsWith('/room/grey-street.webp')))
+      for (const asset of ['/chapter/constables.webp', '/chapter/hedge.webp'])
+        assert(requests.some((path) => path.endsWith(asset)))
+      assert(!requests.some((path) => path.endsWith('/chapter/officers.webp')))
       const draws = Number(await p.locator('#walk').getAttribute('data-draws'))
       assert(draws > 0 && draws < 45)
       const size = await p.evaluate(() =>
