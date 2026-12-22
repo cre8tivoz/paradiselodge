@@ -304,21 +304,23 @@ try {
     await shot('arrest')
     await choose('do-arrest')
     await choose('do-custody')
-    if (touch && id !== 'Phone' && !fallback) await choose('do-steps')
-    else if (await page.locator('video').count()) {
-      await page.waitForFunction(
-        () =>
-          document.querySelector('video')?.currentTime > 2.4 ||
-          !document.querySelector('video'),
-      )
+    const view = page.locator('.custody .cell-view')
+    await view.waitFor()
+    assert.equal(await page.locator('.custody video').count(), 0)
+    const bounds = await view.boundingBox()
+    if (width < height) assert(bounds.height >= height * 0.66)
+    if (touch && id !== 'Phone' && !fallback) {
+      assert.equal(await view.locator('img').count(), 1)
+      await choose('do-steps')
+    } else {
+      await page.waitForSelector('.cell-view.playing', { timeout: 6500 })
+      await page.waitForFunction(() => {
+        const gate = document.querySelector('.cell-view img + img')
+        return gate?.naturalWidth && gate.getAnimations().some(a => a.playState === 'finished')
+      }, null, { timeout: 6500 })
       await shot('cell')
-      if (
-        !(await page.locator('video').count()) &&
-        (await page.locator('.custody').count())
-      )
-        await choose('do-steps')
-    } else await choose('do-steps')
-    await page.waitForSelector('.grey')
+    }
+    await page.waitForSelector('.grey', { timeout: 9000 })
     await shot('rosie')
     for (const a of [
       'do-thanks',

@@ -390,6 +390,8 @@ function render() {
     )
     return
   }
+  if ((key === 'arrest' || key === 'custody') && !reduced.matches)
+    prepared ??= prepareCell()
   if (key === 'arrest') {
     frame(
       pub('07'),
@@ -523,60 +525,89 @@ function advance(k: Beat) {
   }
   render()
 }
+// Start fetching during the arrest. No video decoder or autoplay permission
+// is needed to show the gate, and no custody media loads on the pub walk.
+let prepared: ReturnType<typeof prepareCell> | undefined
+
+function prepareCell() {
+  const portrait = new Image()
+  portrait.src = '/pub/watchhouse.webp'
+  portrait.alt = 'Kenneth Stewart in custody'
+  const gate = new Image()
+  gate.src = '/pub/bars.webp'
+  gate.alt = ''
+  const sound = fetch('/pub/cell-slam.mp3')
+    .then((r) => (r.ok ? r.arrayBuffer() : undefined))
+    .catch(() => undefined)
+  return { portrait, gate, sound }
+}
+
 function cell() {
-  const still =
-    '<img class="backdrop" src="/pub/cell.webp" alt="Kenneth Stewart behind bars">'
+  const choices =
+    '<div class="dialogue"><div class="small">Stewart in custody</div>' +
+    reply('steps', 'Return to the Lodge') +
+    '</div>'
+  const still = () =>
+    overlay(
+      'scene custody',
+      '<div class="cell-view"><img src="/pub/cell.webp" alt="Kenneth Stewart behind bars"></div>' +
+        choices,
+    )
+  if (reduced.matches) return still()
+
+  const { portrait, gate, sound } = prepared ?? prepareCell()
+  prepared = undefined
   overlay(
     'scene custody',
-    (reduced.matches
-      ? still
-      : '<video playsinline muted preload="auto" class="backdrop" poster="/pub/cell.webp" src="/pub/cell.mp4" aria-label="Stewart is locked in a cell"></video>') +
-      '<div class="dialogue"><div class="small">Stewart in custody</div>' +
-      reply('steps', 'Return to the Lodge') +
-      '</div>',
+    '<div class="cell-loading small" role="status">Loading the watchhouse…</div><div class="cell-view" role="img" aria-label="Steel bars slam shut in front of Kenneth Stewart."></div>' +
+      choices,
   )
-  const video = modal.querySelector('video')
-  if (!video) return
-  revealControl(3250)
-  video.muted = true
-  video.onended = () => {
-    if (video.isConnected) advance('steps')
-  }
-  video.play().catch(() => {
-    if (video.isConnected) video.outerHTML = still
-  })
-  let clicked = false
-  video.ontimeupdate = () => {
-    if (!audio || clicked || video.currentTime < 2.38 || !video.isConnected)
-      return
-    clicked = true
-    for (const [delay, freq] of [
-      [0, 185],
-      [0.075, 88],
-      [0.087, 815],
-    ]) {
-      const t = audio.currentTime + delay,
-        o = audio.createOscillator(),
-        g = audio.createGain()
-      o.type = 'triangle'
-      o.frequency.setValueAtTime(freq, t)
-      o.frequency.exponentialRampToValueAtTime(freq * 0.4, t + 0.11)
-      g.gain.setValueAtTime(0.12, t)
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12)
-      o.connect(g).connect(audio.destination)
-      o.start(t)
-      o.stop(t + 0.13)
-    }
-  }
-}
-function revealControl(delay: number) {
-  const button = modal.querySelector('button')!
-  button.disabled = true
-  window.setTimeout(() => {
-    if (!button.isConnected) return
-    button.disabled = false
-    button.focus({ preventScroll: true })
-  }, delay)
+  const view = modal.querySelector<HTMLElement>('.cell-view')!
+  const controls = modal.querySelector<HTMLElement>('.dialogue')!
+  controls.hidden = true
+  view.append(portrait, gate)
+  const ctx = audio
+  const decoded = sound
+    .then((data) => data && ctx?.decodeAudioData(data))
+    .catch(() => undefined)
+
+  // Keep the still and the route back to Rosie available on a slow connection.
+  const timeout = window.setTimeout(() => {
+    if (view.isConnected) still()
+  }, 4000)
+  Promise.all([portrait.decode(), gate.decode()]).then(
+    () => {
+      window.clearTimeout(timeout)
+      if (!view.isConnected) return
+      modal.querySelector('.cell-loading')?.remove()
+      view.classList.add('playing')
+      const start = performance.now()
+      // The gate and the recording hit the stop at 2.10s. Late audio joins
+      // the running shot without delaying the animation or replaying the slam.
+      void decoded.then((buffer) => {
+        if (!buffer || !ctx || ctx.state !== 'running' || !view.isConnected)
+          return
+        const offset = (performance.now() - start) / 1000
+        if (offset >= buffer.duration) return
+        const source = ctx.createBufferSource()
+        source.buffer = buffer
+        source.connect(ctx.destination)
+        source.start(0, offset)
+      })
+      window.setTimeout(() => {
+        if (!view.isConnected) return
+        controls.hidden = false
+        controls.querySelector('button')!.focus({ preventScroll: true })
+      }, 2800)
+      window.setTimeout(() => {
+        if (view.isConnected) advance('steps')
+      }, 5200)
+    },
+    () => {
+      window.clearTimeout(timeout)
+      if (view.isConnected) still()
+    },
+  )
 }
 function stillToast() {
   frame(pub('10'), 'Mahoney’s', '', btn(1, 'Finish', 'finish'), 'toast')
@@ -624,7 +655,7 @@ function credits() {
 function start() {
   if (title.hidden) return
   title.hidden = true
-  if (live) enableSound()
+  if (live || (next() === 'steps' && !reduced.matches)) enableSound()
   render()
 }
 function enableSound() {
@@ -855,7 +886,10 @@ function doAction(action: string) {
   }
   if (action.startsWith('show-')) question(action.slice(5) as Exhibit)
   if (action.startsWith('do-')) {
-    if (action === 'do-custody') enableSound()
+    if (action === 'do-custody' && !reduced.matches) {
+      enableSound()
+      void audio?.resume().catch(() => {})
+    }
     advance(action.slice(3) as Beat)
   }
 }
