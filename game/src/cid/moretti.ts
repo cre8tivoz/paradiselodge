@@ -261,7 +261,7 @@ export function uniform(parts: Parts) {
   grid(48, 6, (a, i) => {
     const t = i / 5,
       p = a * 0.58 + Math.PI,
-      r = 0.095 - 0.023 * t,
+      r = 0.083 - 0.011 * t,
       end = (Math.abs(a) / Math.PI) ** 7
     point(
       'chest',
@@ -404,6 +404,16 @@ export function blink(t: number) {
     Math.abs(phase - 9.4),
   )
   return 0.97 * smooth(1 - age / 0.12)
+}
+
+// The rig faces local -Z. Let the shoulders lead, with the remaining
+// glance at the neck. Lose interest as Miller passes the shoulder, well
+// before the bearing wraps at the back. No frame history or idle loop.
+export function facePartner(chest: Object3D, head: Object3D, angle: number) {
+  const attention = smooth((Math.cos(angle) + 0.47) / 0.92)
+  const turn = Math.sin(angle) * attention
+  chest.rotation.y += 0.47 * turn
+  head.rotation.y += 0.27 * turn
 }
 
 // Calculate the remaining look after the head and torso have turned.

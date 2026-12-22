@@ -1,4 +1,9 @@
-import { portrait as joeyHead, uniform, eyelids } from './moretti.ts'
+import {
+  portrait as joeyHead,
+  uniform,
+  eyelids,
+  facePartner,
+} from './moretti.ts'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -1131,6 +1136,11 @@ export function tailor(
     face.material.map.colorSpace = T.SRGBColorSpace
   }
   if (likeness) {
+    // Carry the skull slightly forward of the shoulder line. The neck
+    // weights taper this offset to zero at the fixed shirt opening.
+    const head = face.skeleton.getBoneByName('head')!
+    head.position.z = -0.021
+    head.position.y = 0.705
     likeness.flipY = false
     likeness.colorSpace = T.SRGBColorSpace
   }
@@ -1268,23 +1278,28 @@ export function stance(root: T.Object3D, mark: boolean, partner = false) {
       Math.atan2(x - root.position.x, z - root.position.z) -
       root.rotation.y +
       pi
-    const gaze = Math.max(
-      -0.94,
-      Math.min(0.94, Math.atan2(Math.sin(angle), Math.cos(angle))),
-    )
+    const gaze = partner
+      ? 0
+      : Math.max(
+          -0.94,
+          Math.min(0.94, Math.atan2(Math.sin(angle), Math.cos(angle))),
+        )
     const breath = Math.sin(t * 1.84 + (mark ? 0.7 : 0))
     const shift = partner ? Math.sin(t * 0.85) * 0.014 : 0
     hips.rotation.set(0, mark ? 0.06 : -0.09, mark ? -0.017 : 0.019)
     chest.rotation.set(
-      (mark ? -0.393 : 0.008) + 0.006 * breath + shift * 0.36,
+      (mark ? -0.393 : partner ? -0.014 : 0.008) +
+        0.006 * breath +
+        shift * 0.36,
       (mark ? 0.035 : 0.16) * gaze + (mark ? -0.035 : 0.12),
       mark ? 0.011 : -0.041 + shift,
     )
     head.rotation.set(
-      (mark ? 0.305 : -0.115) + 0.012 * breath,
+      (mark ? 0.305 : partner ? -0.055 : -0.115) + 0.012 * breath,
       0.63 * gaze + 0.02 * Math.sin(t * 1.128),
       mark ? 0.025 : 0.028 - shift * 0.8,
     )
+    if (partner) facePartner(chest, head, angle)
     for (const [i, { shoulder, bind, elbow, wrist }] of arms.entries()) {
       const s = i ? 1 : -1
       shoulder.quaternion.copy(bind)

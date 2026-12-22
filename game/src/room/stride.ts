@@ -1,4 +1,5 @@
 import { Quaternion, Vector3, type Object3D } from 'three'
+import { facePartner } from '../cid/moretti.ts'
 import { clamp, groundY } from './layout.ts'
 
 const pi = Math.PI
@@ -147,14 +148,14 @@ export function morettiGait(man: Object3D) {
       leg.elbow.rotation.x = 0.19
     }
     hips.rotation.set(0, 0, 0.015)
-    chest.rotation.set(0.04 + 0.012 * Math.sin(clock * 2.2), -0.06, 0)
-    const turnToPlayer = Math.atan2(x + 1.79, z + 0.59)
+    chest.rotation.set(-0.009 + 0.012 * Math.sin(clock * 2.2), -0.025, 0)
     head.rotation.set(
-      -0.115 + 0.03 * Math.sin(clock * 1.72),
-      0.05 * Math.sin(clock * 1.2) +
-        0.55 * clamp(turnToPlayer - 0.25, -0.83, 0.83),
+      -0.053 + 0.018 * Math.sin(clock * 1.72),
+      0.017 * Math.sin(clock * 1.2),
       0,
     )
+    const bearing = Math.atan2(x - man.position.x, z - man.position.z)
+    facePartner(chest, head, bearing - man.rotation.y + pi)
   }
   return { walk, stand }
 }
