@@ -182,10 +182,10 @@ export function verandah(kit: Kit) {
   ]) {
     block(trim, 2.05, h, -1.73, d, w, 4.29)
     block(trim, 2.05, h, 3.82, d, w, 2.59)
-    block(trim, -1.12, h, 5.13, 6.34, w, d)
+    block(trim, -1.12, h, 5.14, 6.34, w, d)
   }
   for (let j = 0; j < 10; j++) {
-    block(render, 2.022, 0.12 + 0.3 * j, 5.088, 0.234, 0.294, 0.208)
+    block(render, 2.06, 0.12 + 0.3 * j, 5.125, 0.158, 0.294, 0.134)
   }
   // Bays share a post at the corner. Cast-iron scrolls are open geometry,
   // including the smaller pairs hanging from the roof beam.

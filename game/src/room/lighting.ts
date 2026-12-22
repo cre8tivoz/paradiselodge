@@ -52,13 +52,17 @@ varying vec2 vUv;
 attribute vec3 tone;
 varying vec3 shadowPos;
 uniform mat4 sunMatrix;
-#ifdef HEDGE
+#if defined(HEDGE) || defined(CURTAIN)
 uniform float wind;
 #endif
 void main(){
  p=position;n=normal;tint=tone;vUv=uv;
  #ifdef HEDGE
  p.z+=.04*uv.y*uv.y*sin(1.55*wind+position.x*.77+position.z*1.29);
+ #endif
+ #ifdef CURTAIN
+ float hem=1.-position.y/2.812;
+ p.x+=.019*hem*hem*sin(wind*1.91+position.z*6.4+position.y*.8);
  #endif
  shadowPos=(sunMatrix*vec4(p,1.)).xyz*.5+.5;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -130,9 +134,82 @@ void main(){
      colour=mix(colour,vec3(.69,.512,.347)*(.42+lift+.37*N.y),upper);
      colour+=vec3(.31,.218,.15)*stair*exp(-.23*abs(p.z+3.));
      if(kind>=21.)colour=vec3(1.12,.923,.765)*(.86+.18*surround);
-     c*=colour;
-     if(kind==17.&&N.y>.85)c+=vec3(.125,.079,.043)*bulbs;
 
+     // Reflected tungsten light dies quickly in the dark timber pigeonholes.
+     if(kind==17. && p.x> -1.12 && p.x<1.98 && p.z<.26 && q.y<3.34){
+       vec3 desk=p-vec3(1.562,-2.052,-2.074);
+       float pool=1./(1.+11.*dot(desk,desk));
+       float shade=1.-smoothstep(1.4,1.54,q.y);
+       colour*=vec3(.85,.915,1.01)*(.54+.46*fade(1.98-p.x,.72));
+       colour+=vec3(1.59,1.23,.62)*pool*shade;
+       float falloff=.71+.29*fade(3.25+p.z,.36);
+       colour*=falloff;
+       if(p.z< -3.11 && p.z> -3.36 && q.y>1.02 && q.y<2.71){
+         vec2 cell=abs(fract((p.xy-vec2(-.85,-2.456))/vec2(.37,.34))-.5);
+         colour*=.6+.4*fade(.5-max(cell.x,cell.y),.28);
+       }
+       if(p.z< -1.61 && p.z> -2.45 && q.y<1.094){
+         colour*=.66+.34*fade(abs(q.y-1.007),.21);
+         if(q.y>1.08){
+           float contact=min(length(p.xz-vec2(.651,-1.813))-.074,box(p.xz-vec2(.045,-1.95),vec2(.267,.046)));
+           contact=min(contact,box(p.xz-vec2(-.682,-1.964),vec2(.133,.109)));
+           contact=min(contact,box(p.xz-vec2(1.018,-1.976),vec2(.239,.148)));
+           contact=min(contact,length(p.xz-vec2(1.562,-2.074))-.125);
+           colour*=.18+.82*fade(contact,.083);
+         }
+       }
+       // Afternoon light through the open vestibule washes the jamb and counter.
+       float strip=q.y-1.51-.52*p.x-.32*p.z;
+       float band=1.-smoothstep(.074,.24,abs(strip));
+       colour+=vec3(1.04,.789,.376)*band*(.46+.54*max(N.y,0.))*smoothstep(-2.85,-1.8,p.z);
+     }
+     if(kind==17. && abs(p.x+2.91)<.83 && p.z<.3){
+       float above=p.y+3.46*(1.-sat((-p.z-.1)/4.75));
+       float wall=abs(p.x+2.91);
+       // Oblique spill from the leadlight with shadows cast by the balustrade.
+       float glass=p.y+(p.z+6.06)*.94;
+       float beam=fade(min(glass-.96,2.64-glass),.27)*fade(abs(glass-1.8),.092);
+       float bars=fade(abs(fract((p.z+p.y*.48)*4.21)-.5),.23);
+       float baluster=mix(1.,.41+.59*bars,smoothstep(.48,.62,wall));
+       float pool=1./(1.+1.83*dot(p-vec3(-2.92,2.44,-5.5),p-vec3(-2.92,2.44,-5.5)));
+       colour*=vec3(.72,.814,.968)*(.69+.31*fade(.73-wall,.31));
+       colour+=vec3(1.16,.86,.533)*pool;
+       colour+=vec3(1.27,.871,.49)*beam*baluster*(.34+.66*max(0.,N.y))*(.51+.49*fade(abs(p.x+3.15),.065));
+       if(p.z<-.1 && p.z> -4.85 && above<.26){
+         float edge=fract((-p.z-.1)/.2375);
+         colour*=.56+.44*fade(1.-edge,.41);
+         colour*=.76+.24*fade(abs(above-.18),.09);
+       }
+     }
+     if(kind==17.&&p.y>-.02&&p.z<0.&&p.x> -2.12){
+       vec3 delta=p-vec3(-1.4,2.44,-3.8);
+       colour*=vec3(.53,.55,.64)*(.61+.39*fade(p.y,.69));
+       colour+=vec3(1.19,.76,.38)/(1.+1.83*dot(delta,delta));
+     }
+     c*=colour;
+     if(kind==17.&&abs(p.x-.42)<1.6&&p.z< -1.64&&p.z> -2.43&&q.y>1.08&&q.y<1.094)
+       c+=vec3(.87,.46,.184)*pow(max(0.,dot(R,normalize(vec3(1.562,1.417,-2.074)-q))),14.)*(.3+tex.r);
+     if(kind==17.&&N.y>.85)c+=vec3(.088,.055,.036)*bulbs;
+     if(kind==17.&&p.x<-.47&&p.x>-.92&&q.y>1.085&&q.y<1.3&&p.z< -1.78&&p.z> -2.13){
+        c+=vec3(.32,.273,.238)*pow(sat(dot(R,normalize(vec3(.68,.54,.49)))),7.)+.029;
+     }
+
+   }else if(kind==31.){
+     float glint=pow(sat(dot(R,normalize(vec3(.49,.8,.31)))),19.);
+     float edge=pow(1.-sat(dot(N,V)),3.);
+     float band=pow(1.-abs(R.y-.17)*.77,9.);
+     c=albedo*(vec3(.39,.32,.26)+vec3(.83,.68,.45)*max(N.y,0.)+.36*edge)+vec3(1.,.82,.57)*(1.1*glint+.41*band);
+   }else if(kind==32.){
+     vec2 d=vUv-.5;
+     vec2 lead=abs(fract(vec2(d.x*4.6+d.y*6.9,d.x*4.6-d.y*6.9))-.5);
+     float rim=max(abs(d.x)*.83,abs(d.y));
+     float bead=smoothstep(.006,.028,min(lead.x,lead.y));
+     vec3 glass=mix(vec3(1.1,.946,.76),vec3(.23,.49,.43),step(.379,rim));
+     if(abs(d.x)>.352)glass=vec3(1.39,.603,.182);
+     c=glass*bead*(.54+.6*tex.r+.17*sin(12.*d.x+cos(d.y*17.))+.065*cos(38.*d.y+sin(d.x*32.)))+.08;
+   }else if(kind==33.){
+     float glow=pow(1.-sat(abs(dot(N,V))),2.);
+     c=vec3(.019,.238,.162)*(.4+.93*tex.g+.38*glow)+vec3(.87,.97,.79)*pow(max(dot(R,normalize(vec3(.26,.74,.73))),0.),32.);
    }else if(kind==24.){
      // Ground contact and soft, offset shadows for the shed, run and stairs.
      vec2 yard=p.xz;
@@ -327,6 +404,26 @@ void main(){
    float bedside=box(p.xz-vec2(.077,4.68),vec2(.247,.26));
    ao*=.4+.6*fade(bedside,.22);
  }
+ // Indirect light and occlusion around the wardrobe, wall rails and lamp.
+ if(kind==1.||kind==2.){
+   float dado=min(abs(p.y-1.958),abs(p.y-.21));
+   ao*=.64+.36*fade(dado,.089);
+   ao*=.55+.45*fade(abs(p.y-2.99),.23);
+   float wardrobe=box(p.zy-vec2(4.155,1.12),vec2(.72,1.06));
+   if(p.x< -2.18)ao*=.23+.77*fade(wardrobe,.38);
+   if(p.z>4.9){
+     ao*=.55+.45*fade(box(p.xy-vec2(-1.98,1.07),vec2(.33,1.11)),.37);
+     float cone=abs(p.x-.071)-.41-.96*max(0.,abs(p.y-1.18)-.18);
+     strength+=.61*(1.-smoothstep(-.05,.24,cone))*fade(abs(p.y-1.18)-.07,.29)/(1.+abs(p.y-1.18)*1.3);
+     float rail=abs(fract((p.x-.427)*7.32)-.5);
+     if(p.y<1.26&&p.x>.436&&p.x<1.82)ao*=.57+.43*fade(rail,.34);
+   }
+ }
+ if(kind==4.&&p.z>4.25&&p.x>-.23&&p.x<.39){
+   if(p.y<.69)strength*=.48+.49*fade(.69-p.y,.21);
+   if(p.y>.72&&p.y<.733)ao*=.17+.83*fade(length(p.xz-vec2(.071,4.649))-.092,.085);
+   else ao*=.4+.6*fade(length(vec2(p.x-.077,mod(p.y-.109,.191)-.095))-.018,.052);
+ }
  if(kind==4.||kind==6.) {
    sun*=.54;
    if(p.y<.93 && p.z<.75)strength*=.68+.32*fade(.93-p.y,.11);
@@ -340,8 +437,23 @@ void main(){
  float pane=smoothstep(.84,.99,R.x)*daylight;
  vec3 light=vec3(1.14,.905,.705)*strength*ao+vec3(1.21,.86,.54)*sun;
  light+=lamp*vec3(1.29,.74,.32);vec3 rgb=albedo*light + vec3(1.,.68,.37)*gloss*(ref+pane)*(.4+tex.r)*ao;
+ // Project the low sunlight on the wall, chest and open door along
+ // the diagonal already photographed into the three drawer faces.
+ if((kind==1.||kind==2.||kind==4.||kind==3.) && p.z<1.3){
+   float line=(p.y-.73*p.x+.41*p.z-.24);
+   float panes=1.-smoothstep(.095,.189,abs(line));
+   panes+=.56*(1.-smoothstep(.026,.097,abs(line-.29)));
+   float flutter=.77+.23*sin(p.x*15.8+sin(p.y*14.13)+p.z*7.);
+   rgb+=albedo*vec3(1.42,.996,.58)*panes*flutter*ao*fade(p.z+.12,.22);
+ }
  if(kind==5.)rgb*=.56+.60*max(dot(N,normalize(vec3(.85,.9,-.2))),0.);
  if(kind==5.&&p.x>.3&&p.z>2.7){
+  if(p.y<.675){
+   float stitch=abs(fract(78.*p.z)-.5);
+   float edge=abs(vUv.x-1.125);
+   rgb*=.58+.39*fade(p.y-.19,.54);
+   rgb*=1.-.31*smoothstep(1.02,1.046,edge)*fade(stitch,.31);
+  }
   vec2 q=p.xz-vec2(1.025,3.9);
   float contact=box(q,vec2(.203,.381));
   contact=min(contact,length((q-vec2(.0,.55))*vec2(1.,1.08))-.164);
@@ -372,9 +484,19 @@ void main(){
     rgb*=mix(vec3(.79,.63,.71),vec3(1.),smoothstep(.09,.87,bruise));
   }
  }
- if(kind==6.)rgb+=vec3(1.,.76,.44)*(.4*pow(1.-abs(dot(N,V)),3.)+.42*pow(max(dot(N,normalize(vec3(.58,.62,.43))),0.),24.));
+ if(kind==6.){
+   // Dark patinated brass around the bright reflections of the glass doors.
+   rgb*=vec3(.74,.79,.82);
+   rgb+=vec3(1.,.8,.51)*(.28*pow(1.-sat(abs(dot(N,V))),3.)+.72*pow(sat(dot(R,normalize(vec3(.83,.39,-.496)))),16.)+.23*pow(1.-sat(abs(R.y+.23)),14.));
+ }
  if(kind==7.)rgb=albedo*(.83+.27*daylight)+vec3(.095,.05,.014)*pane;
  if(kind==8.||kind==12.)rgb=albedo;
+ if(kind==8.&&p.z>4.4){
+   float v=(p.y-1.07)/.236;
+   float rim=fade(min(v,1.-v),.06);
+   float pleat=.92+.08*cos(atan(N.x,N.z)*38.);
+   rgb=albedo*pleat*(.44+.56*rim)*(.75+.3*sin(3.14*v));
+ }
  if(kind==8. && p.z<-.5 && p.z>-.7)rgb*=.64+.36*fade(p.y,.12);
  if(kind==9.)rgb=vec3(1.,.67,.34)*(.55+.5*tex.r+.19*N.x)+tex*.28;
 
