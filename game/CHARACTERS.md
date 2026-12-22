@@ -9,9 +9,11 @@
 - Keep the existing radio and interview portrait in Chapter Three, the off-camera arrest, the illustrated fallbacks and the epilogue photographs and film.
 - Run `tests/moretti.test.mjs` and `tests/stride.test.mjs` with the suite. For visual checks, walk from the front past each shoulder and behind him. Look for a clear jawline above the collar and a smooth return to neutral.
 
-## Principal cast · face corrections for review
+## Principal cast · approved
 
-Use the approved Joey branch as the comparison. The original counts below describe the earlier build. The current counts are for the live skinned and batched geometry.
+[c2c29fb](https://github.com/cre8tivoz/paradiselodge/commit/c2c29fbc41fe22e6c671e7e3f209852116e6f7b6) locks Rosie, Crystal, Mark, Victor Rakov and Ken Stewart. Preserve their silhouettes, photographic maps, outfits and performances during the world pass. The asset checks in `tests/principal.test.mjs` guard the packed data. Also check the running models when editing shared geometry.
+
+The original counts below describe the earlier build. The current counts are for the live skinned and batched geometry.
 
 | Character | Triangles | What to check in the game |
 |---|---:|---|
@@ -28,6 +30,12 @@ Mark, Rakov and Stewart use the same eye topology as Joey with individual bind s
 To reproduce from the repository root with Node 24 and FFmpeg, run `node game/tools/bake-cast.mjs`. Run `node game/tools/pack-cast.mjs` with each of `mark`, `victor` and `stewart` as its argument to repack those rigs. After editing Crystal’s geometry run `node game/tools/bake-crystal.mjs`. The source file named Sterling supplies Stewart. Never rename the character in the story. The generated maps live in the game and have no runtime archive dependency.
 
 Run `npm test` for the mesh, bind, blink, vault and contact checks. The camera comparisons use the running scenes with inspection viewpoints. Those views do not replace the normal investigation or demonstrate hardware frame rates.
+
+## Grey Street and the two constables
+
+The uniformed officers at the tape now have independent skeletons based on the fitted police uniform. The officers share the uniform material, have separate fitted copies of the body mesh and use their own face and cap geometry. The new portrait sheet uses the original two officers as the identity reference. The original cut-outs remain in the repository. The browser loads the new sheet in their place.
+
+Walk from the car towards the steps, look sideways as the line lifts, then turn back from the landing. Test the reverse path after the diary. The tape uses a point in each hand’s bind pose, so the line follows the gestures on both trips. Head movement and the rose hedge use existing movement frames. The approved upper storey and distant street still use photographic projection. The masonry, door surround, marquee, columns, ironwork and planting add foreground depth. The Commodore samples the existing street panorama for reflections.
 
 ## Original comparison
 

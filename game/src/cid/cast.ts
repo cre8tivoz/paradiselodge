@@ -22,7 +22,12 @@ const smooth = (v: number) => sat(v) ** 2 * (3 - 2 * sat(v))
 type Sample = (a: number, i: number, y: number) => [number, number, number?]
 type Skin = string | ((y: number, x: number) => [string, string, number])
 const colour = new T.Color()
-function batch(mesh: T.SkinnedMesh<T.BufferGeometry, T.MeshLambertMaterial>) {
+export function batch(
+  mesh: T.SkinnedMesh<
+    T.BufferGeometry,
+    T.MeshLambertMaterial | T.MeshPhongMaterial
+  >,
+) {
   const xyz: number[] = [],
     rgb: number[] = [],
     uv: number[] = [],

@@ -29,8 +29,9 @@ import { captureSun, vertexShader, fragmentShader } from './lighting.ts'
 import { loadActors } from './actors.ts'
 
 const files = {
+  hedge: '/chapter/hedge.webp',
   lodge: '/art/lodge.webp',
-  officers: '/chapter/officers.webp',
+  officers: '/chapter/constables.webp',
   marble: '/chapter/marble-step.webp',
   diary: '/chapter/diary-page.webp',
   parlour: '/chapter/05-the-parlour.webp',
@@ -728,6 +729,7 @@ export async function createSet(renderer: WebGLRenderer) {
     sunDepth: { value: null as Texture | null },
     sunMatrix: { value: new Matrix4() },
   }
+  const wind = { value: 0 }
   const nonCasters: Mesh[] = []
   const interior: Mesh[] = []
   const areas = new Map<Mesh, number>()
@@ -738,7 +740,9 @@ export async function createSet(renderer: WebGLRenderer) {
     const geo = mergeGeometries(parts)
     for (const part of parts) part.dispose()
     const mat = new ShaderMaterial({
+      defines: kind === 29 ? { HEDGE: 1 } : {},
       uniforms: {
+        wind,
         ...(kind === 15 ? outside : uniforms),
         surface: { value: sheets.get(key) },
         kind: { value: kind },
@@ -770,7 +774,12 @@ export async function createSet(renderer: WebGLRenderer) {
   outside.sunMatrix.value = sky.uniforms.sunMatrix.value
   for (const mesh of nonCasters) mesh.visible = true
   const vehicle = sedan(scene, sheets.get('street')!)
-  const officers = cast(scene, sheets.get('officers')!, sheets.get('signs')!)
+  const officers = cast(
+    scene,
+    actors.uniform,
+    sheets.get('officers')!,
+    sheets.get('signs')!,
+  )
   return {
     scene,
     update(
@@ -784,6 +793,10 @@ export async function createSet(renderer: WebGLRenderer) {
         front = p.level === 'ground' && p.x > 1.94
       const yard = p.level === 'rear' || (p.level === 'ground' && p.x < -4.4)
       for (const [mesh, kind] of areas) {
+        if (kind === 29 || kind === 30) {
+          mesh.visible = front
+          continue
+        }
         if (kind === 20) mesh.visible = p.level === 'ground' && p.x > -7.44
         if (kind === 19 || kind === 23 || kind >= 24)
           mesh.visible =
@@ -792,15 +805,17 @@ export async function createSet(renderer: WebGLRenderer) {
             (kind === 26 && p.level === 'ground')
         if (kind === 15 || kind === 10 || kind === 16) mesh.visible = !front
       }
+      if (animate && front) wind.value += dt
       vehicle.show(front)
       actors.update(p, met, dt, departing, animate)
-      officers(p, front, departing)
+      officers.update(p, front, departing, dt, animate)
       for (const mesh of interior)
         mesh.visible =
           (upper && (p.z < 5.13 || p.x > 1.95)) || p.level === 'inner'
     },
     dispose() {
       vehicle.dispose()
+      officers.dispose()
       actors.dispose()
       for (const t of sheets.values()) t.dispose()
       for (const obj of scene.children)

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
@@ -285,4 +286,98 @@ test('The three portraits taper above the temples and meet at a single crown', a
   }
   assert(halfWidths.victor < halfWidths.mark)
   assert(halfWidths.mark < halfWidths.stewart)
+})
+
+test('Grey Street constables hold the same line on arrival and return and leave the approved uniform untouched', async () => {
+  const { cast } = await import('../game/src/room/chapter.ts')
+  const { groundY } = await import('../game/src/room/layout.ts')
+  const scene = new Group()
+  const joey = actor('moretti')
+  const uniform = joey.children.find((m) => m.material?.name.endsWith('_body'))
+  const original = uniform.geometry.attributes.position.array.slice()
+  const duty = cast(scene, joey, new Texture(), new Texture())
+  const actors = scene.children.filter((m) => m.isGroup)
+  assert.equal(actors.length, 2)
+  const tape = scene.getObjectByName('Police line')
+  const pos = tape.geometry.attributes.position
+  const v = new Vector3()
+  const soles = actors.map((actor) => {
+    const body = actor.children.find((m) => m.material?.name.endsWith('_body'))
+    assert.notEqual(body.geometry, uniform.geometry)
+    assert.notEqual(body.skeleton, uniform.skeleton)
+    return body.skeleton.getBoneByName('foot_l')
+  })
+  const first = []
+  for (const departing of [false, true]) {
+    for (let i = 0; i <= 36; i++) {
+      const x = departing ? 7 + i * 0.25 : 16 - i * 0.25
+      duty.update({ x, z: 1, level: 'ground' }, true, departing, 0.05, true)
+      const low = Math.min(
+        ...Array.from(
+          { length: pos.count },
+          (_, i) => pos.getY(i) - groundY + 2.55,
+        ),
+      )
+      if (i === 0) assert(low < 1.13)
+      // Moretti reaches the tape ahead of Miller on the way in.
+      if (x >= 10.25 && x <= 12.68)
+        assert(low > 1.85, `clearance ${low} at ${x}`)
+      for (const [j, officer] of actors.entries()) {
+        const foot = soles[j].getWorldPosition(v)
+        first[j] ??= foot.clone()
+        assert(foot.distanceTo(first[j]) < 1e-5)
+        const wrist = officer.getObjectByName(j ? 'hand_r' : 'hand_l')
+        wrist.getWorldPosition(v)
+        const end = new Vector3()
+        const distances = [0, 32].map((k) =>
+          end
+            .fromBufferAttribute(pos, k)
+            .lerp(new Vector3().fromBufferAttribute(pos, k + 33), 0.5)
+            .distanceTo(v),
+        )
+        assert(Math.min(...distances) < 0.118)
+      }
+    }
+  }
+  duty.update({ x: 1, z: 1, level: 'ground' }, false, false, 0, false)
+  assert(actors.every((m) => !m.visible))
+  assert(!tape.visible)
+  duty.dispose()
+  assert(actors.every((m) => !m.parent))
+  assert.deepEqual(uniform.geometry.attributes.position.array, original)
+})
+
+test('Principal rigs and likenesses retain the approved c2c29fb assets', () => {
+  // Keep the cast independent of background and supporting role changes.
+  const approved = {
+    'chapter/mark.bin':
+      '9484ce2ad35fd51507a8b17147bceba9286f87dc94f1a3a1e92389daab42a5c5',
+    'chapter/mark.webp':
+      'a9ddfd04ce4f01b0a364fde090f553964c542f47364ed099e9f8be3e59991cc8',
+    'chapter/victor.bin':
+      'd276784ad522b6e27260eec097199016debef09cd254ae9226a015125bb6622f',
+    'chapter/victor.webp':
+      '2562c80b60fbe59a253f8c69c47684c9cd74dab086017451f1ab3fa2539ca027',
+    'chapter/stewart.bin':
+      'acd0ba661f79daf2e2e39f268190df5b1e0ab4fcf60367e98f08903d6c47916c',
+    'chapter/stewart.webp':
+      'dd866df0c93b2b7598fb245dbc4c7ad3527fbf146ebae3e60eff4c274ce48c5f',
+    'chapter/rosie-rigged.bin':
+      '58c38f0f294b84a14b8c06b9ea13e7e37206668977fdad73d37ddf55824f1a6e',
+    'chapter/knit.webp':
+      'eff7969131da2303f48c075ff74212c160a2c71a4991836bbececa0e2e197702',
+    'room/crystal-sheet.webp':
+      '5bc8a24ae89ca5f296f94f31d77abefa5072fc11bacda86515f6a552f879a506',
+    'room/crystal-light.bin':
+      'f931fe6ea7d1fe079bcee7e245d042afd379e6e13fb50616a335fae92cb294cb',
+  }
+  for (const [path, sum] of Object.entries(approved)) {
+    assert.equal(
+      createHash('sha256')
+        .update(readFileSync('game/public/' + path))
+        .digest('hex'),
+      sum,
+      path,
+    )
+  }
 })

@@ -232,6 +232,36 @@ export function sedan(scene: Scene, street: Texture) {
       specular: 0x4c5d71,
     }),
   )
+  // Sample the existing street panorama in the reflection direction. The
+  // glazing and paint share one texture, with no reflection render target.
+  function finish(glazing: boolean) {
+    const material = glazing ? glass.material : body.material
+    material.customProgramCacheKey = () =>
+      glazing ? 'sedan-glass' : 'sedan-paint'
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.streetView = { value: street }
+      shader.fragmentShader =
+        'uniform sampler2D streetView;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+        vec3 glance=normalize(vViewPosition);
+        vec3 ray=inverseTransformDirection(reflect(-glance,normal),viewMatrix);
+        float grazing=pow(1.-clamp(dot(glance,normal),0.,1.),3.);
+        vec2 panorama=vec2(.5+atan(ray.z,abs(ray.x))/3.141593,clamp(.37+.6*ray.y,.04,.965));
+        vec3 reflection=pow(texture2D(streetView,panorama).rgb,vec3(2.2));
+        ${
+          glazing
+            ? 'outgoingLight=vec3(.008,.012,.019)+reflection*(.18+.41*grazing)+.15*outgoingLight;'
+            : 'outgoingLight=outgoingLight*(.82+.35*reflection)+reflection*(.025+.19*grazing);'
+        }
+        #include <opaque_fragment>
+        `,
+        )
+    }
+  }
+  finish(false)
+  finish(true)
   const shade = contact(4.51, 8.8)
   // Flatten the shadow under the chassis, keeping soft edges outside the tyres.
   const mask = shade.material.map!.image as HTMLCanvasElement

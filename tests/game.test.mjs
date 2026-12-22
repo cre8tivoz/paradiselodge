@@ -196,6 +196,33 @@ import {
   location,
   inReach,
 } from '../game/src/room/layout.ts'
+test('Miller clears both portico columns and can slide back towards the door', () => {
+  for (const side of [-1, 1]) {
+    const p = { ...viewpoints[10], x: 5, z: 1 + side * 1.25, yaw: Math.PI / 2 }
+    move(p, 0, 0.84)
+    assert(p.x > 4.16)
+    assert(Math.hypot(p.x - 4.16, p.z - (1 + side * 1.41)) >= 0.448)
+    assert(stepsTo(p, viewpoints[11]).length > 0)
+    move(p, side * 1.25, 1)
+    move(p, 0, 2.5)
+    assert.equal(location(p), 'Foyer')
+  }
+})
+test('the stone gateposts and iron fence stop free movement from the street', () => {
+  for (const side of [-1, 1]) {
+    for (const offset of [1.96, 3.15]) {
+      const p = {
+        ...viewpoints[9],
+        x: 10.3,
+        z: 1 + side * offset,
+        yaw: Math.PI / 2,
+      }
+      move(p, 0, 1)
+      assert(p.x > (offset === 1.96 ? 10.21 : 9.94))
+      assert(stepsTo(p, viewpoints[10]).length > 0)
+    }
+  }
+})
 test('every leg can be walked continuously in both directions', () => {
   for (const order of [route, [...route].reverse()]) {
     let last = viewpoints[order[0]]

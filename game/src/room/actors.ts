@@ -129,6 +129,7 @@ export async function loadActors(scene: Scene) {
   const look = focus(man)
   let clock = 0
   return {
+    uniform: man,
     update(
       p: Position,
       met: boolean,

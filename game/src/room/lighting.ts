@@ -52,8 +52,14 @@ varying vec2 vUv;
 attribute vec3 tone;
 varying vec3 shadowPos;
 uniform mat4 sunMatrix;
+#ifdef HEDGE
+uniform float wind;
+#endif
 void main(){
  p=position;n=normal;tint=tone;vUv=uv;
+ #ifdef HEDGE
+ p.z+=.04*uv.y*uv.y*sin(1.55*wind+position.x*.77+position.z*1.29);
+ #endif
  shadowPos=(sunMatrix*vec4(p,1.)).xyz*.5+.5;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`
@@ -71,6 +77,12 @@ float noise(vec2 st){
 }
 float fade(float d,float width){float t=sat(d/width);return t*(2.-t);}
 float box(vec2 q,vec2 s){return length(max(abs(q)-s,vec2(0.)));}
+vec3 dusk(vec3 view){
+ vec2 uv=view.xz*3.;
+ float cloud=sin(uv.x*4.+sin(uv.y*5.))*sin(uv.y*3.+cos(uv.x*3.));
+ float west=smoothstep(.08,1.,view.z+.18*view.x);
+ return mix(vec3(.214,.224,.271),vec3(.51,.438,.42),west*pow(1.-abs(view.y),1.6))+.012*cloud;
+}
 float visibility(){
  vec3 coord=shadowPos;
  float v=0.;
@@ -137,6 +149,11 @@ void main(){
      c*=.67+.33*fade(steps,.68);
      c*=.72+.28*fade(11.84-p.z,.92);
      c+=.012;
+   }else if(kind==30.){
+     c=dusk(-V);
+   }else if(kind==29.){
+     if(texture2D(surface,vUv).a<.43)discard;
+     c*=vec3(.91,.82,.97)*(.5+.59*smoothstep(.04,.88,vUv.y));
    }else if(kind==28.){
      vec2 leaf=2.*vUv-1.;
      if(dot(leaf,leaf)>1.-.11*noise(floor(vUv*48.)))discard;
@@ -169,13 +186,55 @@ void main(){
      }
    }else if(kind==20.){
      c*=vec3(1.,.962,.938)*(.88+.21*abs(N.y)+.085*abs(N.x));
-     if(p.x>4.16&&p.x<9.68&&abs(p.z-1.)<2.21){
+     if(p.x<4.04&&p.y>6.1){
+       float cloud=smoothstep(.01,.06,c.b-c.r);
+       c=mix(c,dusk(-V),max(smoothstep(8.65,9.22,p.y),cloud*smoothstep(6.1,9.1,p.y)));
+     }
+     if(p.x>=4.04&&p.y>2.21)c=mix(c,dusk(-V),smoothstep(2.21,4.23,p.y));
+     if(p.x>4.02&&p.x<9.63&&abs(p.z-1.)<2.21&&q.y<1.13-.4545*(p.x-4.)){
+       vec3 raw=c;
        float side=abs(p.z-1.);
        float stain=.5+.5*sin(p.x*3.27+p.z*4.2+sin(6.*p.z+1.73*p.x));
        float wall=1.-smoothstep(1.23,1.62,side);
        float corners=.52+.48*fade(abs(side-1.62),.38);
        c*=mix(vec3(.58,.51,.45),vec3(1.,.93,.86),.74*stain+.26*wall)*corners;
-       if(N.x>.81)c*=.62;
+       if(N.x>.81)c*=.87;
+       float stepDepth=fract((p.x-4.)/.33);
+
+       if(N.y>.82)c*=.71+.31*fade(stepDepth,.39);
+       float leaves=sin(10.*p.x+cos(9.*p.z+p.x))*sin(11.*p.z+sin(7.*p.x));
+       float sun=1.-smoothstep(.06,.69,abs(p.z-1.41+.36*sin(1.76*p.x)+leaves*.18));
+       c*=1.+.095*sin(.6+p.x*1.94+p.z*1.5);
+       c+=vec3(.136,.086,.041)*sun*wall*(.62+.28*leaves);
+       c=mix(c,raw,smoothstep(.48,1.11,q.y+.4545*(p.x-4.)));
+       c+=vec3(.046,.027,.016)*stain*wall*max(0.,N.y);
+     }
+     if(p.x>9.29&&p.x<10.08&&abs(p.z-1.)>1.37){
+       c*=.79+.26*max(N.y,0.)+.09*N.z;
+       if(p.y> -3.93)c*=.53+.52*max(0.,dot(N,L));
+       c*=.85+.15*fade(abs(p.y+4.42),.22);
+       c*=.52+.48*fade(p.y+6.01,.44);
+     }
+     if(p.x>4.05&&p.x<4.71&&abs(p.z-1.)<2.42&&q.y>.08&&q.y<3.81){
+       c*=vec3(1.,.94,.89)*(.82+.2*N.x+.14*N.z);
+       c+=vec3(.2,.024,.066)*smoothstep(1.8,3.82,q.y);
+     }
+     if(p.x<4.14&&p.x>2.&&abs(p.z-1.)<1.11&&q.y>-.012&&q.y<2.4){
+       c*=.74+.27*fade(q.y,.3);
+       c*=.65+.35*fade(.88-abs(p.z-1.),.3);
+     }
+     if(p.x>9.6&&p.y< -5.96){
+       float walk=abs(p.z-1.);
+       float base=length(vec2(p.x-9.68,walk-1.96));
+       c*=.44+.56*fade(base-.32,.65);
+       float line=p.x-9.83;
+       float rail=abs(fract((walk+line*.46)*6.85)-.5);
+       if(line>0.&&line<1.95&&walk>2.05)
+         c*=1.-.36*(1.-smoothstep(.045,.19,rail))*(1.-smoothstep(1.1,1.95,line));
+       c*=.65+.35*fade(p.x-9.58,.41);
+       float fleck=noise(floor(72.*p.xz));
+       float branch=sin(p.x*6.+cos(p.z*2.7))*cos(4.4*p.z+sin(p.x*4.));
+       c*=.91+.16*fleck+.087*branch;
      }
      if(p.x>9.5&&p.y< -5.96){
        float pool=length((p.xz-vec2(17.59,1.))*vec2(.9,.38));

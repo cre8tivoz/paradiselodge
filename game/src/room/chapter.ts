@@ -1,5 +1,7 @@
+import { constable, tapeLift } from './constables.ts'
+import { frontage } from './frontage.ts'
 import {
-  SRGBColorSpace,
+  type Object3D,
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
@@ -81,7 +83,8 @@ function patch(
     uv.setXY(i, u + du * uv.getX(i), 1 - v - dv * (1 - uv.getY(i)))
   return g
 }
-export function buildChapter({ add, block, pole, round, rod, grid }: Kit) {
+export function buildChapter(kit: Kit) {
+  const { add, block, pole, round, rod, grid } = kit
   const sign = (
     i: number,
     x: number,
@@ -136,49 +139,7 @@ export function buildChapter({ add, block, pole, round, rod, grid }: Kit) {
   for (const z of [-6, -3, 0, 3, 6, 9])
     block(['timber', 20], 15.2, street + 0.002, z, 2.81, 0.004, 0.017)
   block(stone, 13.822, street - 0.036, 1, 0.15, 0.079, 22)
-  for (let j = 0; j < 17; j++) {
-    const x = 4 + (j + 0.5) * 0.33,
-      h = y - j * 0.15
-    block(stone, x, h - 0.083, 1, 0.332, 0.16, 3.25)
-    block(stone, x + 0.15, h - 0.019, 1, 0.088, 0.042, 3.31)
-    for (const z of [-0.76, 2.76])
-      block(stone, x, h + 0.31, z, 0.334, 0.98, 0.28)
-  }
-  for (const z of [-0.76, 2.76]) {
-    add(
-      new BoxGeometry(6.21, 0.14, 0.395).rotateZ(-Math.atan2(0.15, 0.33)),
-      stone,
-      6.805,
-      y - 0.36,
-      z,
-    )
-    for (const [h, w, t] of [
-      [0.8, 0.54, 1.6],
-      [0.12, 0.68, 0.24],
-      [1.61, 0.73, 0.14],
-      [1.82, 0.51, 0.28],
-      [2, 0.62, 0.1],
-    ])
-      block(stone, 9.68, street + h, z, w, t, w)
-    for (let j = 0; j < 20; j++)
-      pole(
-        ['timber', 20],
-        9.72,
-        street + 0.69,
-        z + Math.sign(z) * (0.41 + j * 0.19),
-        0.018,
-        1.35,
-      )
-    block(
-      ['timber', 20],
-      9.72,
-      street + 1.31,
-      z + Math.sign(z) * 2,
-      0.045,
-      0.057,
-      4,
-    )
-  }
+  frontage(kit)
   // Front porch, return views of the street and parked Commodore.
   const frame: Surface = ['timber', 20, [0.97, 0.76, 0.64]]
   const bevel: Surface = ['timber', 20, [1.85, 1.31, 0.87]]
@@ -657,13 +618,17 @@ export function buildChapter({ add, block, pole, round, rod, grid }: Kit) {
     )
   rod(stain, [-11.828, y + 0.415, 2.099], [-11.793, y + 0.36, 2.132], 0.011)
 }
-// Jointed photographic stand-ins for the two uniforms. The tape endpoints
-// follow the hands in world space as Miller and Moretti pass underneath.
-export function cast(scene: Scene, atlas: Texture, labels: Texture) {
-  atlas.colorSpace = SRGBColorSpace
+// Both directions use the same two moving grips.
+export function cast(
+  scene: Scene,
+  uniform: Object3D,
+  atlas: Texture,
+  labels: Texture,
+) {
+  const left = constable(scene, uniform, atlas, 1)
+  const right = constable(scene, uniform, atlas, -1)
   const actors: Mesh[] = []
-  const street = y - 2.55,
-    scale = 0.00277
+  const street = y - 2.55
   function part(g: BufferGeometry, map = atlas) {
     const m = new Mesh(
       g,
@@ -673,54 +638,6 @@ export function cast(scene: Scene, atlas: Texture, labels: Texture) {
     actors.push(m)
     return m
   }
-  function figure(
-    rect: number[],
-    pivot: number[],
-    x: number,
-    h: number,
-    z: number,
-  ) {
-    const [a, b, c, d] = rect
-    const g = patch(
-      (c - a) * scale,
-      (d - b) * scale,
-      a / 2172,
-      b / 724,
-      (c - a) / 2172,
-      (d - b) / 724,
-    )
-    g.translate(
-      ((a + c) / 2 - pivot[0]) * scale,
-      (pivot[1] - (b + d) / 2) * scale,
-      0,
-    )
-    const m = part(g)
-    m.position.set(x, h, z)
-    m.rotation.order = 'YXZ'
-    m.rotation.y = pi / 2
-    return m
-  }
-  const joints = [-1, 1].map((side) => {
-    const left = side > 0,
-      px = left ? 428 : 1042,
-      py = 134
-    const z = 1 + side * 0.974
-    figure(
-      left ? [160, 0, 431, 724] : [1038, 0, 1290, 724],
-      [px, py],
-      10.78,
-      street + (720 - py) * scale,
-      z,
-    )
-    const arm = figure(
-      left ? [427, 0, 600, 211] : [876, 0, 1043, 199],
-      [px, py],
-      10.785,
-      street + (720 - py) * scale,
-      z,
-    )
-    return { arm, side }
-  })
   const ribbon = new PlaneGeometry(1, 0.108, 32, 1)
   const { position, uv } = ribbon.attributes
   for (let i = 0; i < position.count; i++) {
@@ -731,39 +648,56 @@ export function cast(scene: Scene, atlas: Texture, labels: Texture) {
     position.setZ(i, sag * (0.014 * Math.sin(22 * t) + position.getY(i) * 0.18))
   }
   const tape = part(ribbon, labels)
-  tape.rotation.y = pi / 2
+  tape.frustumCulled = false
+  tape.name = 'Police line'
+  const bind = position.clone()
   const sash = part(new BoxGeometry(0.06, 0.94, 1.34), labels)
   sash.material.map = null
   sash.material.color.setHex(0x968675)
   const rim = part(new BoxGeometry(0.056, 0.068, 1.34), labels)
   rim.material.map = null
   rim.material.color.setHex(0x262225)
-  return (p: Position, show: boolean, departing: boolean) => {
-    for (const a of actors) a.visible = show
-    if (!show) return
-    const lift = departing
-      ? clamp((p.x - 7.35) / 1.98, 0, 1)
-      : clamp((14.52 - p.x) / 2.49, 0, 1)
-    const angle = 1.38 * (1 - lift ** 2 * (3 - 2 * lift))
-    for (const { arm, side } of joints) arm.rotation.z = -side * angle
-    const half = 0.974 - scale * (132 * Math.cos(angle) + 103 * Math.sin(angle))
-    tape.scale.x = (p.x < 10.792 ? -1 : 1) * (half * 2 + 0.055)
-    tape.position.set(
-      10.792,
-      street + (586 + 103 * Math.cos(angle) - 132 * Math.sin(angle)) * scale,
-      1,
-    )
-    const travel = Math.max(0, 16.64 - p.x)
-    // The driver's door swings shut as the camera rises from the seat.
-    const open = departing ? 0 : 1.24 * clamp(1 - travel / 0.99, 0, 1)
-    for (const m of [sash, rim]) {
-      m.visible = open > 0.01
-      m.rotation.y = -open
-      m.position.set(
-        16.696 - 0.67 * Math.sin(open),
-        street + (m === sash ? 0.553 : 1.025),
-        0.28 + 0.67 * Math.cos(open),
-      )
-    }
+  return {
+    dispose() {
+      left.dispose()
+      right.dispose()
+    },
+    update(
+      p: Position,
+      show: boolean,
+      departing: boolean,
+      dt: number,
+      animate: boolean,
+    ) {
+      for (const a of actors) a.visible = show
+      const lift = tapeLift(p.x, departing)
+      const a = left.update(p, show, lift, dt, animate)
+      const b = right.update(p, show, lift, dt, animate)
+      if (!show) return
+      // Sweep the original sag and wrinkles along the line of the grips.
+      for (let i = 0; i < position.count; i++) {
+        const u = uv.getX(i)
+        const t = p.x < (a.x + b.x) * 0.5 ? 1 - u : u
+        position.setXYZ(
+          i,
+          a.x + (b.x - a.x) * t + bind.getZ(i),
+          a.y + (b.y - a.y) * t + bind.getY(i),
+          a.z + (b.z - a.z) * t,
+        )
+      }
+      position.needsUpdate = true
+      const travel = Math.max(0, 16.64 - p.x)
+      // The driver's door swings shut as the camera rises from the seat.
+      const open = departing ? 0 : 1.24 * clamp(1 - travel / 0.99, 0, 1)
+      for (const m of [sash, rim]) {
+        m.visible = open > 0.01
+        m.rotation.y = -open
+        m.position.set(
+          16.696 - 0.67 * Math.sin(open),
+          street + (m === sash ? 0.553 : 1.025),
+          0.28 + 0.67 * Math.cos(open),
+        )
+      }
+    },
   }
 }
