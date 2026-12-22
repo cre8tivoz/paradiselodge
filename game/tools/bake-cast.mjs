@@ -40,7 +40,7 @@ for (const [
   top,
   belt,
 ] of [
-  ['mark', 1045, 228, 59, 477, 900, 274, 236, 641, 76, -1, 1536, 294, 171, 426],
+  ['mark', 1045, 228, 59, 477, 910, 274, 236, 641, 76, -1, 1536, 294, 171, 426],
   [
     'victor',
     1053,
@@ -106,7 +106,10 @@ for (const [
         smooth((side - 1.1) / 0.6) *
           smooth((-h - 79) / 24) *
           (1 - smooth((-h - 104) / 19))
-      const fx = cx + clamp((x * iris) / 31, -iris * 1.9, iris * 1.9)
+      // Narrow the frontal projection below the cheek so it cannot sample
+      // the grey background either side of the jaw.
+      const limit = iris * (1.9 - 0.64 * smooth((-y - 24) / 68))
+      const fx = cx + clamp((x * iris) / 31, -limit, limit)
       const fy =
         cy -
         (y > 0
@@ -115,7 +118,7 @@ for (const [
       const py = clamp(
         profileY - y * 0.426,
         ken ? 24 : mark ? 34 : 42,
-        profileY + 48,
+        profileY + (mark ? 47 : 36),
       )
       const px =
         profile + sign * clamp((z - 12) * 0.426, -34, ken ? 27 : mark ? 29 : 18)
@@ -163,7 +166,7 @@ for (const [
     for (let x = -30; x <= 30; x++)
       for (let k = 0; k < 3; k++)
         tex[((716 + y) * 1024 + 32 + x) * 3 + k] = sample(
-          ear + x * 0.69,
+          ear + x * (mark ? 0.46 : 0.58),
           earY + y * 1.12,
           k,
         )

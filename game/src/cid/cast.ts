@@ -562,6 +562,20 @@ function upper(
         (back ? 55 : mark ? 57 : role === 'victor' ? 47 : 50) + 53 * r ** 3,
         38 + 260 * sat((1.545 - y) / 0.57),
       )
+      // Follow the photographed collar with the front panel itself. Roll
+      // it out at the edge of the opening and recess the exposed chest.
+      const line =
+        (role === 'victor' ? 0.082 : mark ? 0.068 : 0.057) *
+        smooth((y - 1.338) / 0.172)
+      const fold = back
+        ? 0
+        : bell((Math.abs(x) - line - 0.016) / 0.021) *
+          smooth((y - 1.351) / 0.092)
+      const notch = back
+        ? 0
+        : smooth((line + 0.014 - Math.abs(x)) / 0.039) *
+          smooth((y - 1.365) / 0.142)
+      const under = back ? 0 : smooth((y - 1.408) / 0.132) * bell(x / 0.089)
       const zip =
         role === 'victor' ? bell(x / 0.007) * smooth((1.363 - y) / 0.04) : 0
       const seam =
@@ -570,10 +584,12 @@ function upper(
         0.0035 * Math.sin(101 * y - 82 * r) * bell((y - 1.42) / 0.09) * r
       point(
         chest,
-        [x, yy, z - c * (pucker + 0.003 * zip)],
+        [x, yy, z - c * (pucker + 0.003 * zip + 0.012 * fold - 0.018 * notch)],
         [u / 944, (672 + v) / 512],
         role === 'stewart' ? 0xe5edff : 0xffffff,
-        g * (1 - 0.16 * seam + 20 * pucker - 0.21 * shoulder),
+        g *
+          (1 - 0.16 * seam + 20 * pucker - 0.21 * shoulder + 0.044 * fold) *
+          (1 - (mark ? 0.51 : 0.36) * under),
       )
       return
     }
@@ -624,7 +640,7 @@ function upper(
     )
   }
   if (custom) {
-    grid(32, count, (a, i) => panel(a / 2, i))
+    grid(48, count, (a, i) => panel(a / 2, i))
     grid(32, count, (a, i) => panel(pi + a / 2, i, true))
   } else grid(fitted ? 64 : 80, count, panel)
   // Smooth V between the two collar leaves, following the chest profile.
@@ -665,34 +681,8 @@ function upper(
       )
     })
   if (custom) {
-    // Turned collar on each side. The raised edge follows the photographed
-    // opening down to the first fastening, leaving the T-shirt visible.
     const ken = role === 'stewart',
       jacket = role === 'victor'
-    for (const side of [-1, 1]) {
-      grid(8, 12, (a, i) => {
-        const t = i / 11,
-          f = (a / pi + 1) * 0.5
-        const start = mark ? 0.073 : jacket ? 0.063 : 0.05
-        const x =
-          (start + 0.032 * f) * (1 - t) +
-          ((mark ? 0.06 : 0.046) + 0.044 * f) * t
-        const y = 1.545 + dy - (0.055 + 0.036 * f) * t - 0.014 * f
-        const d =
-          0.083 +
-          0.04 * t -
-          0.011 * f +
-          0.004 * Math.sin(pi * f) +
-          0.005 * Math.sin(pi * t)
-        point(
-          'chest',
-          [side * x, y, -depth * d],
-          [0.34 + 0.08 * t, 0.3 + 0.14 * f],
-          tint,
-          (jacket ? 0.77 : 0.96) - 0.32 * f ** 7 - 0.33 * (1 - t) ** 8,
-        )
-      })
-    }
     if (jacket) {
       // Centre zip and pull. Both ride the chest as he folds over the fence.
       loft(
