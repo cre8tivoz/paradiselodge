@@ -465,7 +465,7 @@ export async function buildPub() {
   const shine = new T.PointLight(0xffdda4, 5.4, 6)
   shine.position.set(-1.21, 2.48, 2.22)
   scene.add(sky, key, shine)
-  const perform = await company(scene, ken.scene, players)
+  const perform = await company(scene, ken.scene, players, reduced)
   function pose(...args: Parameters<typeof perform>) {
     seconds.value = reduced ? 0 : args[1]
     for (const fan of fans) fan.rotation.y = seconds.value * 1.6

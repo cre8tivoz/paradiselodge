@@ -418,10 +418,10 @@ export function facePartner(chest: Object3D, head: Object3D, angle: number) {
 
 // Calculate the remaining look after the head and torso have turned.
 // Limit travel and let the eyes settle ahead when Miller steps behind Joey.
-export function focus(root: Object3D) {
+export function focus(root: Object3D, material = 'moretti_face', eye = 1.661) {
   const face = root
     .getObjectsByProperty('isSkinnedMesh', true)
-    .find((m) => m instanceof SkinnedMesh && m.material.name === 'moretti_face')
+    .find((m) => m instanceof SkinnedMesh && m.material.name === material)
   if (!(face instanceof SkinnedMesh) || !face.morphTargetInfluences) return
   const lids = face.morphTargetInfluences
   const { skeleton, geometry } = face
@@ -441,7 +441,7 @@ export function focus(root: Object3D) {
     const scale = smooth((ahead + 0.08) / 0.32) / Math.max(0.22, ahead)
     const clamp = (n: number, max: number) => Math.max(-max, Math.min(max, n))
     const dx = clamp(target.x * scale * 10, 3.8)
-    const dy = clamp((target.y - 1.661) * scale * 8, 1.35)
+    const dy = clamp((target.y - eye) * scale * 8, 1.35)
     for (let j = 0; j < 2 * perEye; j++) {
       const convergence = (j < perEye ? 1 : -1) * Math.min(0.9, scale * 0.34)
       uv.setXY(

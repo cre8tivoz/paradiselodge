@@ -2,7 +2,7 @@ import { sedan } from './car.ts'
 import { buildChapter, cast, lettering } from './chapter.ts'
 import type { Position } from './layout.ts'
 import { verandah } from './verandah.ts'
-import { placeCrystal } from './crystal.ts'
+import { placeCrystal, compressQuilt } from './crystal.ts'
 import {
   Color,
   Matrix4,
@@ -565,6 +565,7 @@ export async function createSet(renderer: WebGLRenderer) {
       Math.sin(17 * a + 9 * v) +
       0.5 * Math.sin(33 * a - 16 * v) +
       0.33 * Math.sin(41 * v + 24 * a)
+    const z = 2.777 + 2.018 * v + 0.017 * Math.cos(19 * a)
     const puff = 0.013 * Math.exp(-((v - 0.72) ** 2) / 0.004)
     return [
       bx +
@@ -572,13 +573,17 @@ export async function createSet(renderer: WebGLRenderer) {
           (Math.min(0.625, Math.abs(a)) +
             0.107 * (1 - Math.exp(-fall * 18)) +
             fall * ripple * 1.45),
-      0.695 +
-        0.006 * fold +
-        0.011 * Math.exp(-((a / 0.49) ** 4)) +
-        puff -
-        fall * 0.91 +
-        0.053 * (1 - Math.exp(-fall * 18)),
-      2.777 + 2.018 * v + 0.017 * Math.cos(19 * a),
+      compressQuilt(
+        bx + a,
+        z,
+        0.695 +
+          0.006 * fold +
+          0.011 * Math.exp(-((a / 0.49) ** 4)) +
+          puff -
+          fall * 0.91 +
+          0.053 * (1 - Math.exp(-fall * 18)),
+      ),
+      z,
     ]
   })
   for (const x of [1.06]) {
@@ -768,7 +773,13 @@ export async function createSet(renderer: WebGLRenderer) {
   const officers = cast(scene, sheets.get('officers')!, sheets.get('signs')!)
   return {
     scene,
-    update(p: Position, met: boolean, dt = 0, departing = false) {
+    update(
+      p: Position,
+      met: boolean,
+      dt = 0,
+      departing = false,
+      animate = true,
+    ) {
       const upper = !p.level || p.level === 'upper',
         front = p.level === 'ground' && p.x > 1.94
       const yard = p.level === 'rear' || (p.level === 'ground' && p.x < -4.4)
@@ -782,7 +793,7 @@ export async function createSet(renderer: WebGLRenderer) {
         if (kind === 15 || kind === 10 || kind === 16) mesh.visible = !front
       }
       vehicle.show(front)
-      actors.update(p, met, dt, departing)
+      actors.update(p, met, dt, departing, animate)
       officers(p, front, departing)
       for (const mesh of interior)
         mesh.visible =

@@ -1,3 +1,4 @@
+import { reachArm } from '../room/reach.ts'
 import * as T from 'three'
 import { rig, contact } from '../room/actors.ts'
 import { stance } from '../cid/cast.ts'
@@ -14,7 +15,6 @@ import {
 } from './blocking.ts'
 
 const pi = Math.PI
-const down = new T.Vector3(0, -1, 0)
 const vec = (x: number, y: number, z: number) => new T.Vector3(x, y, z)
 type Body = ReturnType<typeof actor>
 function actor(root: T.Group, scene: T.Scene) {
@@ -78,33 +78,8 @@ function actor(root: T.Group, scene: T.Scene) {
       hand.rotation.set(0, 0, 0)
     })
   }
-  // Two-link arm solver. Elbows bend below the line of the reach. Targets
-  // are world positions so the palms can stay on moving shoulders or the lock.
   function reach(i: number, target: T.Vector3, weight = 1) {
-    if (weight <= 0) return
-    const { arm, elbow, hand } = limbs[i]
-    const s = i ? 1 : -1
-    const from = arm.getWorldPosition(new T.Vector3())
-    const inv = arm.parent!.getWorldQuaternion(new T.Quaternion()).invert()
-    const aim = target.clone().sub(from).applyQuaternion(inv)
-    const length = Math.min(0.628, Math.max(0.115, aim.length()))
-    aim.normalize()
-    const pole = vec(0.57 * s, -1, 0.38)
-    pole.addScaledVector(aim, -pole.dot(aim)).normalize()
-    const k = (length ** 2 + 0.3 ** 2 - 0.33 ** 2) / (2 * length)
-    const upper = aim
-      .clone()
-      .multiplyScalar(k)
-      .addScaledVector(pole, Math.sqrt(Math.max(0, 0.09 - k * k)))
-    const lower = aim.multiplyScalar(length).sub(upper).normalize()
-    const q = new T.Quaternion().setFromUnitVectors(down, upper.normalize())
-    arm.quaternion.slerp(q, weight)
-    lower.applyQuaternion(q.invert())
-    elbow.quaternion.slerp(
-      new T.Quaternion().setFromUnitVectors(down, lower),
-      weight,
-    )
-    hand.rotation.set(0.14 * weight, -s * 0.22 * weight, 0)
+    reachArm(limbs[i], i, target, weight)
   }
   return { root, shadow, hips, chest, head, limbs, place, run, reach }
 }
@@ -191,7 +166,12 @@ function scuffle(
   return pos
 }
 
-export async function company(scene: T.Scene, ken: T.Group, faces: T.Texture) {
+export async function company(
+  scene: T.Scene,
+  ken: T.Group,
+  faces: T.Texture,
+  reduced: boolean,
+) {
   const [uniform, left, right] = await Promise.all([
     rig('moretti'),
     rig('moretti', 'singlet', faces),
@@ -251,7 +231,7 @@ export async function company(scene: T.Scene, ken: T.Group, faces: T.Texture) {
     }
     if (flight < 0) {
       publican.place(bar, -1.94)
-      watch(p.x, p.z, clock)
+      watch(p.x, p.z, clock, !reduced)
       const gesture = Math.sin(pi * ease(spoken / 1.58))
       const distraction = noise >= 0 ? ease(noise / 0.56) : fight >= 0 ? 1 : 0
       publican.chest.rotation.z += 0.04 * Math.sin(clock * 1.36)

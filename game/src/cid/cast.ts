@@ -3,6 +3,8 @@ import {
   uniform,
   eyelids,
   facePartner,
+  blink,
+  focus,
 } from './moretti.ts'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -342,34 +344,85 @@ function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
       )
     }
   }
-  if (mark) {
-    loft(
-      'head',
-      [
-        [eye - 0.249, 0.004, 0.004, 0.161],
-        [eye - 0.237, 0.022, 0.018, 0.159],
-        [eye - 0.195, 0.033, 0.032, 0.152],
-        [eye - 0.135, 0.036, 0.033, 0.155],
-        [eye - 0.085, 0.031, 0.028, 0.138],
-        [eye - 0.052, 0.018, 0.022, 0.112],
-        [eye - 0.025, 0.033, 0.036, 0.088],
-        [eye + 0.02, 0.022, 0.02, 0.084],
-      ],
-      (a, i) => [
-        0.026 + 0.084 * (Math.sin(a) + 1),
-        0.3 - i * 0.028,
-        0.64 + 0.14 * Math.sin(a * 15 + i * 0.52),
-      ],
-      0xe0d5c8,
-    )
-    oval(
-      'head',
-      [0, eye - 0.059, 0.118],
-      [0.025, 0.014, 0.028],
-      [0.03, 0.04],
-      0x524f4d,
-    )
-  }
+  if (mark) ponytail({ loft, oval }, eye)
+}
+
+// Keep the topology and eyelid islands registered to the same UV bake.
+// Adjust the bind surface below the eyes, including the neck and underjaw.
+function principal(parts: Parts, eye: number, role: Role) {
+  const mark = role === 'mark',
+    ken = role === 'stewart'
+  joeyHead(
+    {
+      ...parts,
+      point(skin, [x, y, z], uv, colour, gain = 1) {
+        const h = (y - eye) * 1000,
+          r = Math.abs(x) * 1000
+        const jaw = smooth((-h - 17) / 73),
+          neck = smooth((-h - 98) / 45)
+        const width = mark
+          ? 1.067 + 0.075 * neck
+          : ken
+            ? 1.057 + 0.096 * jaw
+            : 0.974 - 0.065 * jaw
+        const jowl = bell((h + 78) / 31) * bell((r - 44) / 25)
+        const nose = bell(r / 13) * bell((h + 34) / 17)
+        const beard = bell((h + 83) / 27) * bell(x / 0.033)
+        const front = smooth((-z - 0.018) / 0.051)
+        const depth = mark
+          ? 8 * beard
+          : ken
+            ? 5 * jowl - 2 * nose
+            : 6 * nose - 5 * jowl
+        const crown = smooth((h - 51) / 66)
+        const temple = bell((h - 17) / 35) * bell((r - 74) / 12)
+        const length = ken ? -4 * jaw : mark ? -6 * beard : 0
+        parts.point(
+          skin,
+          [
+            x * width,
+            y + 0.001 * (length - (mark ? 2 : ken ? 4 : 10) * crown),
+            z * (1 - 0.45 * smooth((-h - 154) / 50) * front) -
+              0.001 * depth * front,
+          ],
+          uv,
+          colour,
+          gain * (1 - (ken ? 0.03 : 0.12) * temple),
+        )
+      },
+    },
+    eye,
+  )
+  if (mark) ponytail(parts, eye)
+}
+
+function ponytail({ loft, oval }: Pick<Parts, 'loft' | 'oval'>, eye: number) {
+  loft(
+    'head',
+    [
+      [eye - 0.249, 0.004, 0.004, 0.161],
+      [eye - 0.237, 0.022, 0.018, 0.159],
+      [eye - 0.195, 0.033, 0.032, 0.152],
+      [eye - 0.135, 0.036, 0.033, 0.155],
+      [eye - 0.085, 0.031, 0.028, 0.138],
+      [eye - 0.052, 0.018, 0.022, 0.112],
+      [eye - 0.025, 0.033, 0.036, 0.088],
+      [eye + 0.02, 0.022, 0.02, 0.084],
+    ],
+    (a, i) => [
+      0.026 + 0.084 * (Math.sin(a) + 1),
+      0.3 - i * 0.028,
+      0.64 + 0.14 * Math.sin(a * 15 + i * 0.52),
+    ],
+    0xe0d5c8,
+  )
+  oval(
+    'head',
+    [0, eye - 0.059, 0.118],
+    [0.025, 0.014, 0.028],
+    [0.03, 0.04],
+    0x524f4d,
+  )
 }
 
 // Sample clean cloth and leather regions for seams and accessories.
@@ -384,8 +437,8 @@ const leather = 0x29252a,
 const fabric = {
   singlet: 0x353138,
   checks: 0xb34935,
-  stewart: 0xeee9df,
-  victor: 0x383230,
+  stewart: 0xc4d4ed,
+  victor: 0x292a32,
   mark: 0x28282d,
   moretti: 0xabbdd6,
 }
@@ -396,6 +449,7 @@ function upper(
   fitted: boolean,
 ) {
   const mark = role === 'mark'
+  const custom = fitted && role !== 'moretti'
   const dy = mark ? 0.033 : 0,
     w = mark ? 1.082 : 0.98
   const shirt: UV = [0.2, 0.213]
@@ -455,7 +509,7 @@ function upper(
   const depth = mark ? 1.09 : 1
   // Interpolate close cross sections for the diagonal folds at the armpit and tuck.
   const count = rows.length * 4 - 3
-  grid(fitted ? 64 : 80, count, (a, i) => {
+  const panel = (a: number, i: number, back = false) => {
     const k = Math.min(rows.length - 2, Math.floor(i / 4)),
       t = i / 4 - k
     const at = (j: number) =>
@@ -475,7 +529,14 @@ function upper(
       (Math.cos(y * 90 - r * 11) * 0.004 + Math.sin(61 * y + r * 6) * 0.003)
     const crease =
       tuck + fold + 0.0033 * Math.sin(17 * a + 6 * y) * bell((y - 1.17) / 0.12)
-    const build = role === 'stewart' ? 0.035 : role === 'checks' ? 0.023 : 0
+    const build =
+      role === 'stewart'
+        ? 0.057
+        : role === 'checks'
+          ? 0.023
+          : role === 'victor'
+            ? 0.018
+            : 0
     const gut = build * bell((y - 1.21) / 0.19)
     const x = f * (at(1) * w + crease + 0.54 * gut)
     const z =
@@ -490,6 +551,32 @@ function upper(
       crease * 29 -
       0.19 * bell((y - 1.495) / 0.051) * bell(r / 0.44) -
       0.11 * bell((y - 1.24) / 0.065)
+    if (custom) {
+      // Front and rear are separate views. Turn the seam into the
+      // armpit and ease the neck opening under the skinned throat.
+      const shoulder = smooth((y - 1.435) / 0.09) * smooth((r - 0.42) / 0.48)
+      const yy = y + dy * sat((y - 1.2) / 0.28) - 0.014 * shoulder
+      const width = role === 'victor' ? 376 : mark ? 400 : 448
+      const u = back ? 521 - 305 * x : 180 + width * x
+      const v = Math.max(
+        (back ? 55 : mark ? 57 : role === 'victor' ? 47 : 50) + 53 * r ** 3,
+        38 + 260 * sat((1.545 - y) / 0.57),
+      )
+      const zip =
+        role === 'victor' ? bell(x / 0.007) * smooth((1.363 - y) / 0.04) : 0
+      const seam =
+        bell((Math.abs(x) - 0.152) / 0.006) * bell((y - 1.417) / 0.093)
+      const pucker =
+        0.0035 * Math.sin(101 * y - 82 * r) * bell((y - 1.42) / 0.09) * r
+      point(
+        chest,
+        [x, yy, z - c * (pucker + 0.003 * zip)],
+        [u / 944, (672 + v) / 512],
+        role === 'stewart' ? 0xe5edff : 0xffffff,
+        g * (1 - 0.16 * seam + 20 * pucker - 0.21 * shoulder),
+      )
+      return
+    }
     if (fitted) {
       // Dip the neckline to the first button, lower the shoulder seam
       // and project each panel independently to avoid a mirrored back.
@@ -535,7 +622,11 @@ function upper(
       tint,
       g,
     )
-  })
+  }
+  if (custom) {
+    grid(32, count, (a, i) => panel(a / 2, i))
+    grid(32, count, (a, i) => panel(pi + a / 2, i, true))
+  } else grid(fitted ? 64 : 80, count, panel)
   // Smooth V between the two collar leaves, following the chest profile.
   const inset: Ring[] = mark
     ? [
@@ -573,6 +664,66 @@ function upper(
             0.33 * smooth((t - 0.71) / 0.28)),
       )
     })
+  if (custom) {
+    // Turned collar on each side. The raised edge follows the photographed
+    // opening down to the first fastening, leaving the T-shirt visible.
+    const ken = role === 'stewart',
+      jacket = role === 'victor'
+    for (const side of [-1, 1]) {
+      grid(8, 12, (a, i) => {
+        const t = i / 11,
+          f = (a / pi + 1) * 0.5
+        const start = mark ? 0.073 : jacket ? 0.063 : 0.05
+        const x =
+          (start + 0.032 * f) * (1 - t) +
+          ((mark ? 0.06 : 0.046) + 0.044 * f) * t
+        const y = 1.545 + dy - (0.055 + 0.036 * f) * t - 0.014 * f
+        const d =
+          0.083 +
+          0.04 * t -
+          0.011 * f +
+          0.004 * Math.sin(pi * f) +
+          0.005 * Math.sin(pi * t)
+        point(
+          'chest',
+          [side * x, y, -depth * d],
+          [0.34 + 0.08 * t, 0.3 + 0.14 * f],
+          tint,
+          (jacket ? 0.77 : 0.96) - 0.32 * f ** 7 - 0.33 * (1 - t) ** 8,
+        )
+      })
+    }
+    if (jacket) {
+      // Centre zip and pull. Both ride the chest as he folds over the fence.
+      loft(
+        chest,
+        [
+          [1.029, 0.004, 0.004, -0.139],
+          [1.18, 0.004, 0.003, -0.141],
+          [1.26, 0.004, 0.003, -0.149],
+          [1.345, 0.004, 0.003, -0.153],
+        ],
+        still(shirt),
+        0x514d48,
+        8,
+      )
+      box('chest', [0, 1.332, -0.155], [0.008, 0.028, 0.004], metal, 0x92846b)
+    } else if (ken) {
+      // The breast pocket is stitched into the left front panel.
+      grid(14, 4, (a, i) => {
+        const u = a / pi,
+          x = 0.094 + 0.043 * u,
+          y = 1.323 + 0.003 * i - 0.004 * u
+        point(
+          'chest',
+          [x, y, -0.17 + 0.041 * (x / 0.14) ** 2],
+          [0.3, 0.35],
+          tint,
+          i === 0 ? 0.63 : 0.96,
+        )
+      })
+    }
+  }
   if (!fitted && role !== 'singlet')
     grid(42, 5, (a, i) => {
       const phi = a * 0.855 + pi,
@@ -792,7 +943,11 @@ function upper(
     }
   }
 }
-function arms({ loft, oval, box }: Parts, role: Role, fitted: boolean) {
+function arms(
+  { loft, oval, box, grid, point }: Parts,
+  role: Role,
+  fitted: boolean,
+) {
   const mark = role === 'mark'
   for (const s of [-1, 1]) {
     const tag = s < 0 ? 'l' : 'r'
@@ -827,6 +982,65 @@ function arms({ loft, oval, box }: Parts, role: Role, fitted: boolean) {
       [0.024, 0.04, 0.049],
       [0.03, 0.009, 0.011],
     ]
+    if (fitted && role !== 'moretti') {
+      const cuff = mark ? 1.325 : role === 'stewart' ? 1.129 : 1.103
+      const span = top + 0.026 - cuff
+
+      // Continuous shoulder cap into the sleeve. Bunch the turned cuff
+      // below the elbow and weight the folds to both arm joints.
+      grid(36, 31, (a, i) => {
+        const t = i / 30,
+          h = span * t,
+          y = cuff + h
+        const cap = Math.sqrt(
+          Math.max(0, 1 - sat(1 - ((1 - t) * span) / 0.1) ** 2),
+        )
+        const gather = (mark ? 0.38 : 1) * bell((h - 0.092) / 0.081)
+        const fold =
+          (0.004 * Math.sin(h * 103 + 3 * Math.sin(a)) +
+            0.003 * Math.cos(h * 171 - a * 4)) *
+          gather
+        const ridge = bell((h - 0.022) / 0.019)
+        const roll = mark ? 0.003 * ridge : 0.009 * ridge
+        const r = (0.064 + 0.016 * t + fold + roll + (mark ? 0.005 : 0)) * cap
+        const axis =
+          x0 + ((mark ? 0.245 : 0.255) - x0) * (1 - t) - 0.035 * t ** 5
+        const seam = bell((h - (mark ? 0.024 : 0.051)) / 0.007)
+        const shade =
+          0.97 +
+          fold * 22 -
+          0.26 * seam -
+          0.26 * (1 - t) ** 35 -
+          0.1 * Math.cos(2 * a)
+        const shoulder: Skin = () => [
+          'chest',
+          'arm_' + tag + '_0',
+          1 -
+            0.94 *
+              smooth((t - 0.74) / 0.25) *
+              smooth((0.68 - s * Math.sin(a)) / 0.95),
+        ]
+        point(
+          t > 0.74 ? shoulder : bone,
+          [
+            s * axis + r * Math.sin(a),
+            y + 0.004 * gather * Math.sin(a * 2) - 0.012 * t ** 4,
+            0.003 - 1.09 * r * Math.cos(a),
+          ],
+          [
+            (736 + 13 * Math.sin(a)) / 944,
+            (672 +
+              32 +
+              245 * (1 - t) +
+              4 * Math.cos(a * 2 + 0.4) +
+              4 * Math.sin(a * 3 + t * 9)) /
+              512,
+          ],
+          role === 'stewart' ? 0xeaf0ff : 0xffffff,
+          shade,
+        )
+      })
+    }
     if (!fitted)
       loft(
         shoulder,
@@ -891,12 +1105,12 @@ function arms({ loft, oval, box }: Parts, role: Role, fitted: boolean) {
       [1.332, 0.056, 0.061, 0.002, 0.219],
       [1.379, 0.048, 0.057, 0.001, 0.21],
     ]
-    const dx = mark ? 0.026 : 0
+    const dx = mark ? 0.019 : 0
     loft(
       bone,
       sections.map(([y, w, d, z, x]) => [
         y,
-        w * (mark ? 1.08 : 1),
+        w * (mark ? 1.15 : 1),
         d,
         z,
         s * (x! + dx),
@@ -973,7 +1187,7 @@ function arms({ loft, oval, box }: Parts, role: Role, fitted: boolean) {
       flesh,
       [0.27, 0, -s * 0.34],
     )
-    if (s < 0) {
+    if (s < 0 && role !== 'victor') {
       const x = (0.279 + dx) * s
       loft(
         elbow,
@@ -1139,8 +1353,10 @@ export function tailor(
     // Carry the skull slightly forward of the shoulder line. The neck
     // weights taper this offset to zero at the fixed shirt opening.
     const head = face.skeleton.getBoneByName('head')!
-    head.position.z = -0.021
-    head.position.y = 0.705
+    if (role === 'moretti') {
+      head.position.z = -0.021
+      head.position.y = 0.705
+    } else head.position.z = -0.013
     likeness.flipY = false
     likeness.colorSpace = T.SRGBColorSpace
   }
@@ -1156,7 +1372,8 @@ export function tailor(
       if (likeness) {
         m.material.map.dispose()
         m.material.map = likeness
-        joeyHead(parts, eye)
+        if (role === 'moretti') joeyHead(parts, eye)
+        else principal(parts, eye, role)
       } else head(parts, role, eye)
       // Mark faces the afternoon light. Keep detail in the lit side of his face.
       m.material.color.multiplyScalar(mark ? 0.72 : 1.04)
@@ -1228,7 +1445,7 @@ export function tailor(
       m.material.map.colorSpace = T.SRGBColorSpace
       if (mark) m.material.color.multiplyScalar(0.82)
       upper(parts, role, eye, !!likeness)
-      if (likeness) uniform(parts)
+      if (likeness && role === 'moretti') uniform(parts)
       arms(parts, role, !!likeness)
       trousers(parts, role)
     }
@@ -1267,46 +1484,49 @@ export function stance(root: T.Object3D, mark: boolean, partner = false) {
       wrist: bone('hand_' + id),
     }
   })
+  const eyes = partner
+    ? undefined
+    : focus(root, mark ? 'mark_face' : 'sterling_face', mark ? 1.701 : 1.646)
   const right = bone('leg_r_0'),
     left = bone('leg_l_0')
   right.rotation.z = 0.038
   left.rotation.z = -0.018
   right.rotation.y = -0.13
   left.rotation.y = 0.085
-  return (x: number, z: number, t: number) => {
+  return (x: number, z: number, t: number, moving = true) => {
     const angle =
       Math.atan2(x - root.position.x, z - root.position.z) -
       root.rotation.y +
       pi
     const gaze = partner
       ? 0
-      : Math.max(
-          -0.94,
-          Math.min(0.94, Math.atan2(Math.sin(angle), Math.cos(angle))),
-        )
+      : 0.94 * Math.sin(angle) * smooth((Math.cos(angle) + 0.82) / 0.86)
     const breath = Math.sin(t * 1.84 + (mark ? 0.7 : 0))
-    const shift = partner ? Math.sin(t * 0.85) * 0.014 : 0
+    const shift = partner
+      ? Math.sin(t * 0.85) * 0.014
+      : 0.018 * Math.sin(t * 0.87)
     hips.rotation.set(0, mark ? 0.06 : -0.09, mark ? -0.017 : 0.019)
     chest.rotation.set(
       (mark ? -0.393 : partner ? -0.014 : 0.008) +
         0.006 * breath +
         shift * 0.36,
       (mark ? 0.035 : 0.16) * gaze + (mark ? -0.035 : 0.12),
-      mark ? 0.011 : -0.041 + shift,
+      mark ? 0.011 + shift : -0.041 + shift,
     )
     head.rotation.set(
       (mark ? 0.305 : partner ? -0.055 : -0.115) + 0.012 * breath,
       0.63 * gaze + 0.02 * Math.sin(t * 1.128),
       mark ? 0.025 : 0.028 - shift * 0.8,
     )
+    eyes?.(x, 1.56, z, moving ? blink(t * (mark ? 0.89 : 1.07)) : 0)
     if (partner) facePartner(chest, head, angle)
     for (const [i, { shoulder, bind, elbow, wrist }] of arms.entries()) {
       const s = i ? 1 : -1
       shoulder.quaternion.copy(bind)
       if (mark) {
-        shoulder.rotateX(0.39)
+        shoulder.rotateX(0.39 + 0.018 * breath)
         shoulder.rotateZ(0.026 * s)
-        elbow.rotation.set(0.162, 0, -s * 0.103)
+        elbow.rotation.set(0.19 + shift * s, 0, -s * 0.103)
         wrist.rotation.set(i ? 0.8 : 0.84, 0, 0.06 * s)
       } else if (i === 0) {
         shoulder.rotateX(-0.22)

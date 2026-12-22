@@ -67,6 +67,40 @@ function profile(rows: number[][]) {
     })
   }
 }
+// Measured resting points in Room 1A. Account for the roll of each
+// pump at its lowest edge, not just the height of the ankle joint.
+export const supports = [
+  {
+    ankle: -0.102,
+    shift: 0,
+    roll: -0.86,
+    pitch: 0.34,
+    heelX: 0.964,
+    heelZ: 2.967,
+    lift: 0.01,
+  },
+  {
+    ankle: 0.084,
+    shift: 0.024,
+    roll: 0.59,
+    pitch: 0.29,
+    heelX: 1.081,
+    heelZ: 2.987,
+    lift: 0.016,
+  },
+]
+export function compressQuilt(x: number, z: number, rest: number) {
+  if (z > 3.63 || x < 0.63 || x > 1.4) return rest
+  let y = rest
+  for (const foot of supports) {
+    const heel = bump((x - foot.heelX) / 0.062) * bump((z - foot.heelZ) / 0.084)
+    const calf =
+      bump((x - centre - foot.ankle * 0.86) / 0.082) *
+      bump((z - 3.272 - foot.shift) / 0.145)
+    y += (0.692 - y) * Math.max(heel, calf)
+  }
+  return y
+}
 export function placeCrystal(add: Add) {
   function surface(
     s: Surface,
@@ -751,11 +785,9 @@ export function placeCrystal(add: Add) {
   // A relaxed outward roll runs from the knee through the ankle. Measure
   // the skin against the two shins on the full-length sheet by distance
   // along the leg, independently of the density of the section rings.
-  for (const side of [-1, 1]) {
+  for (const { ankle, shift, roll, pitch, lift } of supports) {
+    const side = Math.sign(ankle)
     const near = side < 0
-    const ankle = near ? -0.102 : 0.084,
-      shift = near ? 0 : 0.024
-    const roll = near ? -0.74 : 0.53
     const shin = profile([
       [3.006, ankle, 0.747, 0.026, 0.026, 881, 243, 385, 11],
       [3.039, ankle, 0.747, 0.032, 0.037, 867, 243, 386, 11],
@@ -788,10 +820,28 @@ export function placeCrystal(add: Add) {
         const bone =
           0.003 * bump((z - 3.04 + 0.007 * side * sx) / 0.012) * square(sx)
         const dx = sx * (w + bone) - side * calf
-        const dy = top * h + cap
+        const ridge =
+          0.0027 *
+          bump((z - 3.218) / 0.105) *
+          bump((sx + 0.21 * side) / 0.29) *
+          Math.max(0, top)
+        const tendon =
+          0.0022 *
+          bump((z - 3.092) / 0.057) *
+          bump((sx - 0.12 * side) / 0.28) *
+          Math.max(0, top)
+        const dy = top * h + cap + ridge + tendon
+        const y =
+          cy +
+          dy * cos(rot) -
+          dx * sin(rot) +
+          lift * (1 - clamp((z - 3.057) / 0.17)) ** 2
+        // Soft tissue flattens under the calf and widens at contact.
+        const pressure = clamp((0.711 - y) / 0.021)
+
         return [
-          cx + dx * cos(rot) + dy * sin(rot),
-          Math.max(0.69, cy + dy * cos(rot) - dx * sin(rot)),
+          cx + (dx * cos(rot) + dy * sin(rot)) * (1 + 0.074 * pressure),
+          y + 0.0016 * pressure ** 2,
           z + shift * clamp((3.46 - z) / 0.37),
         ]
       },
@@ -803,12 +853,11 @@ export function placeCrystal(add: Add) {
 
     // Pump in local foot coordinates. H runs from heel to toe and
     // depth runs out from the sole towards the instep.
-    const pitch = near ? 0.43 : 0.34
     function local(x: number, h: number, depth: number): Point {
       const y = h * cos(pitch) + depth * sin(pitch)
       return [
         ankle + x * cos(roll) + y * sin(roll),
-        0.747 + y * cos(roll) - x * sin(roll),
+        0.747 + lift + y * cos(roll) - x * sin(roll),
         3.039 + shift + depth * cos(pitch) - h * sin(pitch),
       ]
     }
@@ -855,14 +904,29 @@ export function placeCrystal(add: Add) {
       function upper(u: number, h: number): Point {
         const [w, base, lip, gap] = last(h)
         const a = (u * PI) / 2
-        const x = gap + (w - gap) * cos(a)
+        const crease =
+          0.0015 * bump((h - 0.137) / 0.023) * sin(445 * h + 2 * u + edge)
+        const x = gap + (w - gap + crease) * cos(a)
         return local(offset(h) + edge * x, h, base + (lip - base) * sin(a))
       }
       surface(shoe, 9, 42, (u, v) => upper(u, length(v)))
       const seam = Array.from({ length: 31 }, (_, i) =>
         upper(1, -0.044 + (0.18 * i) / 30),
       )
-      line(shoe, seam, 0.00165)
+      line(welt, seam, 0.0013)
+      line(
+        shoe,
+        Array.from({ length: 28 }, (_, i) =>
+          upper(0.89, -0.04 + (0.17 * i) / 27),
+        ),
+        0.00092,
+      )
+      // Backstay from the welt into the binding.
+      line(
+        welt,
+        Array.from({ length: 9 }, (_, i) => upper(i / 8, -0.031)),
+        0.00082,
+      )
       line(
         welt,
         Array.from({ length: 35 }, (_, i) => upper(0.075, length(i / 34))),
