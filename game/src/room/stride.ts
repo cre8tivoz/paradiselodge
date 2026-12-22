@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, type Object3D, type SkinnedMesh } from 'three'
+import { Quaternion, Vector3, type Object3D } from 'three'
 import { clamp, groundY } from './layout.ts'
 
 const pi = Math.PI
@@ -14,40 +14,6 @@ const stepX = (n: number) =>
 const ankleAt = (step: number) =>
   stepX(step + 0.5) + (step >= 0 && step < 17 ? 0.049 : 0)
 const floorAt = (n: number) => street + 0.15 * clamp(n, 0, 17)
-
-// The old rig binds the entire seat of the trousers to the belt. Blend its
-// lower edge into each moving thigh and spread the bend through the shirt.
-export function fitUniform(mesh: SkinnedMesh) {
-  const { position, skinIndex, skinWeight, uv } = mesh.geometry.attributes
-  const index = (name: string) =>
-    mesh.skeleton.bones.findIndex((b) => b.name === name)
-  const pelvis = index('hips'),
-    spine = index('chest'),
-    left = index('leg_l_0'),
-    right = index('leg_r_0')
-  if (Math.min(pelvis, spine, left, right) < 0) return
-  for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i),
-      x = position.getX(i)
-    // The top of each trouser texture includes fingers from the source pose.
-    // Sample the cloth below them as the thigh comes out from under the belt.
-    if (uv.getY(i) > 0.565 && uv.getY(i) < 0.71 && y > 0.5) {
-      uv.setY(i, 0.625 + 0.085 * clamp((0.995 - y) / 0.47, 0, 1))
-      continue
-    }
-    // Only the torso panel of the uniform atlas, clear of the sleeves and boots.
-    if (uv.getX(i) >= 0.49 || uv.getY(i) > 0.55 || y > 1.21) continue
-    const seam = curve((Math.abs(x) - 0.004) / 0.084)
-    const thigh = 0.57 * curve((0.981 - y) / 0.222) * seam
-    const chest = curve((y - 0.956) / 0.245)
-    skinIndex.setXYZW(i, pelvis, spine, x < 0 ? left : right, 0)
-    skinWeight.setXYZW(i, 1 - chest - thigh, chest, thigh, 0)
-    // Taper the flat underside into the inseam.
-    if (y < 0.84)
-      position.setY(i, y + (0.082 - 0.031 * seam) * curve((0.84 - y) / 0.15))
-  }
-  mesh.geometry.computeVertexNormals()
-}
 
 export function morettiGait(man: Object3D) {
   const bone = (name: string) => man.getObjectByName(name)!

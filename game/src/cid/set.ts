@@ -1,3 +1,4 @@
+import { blink } from './moretti.ts'
 import { stance } from './cast.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -759,7 +760,14 @@ export async function stationSet(done: Set<Task>) {
   man.rotation.y = pi + 0.66
   visitor.position.set(3.43, 0, 2.765)
   visitor.rotation.y = -0.047
-  const idle = stance(man, false)
+  const idle = stance(man, false, true)
+  const face = man
+    .getObjectsByProperty('isSkinnedMesh', true)
+    .find(
+      (m) => m instanceof T.SkinnedMesh && m.material.name === 'moretti_face',
+    )
+  const lids =
+    face instanceof T.SkinnedMesh ? face.morphTargetInfluences : undefined
   const person = stance(visitor, true)
   const cup = new T.Mesh(
     new T.CylinderGeometry(0.052, 0.044, 0.122, 24),
@@ -776,7 +784,7 @@ export async function stationSet(done: Set<Task>) {
   s.add(tea)
   return {
     scene: s,
-    update(x: number, z: number) {
+    update(x: number, z: number, moving: boolean) {
       if (lastSize !== done.size) {
         screen(crt.image.getContext('2d')!)
         crt.needsUpdate = true
@@ -791,6 +799,7 @@ export async function stationSet(done: Set<Task>) {
         feet.visible =
           done.has('identified')
       const t = performance.now() * 0.001
+      if (lids) lids[0] = moving ? blink(t) : 0
       idle(x, z, t)
       if (visitor.visible) person(x, z, t)
     },
