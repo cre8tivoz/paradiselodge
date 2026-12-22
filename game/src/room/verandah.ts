@@ -1,3 +1,4 @@
+import { weathered } from './outbuildings.ts'
 import { rearGarden } from './yard.ts'
 import {
   BoxGeometry,
@@ -104,25 +105,51 @@ export function verandah(kit: Kit) {
   block(['cream', 15, render[2], 3, 3], -1.12, 1.51, 5.1, 6.34, 3.14, 0.06)
   // Return the house at the blind end of the front run.
   block(render, 2.96, 1.5, -3.94, 1.98, 3.26, 0.16)
-  const floor: Surface = ['floor', 15, [1.07, 1, 0.88], 4.7, 1.1]
-  add(
-    new PlaneGeometry(11, 1.945).rotateX(-pi / 2).rotateY(pi / 2),
-    floor,
-    2.92,
-    -0.04,
-    1.48,
-  )
-  add(
-    new PlaneGeometry(6.25, 1.91).rotateX(-pi / 2),
-    ['floor', 15, floor[2], 2.7, 1.1],
-    -1.175,
-    -0.04,
-    6.018,
-  )
-  block(timber, 2.92, -0.15, 1.48, 1.94, 0.21, 11)
-  block(timber, -1.175, -0.15, 6.018, 6.25, 0.21, 1.91)
+  // Run narrow boards with their grain along the walk. Stagger joins and
+  // reverse the grain at the mitre. The slab beneath reads through the gaps.
+  function boards(
+    front: boolean,
+    count: number,
+    length: number,
+    depth: number,
+  ) {
+    const width = depth / count
+    for (let j = 0; j < count; j++) {
+      const offset = (j + 0.5) * width - depth / 2
+      const start = (j % 10) / 10
+      const parts = front ? 5 : 3
+      for (let i = 0; i < parts; i++) {
+        const span = length / parts
+        const t = (i + 0.5) * span - length / 2
+        const plank = weathered(
+          new PlaneGeometry(width - 0.003, span - 0.004),
+          'boards',
+          start,
+          start + 0.099,
+        )
+        const fade = 1.04 + 0.142 * Math.cos(j * 23.13 + i * 1.5)
+        add(
+          plank.rotateX(-pi / 2),
+          ['weathering', 15, [fade, 0.94 * fade, 0.841 * fade]],
+          front ? 2.92 + offset : -1.175 + t,
+          -0.04,
+          front ? 1.48 + t : 6.018 + offset,
+          front ? 0 : pi / 2,
+        )
+      }
+    }
+  }
+  boards(true, 14, 11, 1.945)
+  boards(false, 14, 6.25, 1.91)
+  block(timber, 2.92, -0.154, 1.48, 1.94, 0.21, 11)
+  block(timber, -1.175, -0.154, 6.018, 6.25, 0.21, 1.91)
   block(['timber', 15, timber[2], 1, 8], 2.93, 3.14, 1.48, 1.99, 0.12, 11)
   block(['timber', 15, timber[2], 5, 1], -1.175, 3.14, 6.018, 6.25, 0.12, 1.91)
+  // Exposed rafters and flaking edge boards under the awning.
+  for (let i = 0; i < 12; i++)
+    block(green, 2.92, 3.019, -3.73 + 0.943 * i, 1.83, 0.117, 0.061)
+  for (let i = 0; i < 9; i++)
+    block(green, -4.12 + 0.91 * i, 3.019, 6.018, 0.061, 0.117, 1.82)
   for (const z of [-2.1, 3.88]) facade(2.05, z, pi / 2)
   for (const x of [0.67, -1.48, -3.38]) facade(x, 5.13, 0)
   // Recessed sashes with projecting stone sills, mouldings and reflected trees.
@@ -144,6 +171,19 @@ export function verandah(kit: Kit) {
       th: number,
     ) {
       block(s, ...at(u, y, d), w, h, th, yaw)
+    }
+    for (const side of [-1, 1]) {
+      add(
+        weathered(
+          new BoxGeometry(0.095, 2.035, 0.038),
+          'paint',
+          side > 0 ? 0.55 : 0.218,
+          side > 0 ? 0.64 : 0.311,
+        ),
+        ['weathering', 15, [0.89, 0.857, 0.79]],
+        ...at(side * 0.554, 1.547, 0.094),
+        yaw,
+      )
     }
     piece(iron, 0, 1.55, 0.012, 1.04, 1.99, 0.022)
     const pane = new PlaneGeometry(0.9, 1.84),
@@ -206,7 +246,7 @@ export function verandah(kit: Kit) {
       block(s, ...point(t, h), front ? d : w, height, front ? w : d)
     }
     function curl(t: number, h: number, sx: number, sy: number) {
-      grid(iron, 14, 4, (u, v) => {
+      grid(iron, 13, 3, (u, v) => {
         const a = 5.67 * u,
           r = 0.081 + 0.919 * u,
           q = v * pi * 2
@@ -243,7 +283,7 @@ export function verandah(kit: Kit) {
       bar(iron, t, 0.53, 0.022, 0.88, 0.023)
       for (const y of [0.154, 0.535, 0.915, 2.775])
         add(
-          new SphereGeometry(1, 7, 4).scale(0.034, 0.047, 0.034),
+          new SphereGeometry(1, 6, 4).scale(0.034, 0.047, 0.034),
           iron,
           ...point(t, y),
         )
@@ -263,15 +303,39 @@ export function verandah(kit: Kit) {
   for (let i = 1; i <= steps; i++) {
     const x = -4.3 - (i - 0.5) * going,
       y = -0.04 - i * rise
-    block(timber, x, y - 0.037, 5.99, 0.282, 0.074, 1.67)
+    block(timber, x, y - 0.04, 5.99, 0.282, 0.074, 1.67)
+    const offset = (i % 8) * 0.1
+    add(
+      weathered(
+        new PlaneGeometry(0.277, 1.67),
+        'boards',
+        offset,
+        offset + 0.2,
+      ).rotateX(-pi / 2),
+      ['weathering', 15, [1.22, 1.06, 0.89]],
+      x,
+      y,
+      5.99,
+    )
     block(green, x + 0.133, y + 0.054, 5.99, 0.035, 0.14, 1.59)
-    block(trim, x - 0.135, y - 0.024, 5.99, 0.017, 0.039, 1.67)
+    block(timber, x - 0.135, y - 0.024, 5.99, 0.017, 0.042, 1.67)
     for (const z of [5.316, 6.755])
-      block(timber, x, y + 0.476, z, 0.042, 1.066, 0.044)
+      add(
+        weathered(
+          new BoxGeometry(0.054, 1.066, 0.056),
+          'paint',
+          offset,
+          offset + 0.094,
+        ),
+        ['weathering', 15, [0.68, 0.657, 0.587]],
+        x,
+        y + 0.476,
+        z,
+      )
   }
   const angle = Math.atan2(rise, going)
   for (const z of [5.316, 6.755]) {
-    for (const y of [-0.224, 0.89]) {
+    for (const y of [-0.224, 0.066, 0.89]) {
       add(
         new BoxGeometry(
           steps * Math.hypot(rise, going),

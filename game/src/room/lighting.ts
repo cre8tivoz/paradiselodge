@@ -210,9 +210,22 @@ void main(){
    }else if(kind==33.){
      float glow=pow(1.-sat(abs(dot(N,V))),2.);
      c=vec3(.019,.238,.162)*(.4+.93*tex.g+.38*glow)+vec3(.87,.97,.79)*pow(max(dot(R,normalize(vec3(.26,.74,.73))),0.),32.);
+   }else if(kind==34.){
+     // Chicken wire. Fading fine strands at a distance avoids a shimmering grid.
+     vec2 cell=(p.xy+vec2(10.5,3.46))*vec2(19.,22.);
+     cell.x+=.04*sin(2.31*cell.y);
+     vec2 line=abs(fract(cell+.5)-.5);
+     vec2 pixel=max(fwidth(cell),vec2(.001));
+     vec2 coverage=1.-smoothstep(vec2(.016),vec2(.023)+.52*pixel,line);
+     float strand=max(coverage.x,coverage.y);
+     if(strand<.49||max(pixel.x,pixel.y)>.88)discard;
+     c=vec3(.46,.425,.357)*(.32+.68*strand)*(.84+.32*tex.r);
    }else if(kind==24.){
      // Ground contact and soft, offset shadows for the shed, run and stairs.
      vec2 yard=p.xz;
+     // The photograph includes the old gate toe. Keep just the path here.
+     if(p.x< -14.62 && abs(p.z-6.16)<.88)
+       c=texture2D(surface,vec2(.505+(vUv.x-.505)*1.34,.305+(vUv.y-.38)*.9)).rgb;
      float shed=box(yard-vec2(-12.78,-.45),vec2(1.43,2.42));
      float coop=box(yard-vec2(-10.55,.37),vec2(.87,1.89));
      float building=box(yard-vec2(-5.,.5),vec2(2.56,4.71));
@@ -225,12 +238,16 @@ void main(){
      c*=.61+.39*fade(shade,.34);
      c*=.67+.33*fade(steps,.68);
      c*=.72+.28*fade(11.84-p.z,.92);
+     c*=.54+.46*fade(p.x+15.4,.68);
+     float handle=length((p.xz-vec2(-11.71,2.26))*vec2(1.,.52));
+     c*=.28+.72*fade(handle,.098);
      c+=.012;
    }else if(kind==30.){
      c=dusk(-V);
-   }else if(kind==29.){
+   }else if(kind==29.||kind==35.){
      if(texture2D(surface,vUv).a<.43)discard;
-     c*=vec3(.91,.82,.97)*(.5+.59*smoothstep(.04,.88,vUv.y));
+     if(kind==35.)c*=vec3(.92,1.124,.852);
+     else c*=vec3(.91,.82,.97)*(.5+.59*smoothstep(.04,.88,vUv.y));
    }else if(kind==28.){
      vec2 leaf=2.*vUv-1.;
      if(dot(leaf,leaf)>1.-.11*noise(floor(vUv*48.)))discard;
@@ -240,6 +257,7 @@ void main(){
    }else if(kind==27.){
      c=vec3(.685,.769,.819);
    }else if(kind==25.||kind==26.){
+     if(kind==26.&&p.z>5.48&&p.z<6.84&&q.y<2.16)discard;
      // Wrap the brick beyond the shed, where the source photo's clothesline
      // would otherwise end halfway across the wall.
      if(kind==26.&&vUv.x<.323&&vUv.y<.665){
@@ -253,9 +271,35 @@ void main(){
      float dapple=sin(p.x*5.+sin(p.z*2.5)+p.y*3.1)*cos(p.y*5.3+p.z*3.);
      c*=vec3(.56,.519,.474)+amount*vec3(.78,.559,.317)*(.84+.15*dapple);
      c*=.59+.41*fade(q.y,.34);
-     if(kind==23.)c*=1.34;
+     if(kind==23.){
+       c*=1.26;
+       if(q.y>.413&&tint.r<.6){
+         c*=vec3(.87,.99,1.14);
+         c+=vec3(.36,.29,.21)*pow(sat(dot(R,normalize(vec3(.31,.79,.43)))),11.);
+       }
+     }
      if(kind==19.){
 
+       if(p.x< -9.68&&p.x> -11.31&&p.z<2.216&&p.z> -1.45&&q.y<1.39){
+         c*=.56+.42*fade(p.z-1.35,1.12);
+       }
+       if(p.z>1.92&&p.z<2.15&&p.x< -11.32&&p.x> -14.27){
+         c*=.47+.53*fade(2.24-q.y,.51);
+         c*=.51+.49*fade(abs(p.x+11.315),.32);
+         if(p.z<2.0){
+           float tool=min(box(vec2(p.x+11.9,q.y-.479),vec2(.154,.043)),box(vec2(p.x+11.727+.26*q.y,q.y-.246),vec2(.018,.209)));
+           c*=.49+.51*fade(tool,.066);
+         }
+       }
+       // Dappled sun through the canopy on the cladding and the lane.
+       if(p.x< -9.3){
+         vec2 d=p.xz-vec2(.68,.91)*q.y;
+         float leaf=sin(6.2*d.x+cos(3.6*d.y))+sin(5.3*d.y+sin(4.1*d.x));
+         float fine=sin(21.*d.x+cos(8.*d.y))*sin(16.*d.y+cos(12.*d.x));
+         float shade=smoothstep(.27,1.21,leaf+.54*fine);
+         c*=mix(vec3(1.),vec3(.56,.629,.722),shade);
+         if(p.x< -15.26)c*=vec3(1.28,1.34,1.44);
+       }
        float weather=.94+.06*sin(31.*p.x+sin(p.z*22.));
        c*=weather*(.91+.14*dapple);
        if(p.y> -1.25&&p.x< -7.7)c*=.79+.21*max(N.y,.0);
@@ -333,7 +377,7 @@ void main(){
  if(kind==15.){
    L=normalize(vec3(11.,7.5,8.));
    float a=max(dot(N,L),0.);
-   float vis=a>.001?visibility():0.;
+   float vis=a>.001&&all(lessThan(abs(shadowPos-.5),vec3(.5)))?visibility():0.;
    float wall=max(p.x-2.05,p.z-5.13);
    float edge=abs(p.y+.04);
    float occlusion=.68+.32*fade(edge,.36);
