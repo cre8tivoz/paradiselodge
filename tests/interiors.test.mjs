@@ -49,3 +49,37 @@ test('pressed metal stops at the well and the runner follows all twenty treads',
     if (i) assert(b.max.z >= treads[i - 1].min.z)
   }
 })
+
+test('the stairwell and external corner stones stay behind the bedroom paper', async () => {
+  const { buildChapter } = await import('../game/src/room/chapter.ts')
+  const { verandah } = await import('../game/src/room/verandah.ts')
+  const kit = {
+    add() {},
+    pole() {},
+    rod() {},
+    round() {},
+    grid() {},
+    block([sheet, kind], x, y, z, w, h, d, angle = 0) {
+      // Inspect only the solid faces alongside the upper room. A coplanar
+      // face can shimmer even when its centre is hidden by the open door.
+      if (y + h / 2 <= 0 || y - h / 2 >= 3.18) return
+      const across = Math.abs(Math.sin(angle)) > 0.99
+      const dx = (across ? d : w) / 2,
+        dz = (across ? w : d) / 2
+      if (kind === 17 && z < 0 && x + dx > -2.3 && x - dx < -1.86) {
+        assert(
+          z + dz < -0.001,
+          'stairwell projects into 1A at ' + [sheet, x, y, z],
+        )
+      }
+      if (kind === 15 && x > 1.95 && z > 5.05) {
+        assert(
+          x - dx > 1.951 || z - dz > 5.051,
+          'stonework projects through the bed corner',
+        )
+      }
+    },
+  }
+  buildChapter(kit, () => {})
+  verandah(kit)
+})

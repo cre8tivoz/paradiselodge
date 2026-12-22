@@ -270,12 +270,12 @@ export function buildChapter(kit: Kit, downstairs: (value: boolean) => void) {
       ['paper', 17, [0.77, 0.79, 0.73], 3.22, 4.22],
       x,
       -0.08,
-      -2.52,
+      -2.54,
       0.12,
       6.75,
-      5.04,
+      5.0,
     )
-    block(wood, x, 3.041, -2.52, 0.19, 0.18, 5.04)
+    block(wood, x, 3.041, -2.54, 0.19, 0.18, 5.0)
   }
   wall(-1.47, 0, 1.4)
   wall(1.76, 0, 0.51)
