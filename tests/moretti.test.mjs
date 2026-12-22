@@ -11,7 +11,7 @@ import {
   MeshLambertMaterial,
 } from 'three'
 import { tailor } from '../game/src/cid/cast.ts'
-import { blink } from '../game/src/cid/moretti.ts'
+import { blink, focus } from '../game/src/cid/moretti.ts'
 
 const file = 'game/public/chapter/moretti.bin'
 const bytes = gunzipSync(readFileSync(file))
@@ -99,4 +99,39 @@ test('Joey’s visible geometry blends neck, sleeves and seat, with a local blin
   assert.equal(blink(0), 0)
   assert(blink(1.94) > 0.9)
   assert.equal(blink(2.15), 0)
+  // Only the two inserts may move across the atlas. The surrounding skin
+  // must stay fixed and the player walking behind must restore neutral UVs.
+  const look = focus(root)
+  const uv = face.geometry.attributes.uv
+  const rest = uv.array.slice()
+  look(1, 1.57, -0.6, 0.83)
+  assert.equal(face.morphTargetInfluences[0], 0.83)
+  const moved = []
+  for (let i = 0; i < uv.count; i++) {
+    if (uv.getX(i) === rest[2 * i] && uv.getY(i) === rest[2 * i + 1]) continue
+    moved.push(i)
+    assert(Math.abs(p.getY(i) - 1.661) < 0.006 && p.getZ(i) < -0.05)
+    assert(uv.getX(i) < rest[2 * i])
+    assert(uv.getX(i) * 1024 > 0 && uv.getX(i) * 1024 < 72)
+    assert(Math.abs(uv.getY(i) * 1024 - 850) < 26)
+  }
+  assert.equal(moved.length, 54)
+  assert.equal(uv.updateRanges.length, 1)
+  assert.equal(uv.updateRanges[0].count, moved.length * 2)
+  look(-1, 1.57, -0.6)
+  for (const i of moved) assert(uv.getX(i) > rest[i * 2])
+  look(1, 1.57, 1)
+  assert.deepEqual(uv.array, rest)
+  assert.equal(face.morphTargetInfluences[0], 0)
+})
+
+test('The legacy portrait fallback can skip gaze tracking', () => {
+  const root = new Group()
+  root.add(
+    new SkinnedMesh(
+      undefined,
+      new MeshLambertMaterial({ name: 'moretti_face' }),
+    ),
+  )
+  assert.equal(focus(root), undefined)
 })

@@ -139,6 +139,70 @@ for (let y = 0; y < 340; y++) {
     ((100 + y) * 1264 + 415) * 3,
   )
 }
+// Isolate the iris from the frontal detail sheet. Extend the visible arc
+// under the lids, retaining the source pupil colour and catchlight.
+for (let y = -26; y <= 26; y++)
+  for (let x = -35; x <= 35; x++) {
+    const r = Math.hypot(x * 0.86, y)
+    const iris = 1 - smooth((r - 8.5) / 1.6)
+    for (let k = 0; k < 3; k++) {
+      const sclera = [199, 175, 161][k] - 2.6 * Math.abs(x)
+      const pigment = sample(988 + x * 0.96, 244 + y * (y < 0 ? 0.66 : 0.81), k)
+      tex[((850 + y) * 1024 + 36 + x) * 3 + k] = mix(sclera, pigment, iris)
+    }
+  }
+// Rectify the embroidered shield from the approved doorway portrait.
+// Corners of the lettering and the tip are measured in the 1672px frame.
+// Pack a panel with cloth gutters so the patch follows the moving sleeve.
+const portrait = execFileSync(
+  'ffmpeg',
+  [
+    '-loglevel',
+    'error',
+    '-i',
+    'game/public/art/moretti.webp',
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'rgb24',
+    '-',
+  ],
+  { maxBuffer: 5e6 },
+)
+for (let y = 0; y < 208; y++)
+  for (let x = 0; x < 208; x++) {
+    const u = (x - 51) / 106,
+      v = (y - 41) / 123
+    const edge = (u - 0.5) ** 2
+    const sx = 262 + 67 + 114 * u - v * (66 + 22 * u) + 12 * v * v
+    const sy = 650 + 42 + 29 * u - 19 * (1 - 4 * edge) + v * (194 - 28 * u)
+    const cx = Math.round(Math.max(280, Math.min(450, sx)))
+    const cy = Math.round(Math.max(655, Math.min(876, sy)))
+    const idx = 3 * (cy * 1672 + cx)
+    // The photographed embroidery curves away from the camera at the left.
+    // Keep only the shield, excluding the dark shirt and shadow around it.
+    const lower = smooth((v - 0.43) / 0.62)
+    const left = 0.009 - 0.1 * Math.sin(v * 3.14) + 0.34 * lower * lower
+    const right = 1.02 - 0.038 * v - 0.55 * lower ** 1.26
+    const mask = smooth(
+      Math.min(u - left, right - u, v + 0.014, 0.992 - v) / 0.014,
+    )
+    for (let k = 0; k < 3; k++) {
+      const cloth = sample(845 + (x % 60) * 0.3, 602 + y * 0.24, k)
+      const gold = smooth(
+        (0.028 - Math.min(u - left, right - u, v + 0.014, 0.992 - v)) / 0.014,
+      )
+      const thread = mix(
+        portrait[idx + k] * 2.4 + [0, 9, 27][k],
+        [204, 151, 53][k],
+        gold,
+      )
+      tex[((798 + y) * 1024 + 804 + x) * 3 + k] = Math.min(
+        255,
+        mix(cloth, thread, mask),
+      )
+    }
+  }
 execFileSync(
   'ffmpeg',
   [

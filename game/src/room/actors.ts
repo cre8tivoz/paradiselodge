@@ -1,3 +1,4 @@
+import { focus } from '../cid/moretti.ts'
 import { tailor, type Role } from '../cid/cast.ts'
 import type { Texture } from 'three'
 import {
@@ -16,7 +17,7 @@ import {
   type Object3D,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { clamp, groundY, type Position } from './layout.ts'
+import { clamp, eye, groundY, height, type Position } from './layout.ts'
 import { morettiGait } from './stride.ts'
 const pi = Math.PI
 export async function rig(
@@ -103,6 +104,7 @@ export async function loadActors(scene: Scene) {
   }))
   let gaze = 0
   const gait = morettiGait(man)
+  const look = focus(man)
   let clock = 0
   return {
     update(p: Position, met: boolean, dt: number, departing: boolean) {
@@ -127,6 +129,7 @@ export async function loadActors(scene: Scene) {
         )
       } else if (inside) {
         gait.stand(p.x, p.z, clock)
+        look?.(p.x, height(p) + eye, p.z)
         feet.position.set(-1.79, 0.009, -0.59)
       }
       woman.visible = shadow.visible =

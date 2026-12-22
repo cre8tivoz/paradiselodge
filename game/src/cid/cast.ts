@@ -37,12 +37,17 @@ function batch(mesh: T.SkinnedMesh<T.BufferGeometry, T.MeshLambertMaterial>) {
     ids.push(joint(a), joint(b), 0, 0)
     weights.push(1 - k, k, 0, 0)
   }
-  function grid(n: number, m: number, fn: (a: number, i: number) => void) {
+  function grid(
+    n: number,
+    m: number,
+    fn: (a: number, i: number) => void,
+    omit?: (column: number, row: number) => boolean,
+  ) {
     const start = xyz.length / 3
     for (let i = 0; i < m; i++)
       for (let j = 0; j <= n; j++) {
         fn(((j / n) * 2 - 1) * pi, i)
-        if (i && j) {
+        if (i && j && !omit?.(j - 1, i - 1)) {
           const k = start + i * (n + 1) + j
           indices.push(k - n - 2, k - 1, k, k - n - 2, k, k - n - 1)
         }
@@ -445,7 +450,7 @@ function upper(
   const depth = mark ? 1.09 : 1
   // Interpolate close cross sections for the diagonal folds at the armpit and tuck.
   const count = rows.length * 4 - 3
-  grid(80, count, (a, i) => {
+  grid(fitted ? 64 : 80, count, (a, i) => {
     const k = Math.min(rows.length - 2, Math.floor(i / 4)),
       t = i / 4 - k
     const at = (j: number) =>
@@ -484,33 +489,33 @@ function upper(
       // Dip the neckline to the first button, lower the shoulder seam
       // and project each panel independently to avoid a mirrored back.
       const shoulder = smooth((y - 1.435) / 0.09) * smooth((r - 0.42) / 0.48)
-      const notch = sat(1 - Math.abs(x) / 0.046) * sat(c * 2)
-      const yy = Math.min(y - 0.012 * shoulder, 1.549 - 0.111 * notch)
+      const notch = sat(1 - Math.abs(x) / 0.068) * sat(c * 2)
+      const yy = Math.min(y - 0.009 * shoulder, 1.549 - 0.15 * notch ** 0.85)
       const u = c > 0 ? 182 + 397 * x : 536 + 320 * x
       const v =
         c > 0
-          ? Math.max(111, 297 - (yy - 1) * 438)
+          ? Math.max(110, 297 - (yy - 1) * 438)
           : Math.max(77, 257 - (yy - 1) * 388)
       const seam =
         bell((Math.abs(x) - 0.153) / 0.005) * bell((yy - 1.407) / 0.088)
       const tension =
-        0.0017 *
-        Math.sin(95 * yy + 17 * x) *
+        0.0052 *
+        Math.sin(79 * yy + 107 * Math.abs(x) + 6 * x) *
         bell((yy - 1.436) / 0.07) *
         bell((Math.abs(x) - 0.135) / 0.053)
       point(
         chest,
-        [x, yy, z + 0.035 * notch * smooth((y - 1.434) / 0.05) + tension],
+        [x, yy, z + 0.014 * notch * smooth((y - 1.413) / 0.055) + tension],
         [u / 944, (672 + Math.max(50, v)) / 512],
-        0xdce6ff,
+        0xd3daf0,
         g *
           (0.98 -
-            0.09 * seam +
+            0.22 * seam +
             21 * tension -
             0.21 * shoulder -
             0.23 * bell((y - 1.51) / 0.045) -
-            0.18 *
-              bell((y - 1.47) / 0.059) *
+            0.53 *
+              bell((y - 1.47) / 0.048) *
               bell((Math.abs(x) - 0.074) / 0.047)),
       )
       return
@@ -679,7 +684,7 @@ function upper(
           0xc4cad3,
         )
       }
-      if (side === -1) {
+      if (!fitted && side === -1) {
         for (let pen = 0; pen < 2; pen++) {
           box(
             'chest',
@@ -690,7 +695,7 @@ function upper(
           )
         }
       }
-      if (side === 1)
+      if (!fitted && side === 1)
         box(
           'chest',
           [0.087, 1.392, -0.137],
@@ -817,37 +822,24 @@ function arms({ loft, oval, box }: Parts, role: Role, fitted: boolean) {
       [0.024, 0.04, 0.049],
       [0.03, 0.009, 0.011],
     ]
-    loft(
-      fitted
-        ? (y) => ['chest', shoulder, 1 - 0.85 * smooth((y - 1.429) / 0.103)]
-        : shoulder,
-      sleeve.map(([h, w, d]) => [
-        h + top - (fitted ? 0.019 * smooth((h + 0.05) / 0.07) : 0),
-        w * (mark ? 1.06 : fitted ? 0.94 : 1),
-        d,
-        0.002,
-        s * (x0 - 0.011 - h * 0.245 + (fitted ? 0.006 : 0)),
-      ]),
-      (a, i) =>
-        fitted
-          ? [
-              (56 + 9 * Math.sin(a)) / 944,
-              (672 + 178 - i * 5.9) / 512,
-              [
-                0.48, 0.77, 0.92, 0.72, 0.88, 0.96, 1, 0.95, 0.92, 0.89, 0.85,
-                0.8,
-              ][i],
-            ]
-          : [
-              0.5 + 0.35 * Math.sin(a),
-              (0.9 - i * 0.07) * (role === 'checks' ? 0.58 : 1),
-              [0.53, 0.77, 0.92, 0.65, 0.94, 0.99, 1, 0.95, 0.97, 1, 0.96, 0.9][
-                i
-              ],
-            ],
-      fitted ? 0xdce6ff : role === 'singlet' ? flesh : fabric[role],
-    )
-    if (role === 'moretti') {
+    if (!fitted)
+      loft(
+        shoulder,
+        sleeve.map(([h, w, d]) => [
+          h + top,
+          w * (mark ? 1.06 : 1),
+          d,
+          0.002,
+          s * (x0 - 0.011 - h * 0.245),
+        ]),
+        (a, i) => [
+          0.5 + 0.35 * Math.sin(a),
+          (0.9 - i * 0.07) * (role === 'checks' ? 0.58 : 1),
+          [0.53, 0.77, 0.92, 0.65, 0.94, 0.99, 1, 0.95, 0.97, 1, 0.96, 0.9][i],
+        ],
+        role === 'singlet' ? flesh : fabric[role],
+      )
+    if (role === 'moretti' && !fitted) {
       // Navy sleeve patch, gold edging and centre.
       oval(
         shoulder,
