@@ -34,9 +34,19 @@ Present the hammer and the injury. Press Rakov on what he saw when he arrived an
 
 The fictional cottage, neighbouring garages and paving use original generated textures. The sedan returns from Grey Street. Victor uses his repacked rig and a distance-driven running and vaulting animation. Illustrated mode uses five views captured from this set. The radio exchange uses text cards pending voice production. The seated interview uses a new dialogue portrait based on Rakov’s record. The evidence photographs sit on a 3D table with a static fallback.
 
+## Chapter Four · Mahoney’s
+
+Continue from Joey’s offer to bring the car round or open `/?chapter=4`. The direct link resumes an active Chapter Four, previews without overwriting an earlier save and replays without changing a completed case.
+
+Walk with WASD or the stick. Drag or use the arrows to look. Tap the floor to move to a visible spot. Press **F** or **E**, click or tap **Approach** for guided walking. Use the same control to stop. Open **N** for the file. At the bar choose the diary, lighter and Rakov’s statement in any order with numbers, Tab and Enter or touch. You can walk away and come back mid-conversation. Ask to see the office.
+
+Turn towards the noise. Move towards Joey to help, then turn back and run down the aisle after Stewart. Getting within reach at the office triggers the arrest. There’s no countdown. **F** or the on-screen action can assist with the turn, offer to help or guide the chase. Looking overrides the camera. Pause to switch off automatic turns. Reduced motion starts with manual camera control.
+
+New visits start at the street door. Older fight preview links also start at the entrance and leave saves untouched. The interview and pursuit run in the same 3D set. If WebGL is unavailable, retry or choose illustrated mode, which uses short captures and stills. The arrest and epilogue dialogue keep the approved stills. The cell door uses a short video with a synthesised catch and a still fallback. Choosing “To Crystal” saves the case and plays the approved six-second toast inline with the clink and pullback. The credits follow playback. Reduced motion or unavailable video keeps the final wide shot on screen until the player advances. Voices are deferred. The old publican model can be repacked with `node game/tools/pack-cast.mjs stewart`.
+
 ## Run locally
 
-Use Node 24 and npm. Run `npm ci`, then `npm run dev`. The app root is `game/`. Run `npm test` for game logic and `npm run build` for the production bundle in `dist/`. Run `npm run test:browser` against that bundle with Playwright Chromium installed or `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` set to a Chromium executable. Run `npm run test:browser:station` for the second chapter and `npm run test:browser:prahran` for the third. The browser tests use desktop, phone and tablet viewports, including a WebGL fallback. Real device results are outstanding.
+Use Node 24 and npm. Run `npm ci`, then `npm run dev`. The app root is `game/`. Run `npm test` for game logic and `npm run build` for the production bundle in `dist/`. Run `npm run test:browser` against that bundle with Playwright Chromium installed or `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` set to a Chromium executable. Run `npm run test:browser:station` for the second chapter, `npm run test:browser:prahran` for the third and `npm run test:browser:pub` for Chapter Four and the epilogue. The browser tests use desktop, phone and tablet viewports, including a WebGL fallback. Real device results are outstanding.
 
 ## Recovery and provenance
 

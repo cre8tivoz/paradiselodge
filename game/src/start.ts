@@ -1,4 +1,12 @@
-if (new URLSearchParams(location.search).get('chapter') === '3') {
+if (new URLSearchParams(location.search).get('chapter') === '4') {
+  document.title = 'The Paradise Lodge • Chapter Four · Mahoney’s'
+  document.getElementById('loading')!.firstChild!.textContent =
+    'Loading Chapter Four'
+  import('./pub/main.ts').catch(() => {
+    document.getElementById('loading')!.innerHTML =
+      '<a href="">Retry loading Chapter Four</a>'
+  })
+} else if (new URLSearchParams(location.search).get('chapter') === '3') {
   if (new URLSearchParams(location.search).get('scene') === 'interview') {
     const title = document.getElementById('title')!
     title.style.background = '#090706'

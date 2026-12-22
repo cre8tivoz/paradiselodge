@@ -1224,6 +1224,7 @@ kbd {
     max-width: 92%;
   }
 }
+#mahoneys,
 #prahran,
 #station {
   background: var(--ochre);
@@ -1233,13 +1234,25 @@ kbd {
   margin: 0 auto 0.4em;
   display: block;
 }
+#mahoneys[hidden],
 #prahran[hidden],
 #station[hidden] {
   display: none;
 }
+#mahoneys:not([hidden]) + #prahran,
 #prahran:not([hidden]) + #station,
 #station:not([hidden]) + #enter {
   background: #16130eda;
   color: var(--cream);
   padding: 0.35em 0.9em;
+}
+
+#title:has(#mahoneys:not([hidden])) footer {
+ max-height: 52%;
+ overflow-y: auto;
+ touch-action: pan-y;
+}
+@media (max-height: 490px) and (orientation: landscape) {
+ #title:has(#mahoneys:not([hidden])) footer {left:50%;width:48%;max-height:92%}
+ #title:has(#mahoneys:not([hidden])) article {width:41%;left:3%;top:25%}
 }

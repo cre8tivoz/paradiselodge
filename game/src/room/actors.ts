@@ -1,3 +1,5 @@
+import { tailor, type Role } from '../cid/cast.ts'
+import type { Texture } from 'three'
 import {
   AnimationMixer,
   CanvasTexture,
@@ -17,7 +19,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clamp, groundY, type Position } from './layout.ts'
 import { fitUniform, morettiGait } from './stride.ts'
 const pi = Math.PI
-export async function rig(id: string) {
+export async function rig(
+  id: Exclude<Role, 'checks' | 'singlet'> | 'rosie-rigged',
+  extra?: 'checks' | 'singlet',
+  atlas?: Texture,
+) {
   const response = await fetch('/chapter/' + id + '.bin')
   if (!response.ok || !response.body) throw Error('Missing ' + id)
   const bytes = await new Response(
@@ -50,6 +56,7 @@ export async function rig(id: string) {
     }
     original.dispose()
   })
+  if (id !== 'rosie-rigged') tailor(gltf.scene, extra ?? id, atlas)
   return gltf
 }
 export function contact(w: number, h: number) {

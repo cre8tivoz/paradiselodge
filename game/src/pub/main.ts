@@ -1,0 +1,961 @@
+import type { Phase } from './encounter.ts'
+import '../cid/station.css'
+import './pub.css'
+import { btn } from '../options.ts'
+import { ALL_EVIDENCE } from '../case/evidence.ts'
+import { tasks, order } from '../cid/progress.ts'
+import { questions, isPrint, type Topic } from '../interview/record.ts'
+import { finale, exhibits, leads, type Exhibit, type Beat } from './case.ts'
+const el = (id: string) => document.getElementById(id)!
+const game = el('game'),
+  modal = el('modal'),
+  title = el('title')
+// Old test links remain isolated from saves, but never pre-answer Ken's interview.
+const legacyPreview =
+  new URLSearchParams(location.search).get('scene') === 'fight'
+const log = finale(undefined, legacyPreview)
+const has = (id: Beat) => log.done.includes(id)
+const next = () => log.choices[0]
+const wantsWalk = () => next() === 'talk' || next() === 'catch'
+const pursuit = () => has('fight')
+const pub = (id: string) => '/pub/' + id + '.webp'
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+let live: Awaited<ReturnType<typeof import('./walk.ts').walk>>
+let mode = 'title',
+  lastFocus: HTMLElement | null = null
+let audio: AudioContext | undefined
+
+const speech = document.createElement('section')
+speech.id = 'exchange'
+speech.setAttribute('aria-label', 'At the bar')
+speech.setAttribute('aria-live', 'polite')
+speech.hidden = true
+game.append(speech)
+const cue = document.createElement('div')
+cue.id = 'pub-cue'
+cue.setAttribute('role', 'status')
+game.append(cue)
+
+function hint(phase: Phase) {
+  switch (phase) {
+    case 'refusal':
+      return [
+        'Ken Stewart',
+        '“You got a warrant? Then you’re not going in there.”',
+      ]
+    case 'noise':
+      return ['Mahoney’s', 'A loud fight has broken out behind you.']
+    case 'separate':
+      return ['Pool table', 'Move towards Moretti to help.']
+    case 'help':
+      return ['Pool table', 'Move towards Moretti to help.']
+    case 'warning':
+      return [
+        'Constable Joey Moretti',
+        '“I’ve got this, sir. Quick! Stewart’s on the run!”',
+      ]
+    case 'chase':
+      return ['Office door', 'Get to Stewart before he locks the door.']
+    default:
+      return []
+  }
+}
+function cueFor(phase: Phase) {
+  const [speaker, words] = hint(phase)
+  cue.dataset.phase = phase
+  cue.innerHTML = words
+    ? '<span class="small">' + speaker + '</span>' + words
+    : ''
+}
+function changed(phase: Phase) {
+  if (phase === 'noise') disturbance()
+
+  if (phase === 'chase') {
+    log.advance('fight')
+    return
+  }
+  cueFor(phase)
+}
+function focus(
+  moving: boolean,
+  near: boolean,
+  phase: Phase = 'bar',
+  arrow = '',
+  warning = false,
+) {
+  if (phase === 'chase' && !warning && cue.dataset.phase !== 'chase')
+    cueFor('chase')
+  const inTalk = !!live && phase === 'bar' && near && has('talk')
+  if (speech.hidden === inTalk) {
+    speech.hidden = !inTalk
+    game.classList.toggle('in-talk', inTalk)
+  }
+  const help = phase === 'help' || phase === 'separate'
+  const turning = phase === 'noise' || phase === 'warning'
+  const verb = moving
+    ? 'Stop'
+    : help
+      ? 'Stand up to help'
+      : turning
+        ? 'Turn'
+        : pursuit()
+          ? near
+            ? 'Catch him'
+            : 'Chase'
+          : near
+            ? 'Talk'
+            : 'Approach'
+  const target = help
+    ? 'Moretti'
+    : phase === 'noise'
+      ? 'Pool table'
+      : phase === 'warning' || pursuit()
+        ? 'Catch Stewart'
+        : 'Ken Stewart'
+  const label =
+    arrow === '←' ? '← ' + target : arrow === '→' ? target + ' →' : target
+  game.classList.toggle('responding', phase === 'refusal')
+  if (el('verb').textContent === verb && el('focusname').textContent === label)
+    return
+  el('focusname').textContent = label
+  el('verb').textContent = verb
+  el('touchverb').textContent = help ? 'Help' : verb
+  el('touchwords').textContent = verb + ' ›'
+  el('glass').setAttribute('href', moving ? '#cross' : '#right')
+}
+function liveInterview() {
+  const prior = log.done.at(-1) as Exhibit
+  const [question, answer] = leads.includes(prior)
+    ? [exhibits[prior][1], exhibits[prior][2]]
+    : [
+        'Where were you on Friday night, Ken?',
+        'Friday night? I was here till close. Ask anyone who was on. They’ll tell you.',
+      ]
+  const choices =
+    next() === 'office'
+      ? reply('office', 'Let’s have a look in your office, Ken.')
+      : log.choices
+          .map((key, i) => btn(i + 1, exhibits[key as Exhibit][0], 'do-' + key))
+          .join('')
+  speech.innerHTML =
+    '<div class="asked">' +
+    question +
+    '</div><span class="small">Kenneth Stewart</span><p>' +
+    line(answer) +
+    '</p><div class="subjects">' +
+    choices +
+    '</div>'
+  resume()
+  if (live?.near()) live.talk()
+}
+
+function still() {
+  live = undefined
+  speech.hidden = true
+  game.classList.remove('in-talk', 'responding')
+  cue.replaceChildren()
+  if (mode === 'walk' && !wantsWalk()) {
+    render()
+    return
+  }
+  if (!modal.hidden && modal.classList.contains('action')) {
+    const take = modal.classList.contains('split')
+      ? 'split'
+      : modal.classList.contains('help')
+        ? 'help'
+        : 'turn'
+    illustratedAction(take)
+  }
+  document.body.classList.add('static-cid')
+  const image = el('room') as HTMLImageElement
+  image.src = pub(pursuit() ? 'office' : '04')
+  image.alt = pursuit()
+    ? 'Stewart is at the office door trying to lock it.'
+    : 'Stewart watches from behind the bar.'
+  el('tips').textContent = 'F · Continue'
+  focus(false, true)
+}
+function act() {
+  if (mode !== 'walk') return
+  if (live && live.phase() !== 'bar' && live.phase() !== 'chase') {
+    live.intervene()
+    return
+  }
+  if (live && live.phase() === 'bar' && live.near() && has('talk')) {
+    speech.querySelector<HTMLButtonElement>('button')?.click()
+    return
+  }
+  if (live && (live.moving() || !live.near())) live.follow()
+  else advance(next())
+}
+function overlay(kind: string, html: string, close = false) {
+  if (modal.hidden) lastFocus = document.activeElement as HTMLElement
+  game.inert = true
+  live?.pause(true)
+  mode = kind
+  modal.hidden = false
+  modal.className = 'screen mask ' + kind
+  modal.innerHTML =
+    (close
+      ? '<button class="close" data-action="dismiss" aria-label="Close"><svg><use href="#cross"/></svg></button>'
+      : '') + html
+  modal.scrollTop = 0
+  modal
+    .querySelector<HTMLElement>('.case-scroll,.option')
+    ?.focus({ preventScroll: true })
+}
+function resume() {
+  mode = 'walk'
+  modal.hidden = true
+  modal.replaceChildren()
+  game.inert = false
+  if (live) {
+    live.pause(false)
+  } else if (!wantsWalk()) render()
+  else still()
+  if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true })
+  lastFocus = null
+}
+function casefile() {
+  const item = (title: string, copy: string, src = '') =>
+    '<article>' +
+    (src ? '<img loading="lazy" alt="" src="' + src + '">' : '') +
+    '<div><h3>' +
+    title +
+    '</h3>' +
+    copy +
+    '</div></article>'
+  const ids = log.source?.evidence ?? []
+  const previous = log.campaign
+    ? ids
+        .filter((id) => id.startsWith('interview.'))
+        .map((id) => id.slice(10) as Topic)
+    : (Object.keys(questions) as Topic[])
+  overlay(
+    'dossier',
+    '<div class="case-scroll" tabindex="0" role="region" aria-label="Case file"><section class="case"><header><div class="small">Mahoney’s / Chapter Four</div><h2>Crystal Beckham</h2><div class="small">27 February 1994</div></header>' +
+      (pursuit()
+        ? item(
+            'Office door',
+            'Stewart wants a warrant. Joey’s got the two at the pool table.',
+          )
+        : item(
+            'Ken Stewart',
+            'Publican at Mahoney’s. Put Rakov’s account to him.',
+          )) +
+      leads
+        .filter(has)
+        .map((k) => item(exhibits[k][0], exhibits[k][3]))
+        .join('') +
+      '<h2>Rakov</h2>' +
+      previous
+        .reverse()
+        .filter((k) => !isPrint(k))
+        .map((k) =>
+          Object.hasOwn(questions, k)
+            ? item('Interview Room 1', questions[k][2])
+            : '',
+        )
+        .join('') +
+      '<h2>St Kilda CID</h2>' +
+      order
+        .filter(
+          (k) => k !== 'coffee' && (!log.campaign || ids.includes('cid.' + k)),
+        )
+        .reverse()
+        .map((k) => item('Enquiry', tasks[k][2]))
+        .join('') +
+      '<h2>Paradise Lodge</h2>' +
+      ALL_EVIDENCE.filter((c) => !log.campaign || ids.includes(c.id))
+        .map((c) => item(c.label, c.entry, c.image))
+        .join('') +
+      btn(1, 'Close file', 'dismiss') +
+      '</section></div>',
+    true,
+  )
+}
+function turnSetting() {
+  return 'Automatic turns ' + (live?.autoTurn ? 'on' : 'off')
+}
+function pause() {
+  const instructions = live
+    ? 'WASD or stick to walk. Drag or use arrows to look. F assists. Step towards Joey to help, then run to the office.'
+    : 'Use the choices to play in illustrated mode. N opens the case file.'
+  overlay(
+    'paused',
+    '<div class="sheet"><h2>Paused</h2><p>' +
+      instructions +
+      '</p>' +
+      btn(1, 'Resume', 'dismiss') +
+      btn(2, 'Case file', 'casefile') +
+      btn(3, 'Return to title', 'title') +
+      (live && !reduced.matches
+        ? '<button data-action="camera" aria-pressed="' +
+          live.autoTurn +
+          '">' +
+          turnSetting() +
+          '</button>'
+        : '') +
+      '</div>',
+    true,
+  )
+}
+function frame(
+  image: string,
+  speaker: string,
+  line: string,
+  actions: string,
+  style = '',
+  note = '',
+) {
+  overlay(
+    'scene ' + style,
+    '<img class="backdrop" alt="" src="' +
+      image +
+      '"><div class="dialogue">' +
+      (note ? '<div class="context">' + note + '</div>' : '') +
+      '<div class="small">' +
+      speaker +
+      '</div><p>' +
+      line +
+      '</p>' +
+      actions +
+      '</div>',
+  )
+}
+const line = (text: string) => '“' + text + '”'
+const reply = (key: Beat, text: string) => btn(1, text, 'do-' + key)
+function question(k: Exhibit) {
+  const img =
+    k === 'rakov'
+      ? '/cid/rakov.webp'
+      : ALL_EVIDENCE.find((e) => e.id === k)!.image
+  frame(
+    img,
+    'Detective Miller',
+    line(exhibits[k][1]),
+    reply(k, 'Put it to Stewart') + btn(2, 'Choose another', 'back'),
+    'exhibit-view',
+    exhibits[k][0],
+  )
+}
+function interview() {
+  if (live) {
+    liveInterview()
+    return
+  }
+  const prev = log.done.at(-1) as Exhibit
+  const response = leads.includes(prev)
+    ? exhibits[prev][2]
+    : 'Friday night? I was here till close. Ask anyone who was on. They’ll tell you.'
+  const buttons =
+    next() === 'office'
+      ? reply('office', 'Let’s have a look in your office, Ken.')
+      : log.choices
+          .map((key, i) =>
+            btn(i + 1, exhibits[key as Exhibit][0], 'show-' + key),
+          )
+          .join('')
+  frame(
+    pub('05'),
+    'Kenneth Stewart',
+    line(response),
+    buttons,
+    'ken',
+    log.done.at(-1) === 'talk' ? 'Where were you on Friday night, Ken?' : '',
+  )
+}
+function render() {
+  const key = next()
+  if (wantsWalk()) {
+    resume()
+    return
+  }
+  if (leads.includes(key as Exhibit) || key === 'office') {
+    interview()
+    return
+  }
+  if (key === 'fight') {
+    if (live) {
+      live.refusal()
+      resume()
+      return
+    }
+    frame(
+      pub('05'),
+      'Kenneth Stewart',
+      line('You got a warrant? Then you’re not going in there.'),
+      btn(1, 'What are you hiding, Ken?', 'noise'),
+      'ken',
+    )
+    return
+  }
+  if (key === 'arrest') {
+    frame(
+      pub('07'),
+      'Detective Miller',
+      line('I’ll ruin you now or ruin you later. Your choice.'),
+      reply('arrest', 'Place Stewart under arrest'),
+      'arrest',
+    )
+    return
+  }
+  if (key === 'custody') {
+    frame(
+      pub('07'),
+      'Detective Miller',
+      line(
+        'Kenneth Stewart, you’re under arrest for the murder of Crystal Beckham.',
+      ),
+      reply('custody', 'Take him in'),
+      'arrest',
+    )
+    return
+  }
+  if (key === 'steps') {
+    cell()
+    return
+  }
+  if (key === 'thanks') {
+    void audio?.close().catch(() => {})
+    audio = undefined
+    frame(
+      pub('rosie'),
+      'Detective Miller',
+      line(
+        'We got him, Rosie. The bloke who killed Crystal. Tox came back. No drugs in her system. She was clean. They set the whole thing up.',
+      ),
+      reply('thanks', 'Listen to Rosie'),
+      'grey',
+      'Grey Street · Some days later',
+    )
+    return
+  }
+  if (key === 'room') {
+    frame(
+      pub('rosie'),
+      'Rosie Lodge',
+      line(
+        'Yeah. They thought we’d just look the other way because she was an ex-junkie.',
+      ),
+      btn(1, 'Let her finish', 'listen'),
+      'grey',
+    )
+    return
+  }
+  if (key === 'leave') {
+    frame(
+      pub('rosie'),
+      'Rosie Lodge',
+      line(
+        'Well, this isn’t the first murder at the Lodge, and it probably won’t be the last. I’ve got work to do. Time to get cleaning.',
+      ),
+      reply('leave', 'Wait a moment'),
+      'grey',
+    )
+    return
+  }
+  if (key === 'evening') {
+    frame(
+      pub('rosie'),
+      'Rosie Lodge',
+      line('Right, bugger off. Off to the pub you go, mate.'),
+      reply('evening', 'Chuckle and head to Mahoney’s'),
+      'grey',
+    )
+    return
+  }
+  if (key === 'graham') {
+    frame(
+      pub('08'),
+      'Mahoney’s',
+      'That evening',
+      reply('graham', 'Join Joey at the bar'),
+      'evening',
+    )
+    return
+  }
+  if (key === 'joe') {
+    frame(
+      pub('09'),
+      'Graham Miller',
+      line(
+        'I met Crystal a couple of times when I was a junior detective coming up in the ranks. Nice girl. Troubled, like most of the ones that come round St Kilda. Bloody shame her life ended like that.',
+      ),
+      btn(
+        1,
+        'That’s the problem with St Kilda. It eats people for breakfast. Right, Joey?',
+        'do-joe',
+      ),
+      'toast miller',
+    )
+    return
+  }
+  if (key === 'toast') {
+    frame(
+      pub('09'),
+      'Joey Moretti',
+      line(
+        'Too right, boss. You taught me a couple of things on this one. Read between the lines. And if something’s a bit grubby, question it and be grubbier yourself.',
+      ),
+      reply('toast', 'Raise a glass'),
+      'toast',
+    )
+    return
+  }
+  if (key === 'last') {
+    frame(
+      pub('09'),
+      'Joey Moretti',
+      line('To Crystal.'),
+      reply('last', 'To Crystal.'),
+      'toast',
+    )
+    return
+  }
+  ending()
+}
+function advance(k: Beat) {
+  if (!log.advance(k)) return
+  if (k === 'arrest') {
+    live?.dispose()
+    live = undefined
+  }
+  render()
+}
+function cell() {
+  const still =
+    '<img class="backdrop" src="/pub/cell.webp" alt="Kenneth Stewart behind bars">'
+  overlay(
+    'scene custody',
+    (reduced.matches
+      ? still
+      : '<video playsinline muted preload="auto" class="backdrop" poster="/pub/cell.webp" src="/pub/cell.mp4" aria-label="Stewart is locked in a cell"></video>') +
+      '<div class="dialogue"><div class="small">Stewart in custody</div>' +
+      reply('steps', 'Return to the Lodge') +
+      '</div>',
+  )
+  const video = modal.querySelector('video')
+  if (!video) return
+  revealControl(3250)
+  video.muted = true
+  video.onended = () => {
+    if (video.isConnected) advance('steps')
+  }
+  video.play().catch(() => {
+    if (video.isConnected) video.outerHTML = still
+  })
+  let clicked = false
+  video.ontimeupdate = () => {
+    if (!audio || clicked || video.currentTime < 2.38 || !video.isConnected)
+      return
+    clicked = true
+    for (const [delay, freq] of [
+      [0, 185],
+      [0.075, 88],
+      [0.087, 815],
+    ]) {
+      const t = audio.currentTime + delay,
+        o = audio.createOscillator(),
+        g = audio.createGain()
+      o.type = 'triangle'
+      o.frequency.setValueAtTime(freq, t)
+      o.frequency.exponentialRampToValueAtTime(freq * 0.4, t + 0.11)
+      g.gain.setValueAtTime(0.12, t)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12)
+      o.connect(g).connect(audio.destination)
+      o.start(t)
+      o.stop(t + 0.13)
+    }
+  }
+}
+function revealControl(delay: number) {
+  const button = modal.querySelector('button')!
+  button.disabled = true
+  window.setTimeout(() => {
+    if (!button.isConnected) return
+    button.disabled = false
+    button.focus({ preventScroll: true })
+  }, delay)
+}
+function stillToast() {
+  frame(pub('10'), 'Mahoney’s', '', btn(1, 'Finish', 'finish'), 'toast')
+}
+function ending() {
+  if (reduced.matches) return stillToast()
+
+  // The last reply has saved the case. Keep the clip inside that user gesture.
+  overlay(
+    'scene closing',
+    '<video class="backdrop" playsinline poster="/pub/09.webp" src="/pub/to-crystal.mp4" aria-label="Graham and Joey clink glasses in memory of Crystal as the view pulls back."></video>',
+  )
+  const video = modal.querySelector('video')!
+  const finish = (show: () => void) => {
+    if (!video.isConnected) return
+    window.clearTimeout(timer)
+    video.pause()
+    show()
+  }
+  const fallback = () => finish(stillToast)
+  // A stalled stream must never trap the player before the credits.
+  let timer = window.setTimeout(fallback, 8000)
+  video.ontimeupdate = () => {
+    if (!video.isConnected) return
+    window.clearTimeout(timer)
+    timer = window.setTimeout(fallback, 8000)
+  }
+  video.onended = () => finish(credits)
+  video.onerror = fallback
+  video.play().catch((error) => {
+    if (!video.isConnected) return
+    if (error.name !== 'NotAllowedError') return fallback()
+    video.muted = true
+    video.play().catch(fallback)
+  })
+}
+function credits() {
+  overlay(
+    'scene final',
+    '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>The End</h2><p>For Crystal Beckham</p>' +
+      btn(1, 'Return to title', 'title') +
+      '</div>',
+  )
+}
+function start() {
+  if (title.hidden) return
+  title.hidden = true
+  if (live) enableSound()
+  render()
+}
+function enableSound() {
+  if (audio || !window.AudioContext) return
+  try {
+    audio = new AudioContext()
+    void audio.resume().catch(() => {})
+  } catch {
+    /* Text cues stay on screen. */
+  }
+}
+// Short heel and toe impacts, scheduled by distance rather than a loop.
+function stepSound(pan: number, volume: number) {
+  if (!audio || audio.state !== 'running') return
+  const ctx = audio
+  const out = ctx.createStereoPanner?.()
+  if (out) {
+    out.pan.value = pan
+    out.connect(ctx.destination)
+  }
+  const start = ctx.currentTime
+  for (const [offset, hz, level] of [
+    [0, 103, 0.08],
+    [0.056, 147, 0.025],
+  ]) {
+    const tone = ctx.createOscillator(),
+      env = ctx.createGain(),
+      time = start + offset
+    tone.type = 'triangle'
+    tone.frequency.setValueAtTime(hz * (0.91 + 0.17 * Math.random()), time)
+    tone.frequency.exponentialRampToValueAtTime(42, time + 0.09)
+    env.gain.setValueAtTime(0.001, time)
+    env.gain.exponentialRampToValueAtTime(level * volume, time + 0.006)
+    env.gain.exponentialRampToValueAtTime(0.0001, time + 0.103)
+    tone.connect(env).connect(out ?? ctx.destination)
+    tone.start(time)
+    tone.stop(time + 0.11)
+  }
+}
+// A chair scrapes and two pool balls strike before Miller turns.
+// The caption carries the same information in silent play.
+function disturbance() {
+  enableSound()
+  if (!audio) return
+  try {
+    const ctx = audio
+    void ctx.resume().catch(() => {})
+    const noise = ctx.createBuffer(
+      1,
+      Math.ceil(ctx.sampleRate * 0.42),
+      ctx.sampleRate,
+    )
+    const samples = noise.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    for (const [offset, frequency, decay, volume] of [
+      [0, 164, 0.29, 0.63],
+      [0.07, 1350, 0.081, 0.29],
+      [0.138, 1820, 0.074, 0.18],
+      [0.2, 514, 0.38, 0.38],
+      [0.51, 130, 0.18, 0.56],
+    ]) {
+      const when = ctx.currentTime + offset,
+        source = ctx.createBufferSource(),
+        filter = ctx.createBiquadFilter(),
+        gain = ctx.createGain()
+      source.buffer = noise
+      filter.type = 'bandpass'
+      filter.frequency.setValueAtTime(frequency, when)
+      filter.frequency.exponentialRampToValueAtTime(
+        frequency * 0.68,
+        when + decay,
+      )
+      gain.gain.setValueAtTime(volume, when)
+      gain.gain.exponentialRampToValueAtTime(0.001, when + decay)
+      source.connect(filter).connect(gain).connect(ctx.destination)
+      source.start(when)
+      source.stop(when + decay)
+    }
+  } catch {
+    /* The caption remains available. */
+  }
+}
+type Take = 'split' | 'help' | 'turn'
+function illustratedAction(take: Take) {
+  const heading =
+    take === 'help'
+      ? 'Constable Joey Moretti'
+      : take === 'split'
+        ? 'Pool table'
+        : 'Office door'
+  const prompt =
+    take === 'help'
+      ? line('I’ve got this, sir. Quick! Stewart’s on the run!')
+      : ''
+  const pending =
+    take === 'turn'
+      ? 'Miller turns back towards the bar.'
+      : take === 'split'
+        ? 'Moretti runs between the two men and pulls them apart.'
+        : 'Miller stands up.'
+  const choice =
+    take === 'help'
+      ? btn(1, 'Turn back to Stewart', 'pursue')
+      : btn(1, 'Stand up to help', 'help')
+  const panel =
+    '<div class="dialogue" aria-live="polite"><span class="sr-only">' +
+    pending +
+    '</span></div>'
+  const complete = () => {
+    if (take === 'turn') {
+      advance('fight')
+      return
+    }
+    const box = modal.querySelector<HTMLElement>('.dialogue')!
+    box.innerHTML =
+      '<div class="small">' +
+      heading +
+      '</div>' +
+      (prompt ? '<p>' + prompt + '</p>' : '') +
+      choice
+    box.querySelector('button')!.focus({ preventScroll: true })
+  }
+  const clip = !reduced.matches && take !== 'help'
+  overlay(
+    'scene action illustrated ' + take,
+    (clip
+      ? '<video class="backdrop" playsinline muted src="/pub/' +
+        take +
+        '.mp4" poster="/pub/06.webp"></video>'
+      : '<img class="backdrop" src="/pub/06.webp" alt="Joey separates the men at the pool table">') +
+      panel,
+  )
+  const video = modal.querySelector('video')
+  if (!video) {
+    complete()
+    return
+  }
+  let finished = false
+  const finish = () => {
+    if (video.isConnected && !finished) {
+      finished = true
+      complete()
+    }
+  }
+  video.onended = video.onerror = finish
+  video.muted = true
+  void video.play().catch(finish)
+  setTimeout(finish, 5200)
+}
+
+function doAction(action: string) {
+  if (action === 'camera' && live) {
+    live.autoTurn = !live.autoTurn
+    const button = modal.querySelector<HTMLButtonElement>(
+      '[data-action=camera]',
+    )!
+    button.textContent = turnSetting()
+    button.setAttribute('aria-pressed', String(live.autoTurn))
+    return
+  }
+  if (action === 'finish') {
+    credits()
+    return
+  }
+  if (action === 'title') {
+    location.assign(location.pathname)
+    return
+  }
+  if (action === 'start') {
+    start()
+    return
+  }
+  if (action === 'act' || action === 'next') {
+    act()
+    return
+  }
+  if (action === 'pauseGame') {
+    pause()
+    return
+  }
+  if (action === 'casefile') {
+    casefile()
+    return
+  }
+  if (action === 'dismiss') {
+    resume()
+    return
+  }
+  if (action === 'back') {
+    interview()
+    return
+  }
+
+  if (action === 'noise') {
+    disturbance()
+    frame(
+      pub('05'),
+      'Mahoney’s',
+      'A loud fight has broken out behind you.',
+      btn(1, 'Turn around', 'turn'),
+      'ken',
+    )
+    return
+  }
+  if (action === 'turn') {
+    illustratedAction('split')
+    return
+  }
+  if (action === 'help') {
+    illustratedAction('help')
+    return
+  }
+  if (action === 'pursue') {
+    illustratedAction('turn')
+    return
+  }
+  if (action === 'listen') {
+    frame(
+      pub('rosie'),
+      'Rosie Lodge',
+      line(
+        'Thanks, Graham. You know, I don’t like the coppers, but you’re not so bad.',
+      ),
+      reply('room', 'So what are you going to do with Room 1A now?'),
+      'grey',
+    )
+    return
+  }
+  if (action.startsWith('show-')) question(action.slice(5) as Exhibit)
+  if (action.startsWith('do-')) {
+    if (action === 'do-custody') enableSound()
+    advance(action.slice(3) as Beat)
+  }
+}
+document.addEventListener('click', (e) => {
+  const action = (e.target as Element).closest('button')?.dataset.action
+  if (action) doAction(action)
+})
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return
+  const key = e.key.toLowerCase()
+  if (!title.hidden) {
+    if (key === 'enter' && !el('enter').hidden && !e.repeat) {
+      e.preventDefault()
+      start()
+    }
+    return
+  }
+  if (!modal.hidden) {
+    if (key === 'tab') {
+      const all = Array.from(
+        modal.querySelectorAll<HTMLElement>('button,.case-scroll'),
+      )
+      const i = all.indexOf(document.activeElement as HTMLElement)
+      e.preventDefault()
+      all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length]?.focus()
+    }
+    if (e.repeat) return
+    if (
+      (key === 'escape' || key === 'n') &&
+      (mode === 'paused' || mode === 'dossier')
+    )
+      resume()
+    if (/^[1-3]$/.test(key))
+      modal
+        .querySelectorAll<HTMLButtonElement>('.option')
+        [Number(key) - 1]?.click()
+    return
+  }
+  if (e.repeat) return
+  if (key === 'escape') pause()
+  if (key === 'n') casefile()
+  if (/^[1-3]$/.test(key) && !speech.hidden)
+    speech
+      .querySelectorAll<HTMLButtonElement>('button')
+      [Number(key) - 1]?.click()
+  if (key === 'f' || key === 'e') act()
+})
+async function init() {
+  document.body.classList.add('cid', 'walking', 'pub')
+  el('loc').querySelector('h2')!.textContent = 'Mahoney’s'
+  el('loc').querySelector('.small')!.textContent = 'Chapter Four  /  St Kilda'
+  el('title').querySelector('h1')!.textContent = 'Mahoney’s'
+  title.querySelector('.the')!.textContent = 'CHAPTER FOUR'
+  title.querySelector('.small')!.textContent = 'St Kilda  ·  27 February 1994'
+  el('tips').innerHTML = '<kbd>WASD</kbd> Walk <span>· Drag to look</span>'
+  el('pad').replaceChildren()
+  el('aim').hidden = el('ask').hidden = el('call').hidden = true
+  el('enter').firstChild!.textContent = log.done.length
+    ? 'Resume the case '
+    : 'Enter the bar '
+  el('load').firstElementChild!.setAttribute('style', 'width:45%')
+  if (!has('catch')) {
+    try {
+      const { walk } = await import('./walk.ts')
+      live = await walk(
+        pursuit(),
+        has('talk'),
+        focus,
+        changed,
+        () => advance('catch'),
+        still,
+        stepSound,
+      )
+    } catch (err) {
+      console.warn('Pub renderer unavailable', err)
+    }
+    if (!live) still()
+  }
+  if (!live && !has('catch')) {
+    el('enter').firstChild!.textContent = 'Use illustrated mode '
+    const retry = document.createElement('button')
+    retry.id = 'retry-3d'
+    retry.textContent = 'Retry 3D'
+    retry.onclick = () => location.reload()
+    el('enter').after(retry)
+  }
+  el('mode').textContent =
+    (live
+      ? 'Walkable 3D'
+      : has('catch')
+        ? 'Epilogue'
+        : '3D unavailable on this browser') +
+    (log.campaign
+      ? ''
+      : log.source?.completed.includes('scene5')
+        ? ' · Replay'
+        : ' · Preview')
+  el('loading').hidden = true
+  el('mode').hidden = el('enter').hidden = false
+}
+void init().catch(() => {
+  el('loading').innerHTML = '<a href="">Retry Chapter Four</a>'
+})
