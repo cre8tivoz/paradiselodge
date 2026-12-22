@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import {
@@ -17,6 +18,32 @@ const file = 'game/public/chapter/moretti.bin'
 const bytes = gunzipSync(readFileSync(file))
 const end = 20 + bytes.readUInt32LE(12)
 const gltf = JSON.parse(bytes.subarray(20, end))
+
+test('Joey retains the approved rig, likeness, portrait and final toast', () => {
+  // e1475a0, approved 22 December 2026. A shared cast repack should
+  // leave Joey alone. Compare any intentional changes against that build.
+  const approved = {
+    'chapter/moretti.bin':
+      '818a55c42608c6e0609381b61b7a789cb8d9a5f6a77bcfb10eece7ca8137bde4',
+    'chapter/joey.webp':
+      '5d34b06d499abba5ebc93b1ce897e31ece7731f1b23fbda5e7d4dc4c39ccbf71',
+    'art/moretti.webp':
+      '72483085eed03b302cae16f6c3a21cd7634710c50847e02e3587a8578bf25136',
+    'pub/09.webp':
+      'c2a1770797378ee7e5d86c51fca89dd78174df9ae1508b1e5103eee070e68ce2',
+    'pub/to-crystal.mp4':
+      'ea69c58548a56bf201a873989b73243aa947a56cd794a2353dc45bfe2ade70d3',
+  }
+  for (const [asset, expected] of Object.entries(approved)) {
+    const data = readFileSync('game/public/' + asset)
+    assert.equal(
+      createHash('sha256').update(data).digest('hex'),
+      expected,
+      asset,
+    )
+  }
+})
+
 test('Joey’s packed rig and portrait together fit the old rig budget', () => {
   assert(
     statSync(file).size + statSync('game/public/chapter/joey.webp').size <=
@@ -77,7 +104,24 @@ test('Joey’s visible geometry blends neck, sleeves and seat, with a local blin
         links.add(bones[j.getX(i)].name + '-' + bones[j.getY(i)].name)
     }
   }
-  assert(triangles <= 40344)
+  // The runtime replaces the packed geometry. Check what tailor actually
+  // produced, including the corrected head position relative to the chest.
+  assert.equal(triangles, 38700)
+  assert.deepEqual(
+    root.children.map((m) => [
+      m.material.name,
+      m.material.type,
+      m.geometry.index.count / 3,
+    ]),
+    [
+      ['moretti_face', 'MeshPhongMaterial', 13504],
+      ['moretti_body', 'MeshPhongMaterial', 25196],
+    ],
+  )
+  assert.deepEqual(
+    bones.find((b) => b.name === 'head').position.toArray(),
+    [0, 0.705, -0.021],
+  )
   for (const pair of [
     'chest-head',
     'chest-arm_l_0',

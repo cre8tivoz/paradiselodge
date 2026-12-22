@@ -1,6 +1,21 @@
-# Character audit and Moretti benchmark
+# Character audit and approved Moretti reference
 
-The baseline is [9da3985](https://github.com/cre8tivoz/paradiselodge/commit/9da39853c46b52d99ce4dd2ff1b6dff94146a9d0), including the custody fix. The working comparison is in the walkable CID scene. Start Chapter Two, approach Joey by the window, walk round towards the coffee and look back across his shoulder. Check the nape and the weight transfer on the Grey Street steps too.
+## Joey Moretti · approved 22 December 2026
+
+[e1475a0](https://github.com/cre8tivoz/paradiselodge/commit/e1475a015feabae8747bf074f8ad186879c47495) is the approved Joey across all chapters. Preserve his face, build, uniform, posture and movement when changing shared character code. Compare against this revision if a shared change affects him.
+
+- The Lodge, CID and Mahoney’s load the same fitted model through `rig('moretti')`. Keep the pool players on their separate faces and clothing.
+- At CID and in Room 1A the shoulders lead the turn. Joey lets Miller pass behind him without following him backwards. Keep his feet planted, the stair contacts intact and the pub glance blended with the intervention.
+- Keep the existing radio and interview portrait in Chapter Three, the off-camera arrest, the illustrated fallbacks and the epilogue photographs and film.
+- Run `tests/moretti.test.mjs` and `tests/stride.test.mjs` with the suite. For visual checks, walk from the front past each shoulder and behind him. Look for a clear jawline above the collar and a smooth return to neutral.
+
+## Remaining cast
+
+Work through Rosie, Crystal, Mark, Victor Rakov and Ken Stewart in that order. Match each character to their own approved photography and actions. Start with Rosie in both reception and the parlour, checking her glasses, cigarette and gaze as Miller approaches.
+
+## Original comparison
+
+The pre-refinement baseline is [9da3985](https://github.com/cre8tivoz/paradiselodge/commit/9da39853c46b52d99ce4dd2ff1b6dff94146a9d0), including the custody fix. The working comparison is in the walkable CID scene. Start Chapter Two, approach Joey by the window, walk round towards the coffee and look back across his shoulder. Check the nape and the weight transfer on the Grey Street steps too.
 
 ## What reaches the screen
 
@@ -22,17 +37,17 @@ The shared men have 15 joints and no embedded animation clips. The arm chain goe
 
 The loader converts the imported materials to Lambert. The packer removes normal, roughness and occlusion textures from the shared rigs. The new meshes use different UVs, so restoring those maps directly would misplace surface detail. The old shirt uses a 52 × 95 pixel patch and procedural noise. The old face stops sampling horizontally near the temples and carries a strip of skin around the back. Increasing the source GLB density cannot repair either problem. The loaded vertices are replaced by `tailor()`. This also discarded the old `fitUniform()` changes.
 
-## Joey in this branch
+## Joey’s approved model
 
 - The new skin runs from crown through chin to chest. The bind-space sections drive the offline UV bake and the live mesh. The front, side and back of the original detail sheet supply the projections. The full-length front supplies the uniform, with separate ear, collar and rear panel regions. The approved doorway portrait in `public/art/moretti.webp` supplies the embroidered shield. Its outline is corrected for perspective and baked into the sleeve panel. The final pub photographs remain the likeness check.
 - The neck blends into the chest over 904 vertices. The sleeve tops blend into the torso and the trouser seat into each thigh. The collar folds over a fabric facing that closes the neckline from the side. The sleeves have shaped caps and hems, and each pocket flap has its own fastening. The blank name block, two floating pens and oval sleeve badges were removed from the fitted uniform to match the doorway portrait. The two existing material slots now use restrained Phong highlights with different responses for head and clothing. Hair still shares the head material.
 - In CID and Room 1A the eyes track Miller after Joey turns his head. Each curved insert shares the neighbouring lid positions and blink deltas. The original iris moves over the surface by updating 54 UV pairs in one range, with limited convergence at close range. Check the return to neutral as Miller walks behind Joey. The stair walk and pub action keep their forward gaze.
 - CID adds a pair of closing lids through one relative shape and a small shift across the shoulders. The blink runs during active movement, opens on the last frame and is disabled for reduced motion. It adds no idle render loop. The Lodge and pub keep their scene-specific movement. Joey’s mesh is shared across all three locations. The pool players keep their own faces.
-- The runtime draws 13,504 head and neck triangles and 25,196 body triangles, **38,700 total**. This saves 1,644 triangles against main and 92 against the first pass with the same two character draws. The packed rig fell from 522,729 to 353,182 bytes. The new WebP is 123,842 bytes, giving a combined saving of 45,705 bytes against main. The larger body texture costs about 3.25 MiB extra with RGBA8 mipmaps. The morph also uses GPU memory. Fewer triangles and smaller transfers alone do not establish a faster frame rate.
+- The runtime draws 13,504 head and neck triangles and 25,196 body triangles, **38,700 total**. This saves 1,644 triangles against the original build and 92 against the first pass with the same two character draws. The packed rig fell from 522,729 to 353,182 bytes. The new WebP is 123,842 bytes, giving a combined saving of 45,705 bytes against the original build. The larger body texture costs about 3.25 MiB extra with RGBA8 mipmaps. The morph also uses GPU memory. Fewer triangles and smaller transfers alone do not establish a faster frame rate.
 - Only the packed copy drops redundant source geometry. It keeps the bone hierarchy, bind matrices, material slots and colour maps. If the new map fails, the previous reconstruction remains available. Rebuild from the repository root with Node 24 using `node game/tools/pack-cast.mjs moretti` and `node game/tools/bake-moretti.mjs`. The latter needs FFmpeg with WebP support. Neither step runs in the player.
 
 ## Where to stop and reassess
 
 The biggest gain comes from an individual silhouette, continuous topology and projections matched to each angle. The eye inserts are shallow, with a photographed catchlight. Joey still has a static mouth and a solid hair silhouette. The ears and temples have less source detail than the face. The sleeve join is still visible, especially in raking light. Do not transfer Joey’s facial geometry unchanged to other people.
 
-For a further close-up pass, fit an authored head and upper torso to the same bind pose, preserve that mesh through the loader, and give it rotating eyeballs, eyelid loops, a jaw and clavicle controls. Bake fresh normal and occlusion maps against the final UV layout. Keep the existing movement and add corrective shapes for raised arms. Test one close mesh against a cheaper distance mesh on hardware before committing the rest of the cast. Repeated room transitions, sustained physical phone and desktop frame rates, and the full campaign remain separate acceptance checks.
+For the remaining cast, keep each person’s proportions, facial landmarks and movement distinct. Check rigged characters in motion at conversational distance and Crystal from both bedside approaches. Compare desktop and phone performance on hardware before drawing conclusions about frame rates.
