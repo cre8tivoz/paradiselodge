@@ -330,9 +330,31 @@ try {
     ])
       await choose(a)
     await shot('graham')
+    const clip = '**/pub/to-crystal.mp4'
+    const requested = () => page.evaluate(() =>
+      performance.getEntriesByType('resource').some(r => r.name.endsWith('/pub/to-crystal.mp4')),
+    )
+    assert.equal(await requested(), false)
+    if (fallback) await page.route(clip, route => route.abort())
     for (const a of ['do-joe', 'do-toast', 'do-last']) await choose(a)
-    if (touch && id !== 'Phone' && !fallback) await choose('finish')
-    await page.waitForSelector('.final')
+    if (!touch || id === 'Phone') {
+      const video = page.locator('.closing video')
+      await page.waitForFunction(() => {
+        const v = document.querySelector('.closing video')
+        return v?.currentTime > 0.1 && v.videoWidth > 0
+      }, null, { timeout: 12000 })
+      assert(await video.evaluate(v => v.playsInline && !v.muted && v.duration === 6))
+      assert.equal(await page.locator('.final').count(), 0)
+      if (!touch) assert((await save()).completed.includes('scene5'))
+      await shot('clink')
+    } else {
+      await page.waitForSelector('.toast [data-action=finish]', { timeout: 11000 })
+      if (!fallback) assert.equal(await requested(), false)
+      await choose('finish')
+    }
+    await page.waitForSelector('.final', { timeout: 12000 })
+    assert.match(await page.textContent('.final'), /For Crystal Beckham/)
+    assert.equal(await page.locator('video').count(), 0)
     if (!touch) {
       await page.waitForSelector('.final button:enabled')
       const data = await save()

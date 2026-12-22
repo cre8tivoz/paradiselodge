@@ -110,37 +110,28 @@
   text-align: center;
   width: min(90%, 470px);
 }
-.scene.final .backdrop {
+.pub .scene.closing .backdrop {
   object-fit: contain;
+  object-position: center;
+  height: 100%;
+  mask: none;
+  background: #000;
 }
+.scene.closing:after,
 .scene.final:after {
-  background: #060402;
+  content: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .scene.custody .dialogue {
     animation: fade-in 1s 3.25s both;
   }
-  .scene.final .backdrop {
-    animation: pull-back 6s ease-out both;
-  }
-  .scene.final:after {
-    animation: fade-in 2s 4s both;
-  }
   .scene.final .sheet {
-    animation: fade-in 1.6s 5.6s both;
+    animation: fade-in 1.2s both;
   }
   .scene.custody .backdrop,
   .scene.grey .backdrop,
   .scene.evening .backdrop {
     animation: fade-in 0.45s both;
-  }
-}
-@keyframes pull-back {
-  from {
-    transform: scale(1.25);
-  }
-  to {
-    transform: scale(1);
   }
 }
 @media (max-aspect-ratio: 1/1) {
@@ -163,7 +154,6 @@
     object-position: 88% center;
   }
   .scene.toast .backdrop,
-  .scene.final .backdrop,
   .scene.custody .backdrop {
     object-fit: contain;
     mask: none;
@@ -181,9 +171,6 @@
   .scene.toast .dialogue {
     bottom: max(env(safe-area-inset-bottom), 4vh);
   }
-  .scene.final .backdrop {
-    height: 100%;
-  }
   .scene .dialogue p {
     font-size: clamp(20px, 2.9vh, 26px);
   }
@@ -193,7 +180,7 @@
   }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-  .scene:not(.toast, .final, .custody) .backdrop {
+  .scene:not(.toast, .closing, .custody) .backdrop {
     width: 67%;
     height: 100%;
     mask-image: linear-gradient(90deg, black 60%, transparent);

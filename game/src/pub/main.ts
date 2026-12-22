@@ -578,21 +578,48 @@ function revealControl(delay: number) {
     button.focus({ preventScroll: true })
   }, delay)
 }
+function stillToast() {
+  frame(pub('10'), 'Mahoney’s', '', btn(1, 'Finish', 'finish'), 'toast')
+}
 function ending() {
-  if (reduced.matches) {
-    frame(pub('10'), 'Mahoney’s', '', btn(1, 'Finish', 'finish'), 'toast')
-    return
+  if (reduced.matches) return stillToast()
+
+  // The last reply has saved the case. Keep the clip inside that user gesture.
+  overlay(
+    'scene closing',
+    '<video class="backdrop" playsinline poster="/pub/09.webp" src="/pub/to-crystal.mp4" aria-label="Graham and Joey clink glasses in memory of Crystal as the view pulls back."></video>',
+  )
+  const video = modal.querySelector('video')!
+  const finish = (show: () => void) => {
+    if (!video.isConnected) return
+    window.clearTimeout(timer)
+    video.pause()
+    show()
   }
-  credits()
+  const fallback = () => finish(stillToast)
+  // A stalled stream must never trap the player before the credits.
+  let timer = window.setTimeout(fallback, 8000)
+  video.ontimeupdate = () => {
+    if (!video.isConnected) return
+    window.clearTimeout(timer)
+    timer = window.setTimeout(fallback, 8000)
+  }
+  video.onended = () => finish(credits)
+  video.onerror = fallback
+  video.play().catch((error) => {
+    if (!video.isConnected) return
+    if (error.name !== 'NotAllowedError') return fallback()
+    video.muted = true
+    video.play().catch(fallback)
+  })
 }
 function credits() {
   overlay(
     'scene final',
-    '<img src="/pub/10.webp" alt="Graham and Joey settle back into their beers at Mahoney’s." class="backdrop"><div class="sheet"><div class="small">The Paradise Lodge</div><h2>The End</h2><p>For Crystal Beckham</p>' +
+    '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>The End</h2><p>For Crystal Beckham</p>' +
       btn(1, 'Return to title', 'title') +
       '</div>',
   )
-  if (!reduced.matches) revealControl(5600)
 }
 function start() {
   if (title.hidden) return
