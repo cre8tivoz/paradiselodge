@@ -1,3 +1,4 @@
+import { foyer, staircase, reception } from './interiors.ts'
 import { constable, tapeLift } from './constables.ts'
 import { frontage } from './frontage.ts'
 import {
@@ -18,7 +19,7 @@ import { groundY as y, clamp, type Position } from './layout.ts'
 const pi = Math.PI
 const wood: Surface = ['timber', 17, [1.45, 1.23, 1.03]],
   dark: Surface = ['timber', 17, [0.65, 0.56, 0.54]]
-const brass: Surface = ['cream', 17, [0.86, 0.56, 0.24]],
+const brass: Surface = ['cream', 31, [0.86, 0.56, 0.24]],
   ivory: Surface = ['cream', 17, [0.96, 0.88, 0.75]]
 const plaster: Surface = ['cream', 17, [0.72, 0.64, 0.53], 3, 2],
   enamel: Surface = ['cream', 17, [0.43, 0.54, 0.49]]
@@ -83,7 +84,7 @@ function patch(
     uv.setXY(i, u + du * uv.getX(i), 1 - v - dv * (1 - uv.getY(i)))
   return g
 }
-export function buildChapter(kit: Kit) {
+export function buildChapter(kit: Kit, downstairs: (value: boolean) => void) {
   const { add, block, pole, round, rod, grid } = kit
   const sign = (
     i: number,
@@ -262,8 +263,20 @@ export function buildChapter(kit: Kit) {
   for (const z of [-0.89, 2.99]) wall(-5.98, z, 2.83)
   for (const z of [-0.27, 2.27]) wall(-4.58, z, 1.24, true)
   block(wood, -4.58, y + 2.86, 1, 0.21, 1, 1.38)
-  wall(-3.66, -2.51, 5.04, true)
-  wall(-2.17, -2.54, 5.12, true)
+  // The wallpaper runs the full height of the open stairwell. Horizontal
+  // wainscoting at the upper floor used to cut across the handrails.
+  for (const x of [-3.68, -2.15]) {
+    block(
+      ['paper', 17, [0.77, 0.79, 0.73], 3.22, 4.22],
+      x,
+      -0.08,
+      -2.54,
+      0.12,
+      6.75,
+      5.0,
+    )
+    block(wood, x, 3.041, -2.54, 0.19, 0.18, 5.0)
+  }
   wall(-1.47, 0, 1.4)
   wall(1.76, 0, 0.51)
   wall(-3.87, 0, 0.5)
@@ -296,26 +309,8 @@ export function buildChapter(kit: Kit) {
   ]) {
     block(plaster, x, -0.086, z, w, 0.157, d)
   }
-  floor(['rug', 17, [1, 0.72, 0.63], 1, 4], -1.2, y + 0.005, 1, 5.94, 1.13)
-  for (const z of [0.48, 0.55, 1.45, 1.52])
-    block(brass, -1.2, y + 0.009, z, 5.9, 0.003, 0.015)
-  for (let i = 0; i < 20; i++) {
-    const z = -0.1 - (i + 0.5) * 0.2375,
-      h = y + (i + 1) * 0.173
-    block(wood, -2.91, h - 0.095, z, 1.46, 0.19, 0.241)
-    block(wood, -2.91, h - 0.018, z + 0.118, 1.51, 0.041, 0.044)
-    block(
-      ['rug', 17, [1.1, 0.67, 0.58]],
-      -2.91,
-      h - 0.092,
-      z,
-      0.86,
-      0.192,
-      0.253,
-    )
-  }
-  for (const x of [-3.55, -2.27])
-    rod(wood, [x, y + 1, 0.01], [x, 0.99, -4.86], 0.049)
+  foyer(kit)
+  staircase(kit)
   floor(
     ['floor', 17, [0.87, 0.74, 0.58], 1, 3],
     -1.38,
@@ -325,15 +320,29 @@ export function buildChapter(kit: Kit) {
     6.1,
   )
   floor(wood, -2.94, 0, -5.51, 1.52, 1.34)
-  wall(-3.69, -3.11, 6.22, true, 0)
+  wall(-3.68, -5.61, 1.14, true, 0)
   // Recess the end grain and wainscot behind the bedroom wallpaper.
-  wall(-0.63, -3.12, 6.16, true, 0)
-  wall(-2.15, -3.07, 3.84, true, 0)
+  wall(-0.63, -3.16, 6.04, true, 0)
+
   wall(-2.16, -6.17, 3.15, false, 0)
   wall(-2.88, -0.16, 1.49, false, 0)
-  wall(-2.13, -0.56, 1.04, true, 0)
+
   block(plaster, -2.16, 3.22, -3.15, 3.15, 0.14, 6.22)
-  sign(2, -0.793, 1.59, -0.114, 0.244, 0.156, pi)
+  // Continue the picture rail on the hall side, away from the stair slope.
+  for (const h of [0.128, 1.018, 1.085]) {
+    block(wood, -2.066, h, -2.55, 0.079, h === 0.128 ? 0.184 : 0.051, 4.92)
+  }
+  block(wood, -2.091, 0.54, -2.55, 0.022, 0.89, 4.92)
+  for (let i = 0; i < 11; i++)
+    block(dark, -2.068, 0.56, -0.25 - i * 0.452, 0.032, 0.87, 0.029)
+  for (const x of [-1.888, -0.933]) {
+    block(wood, x, 1.106, -0.125, 0.113, 2.212, 0.075)
+    for (const dx of [-0.038, 0.04])
+      block(dark, x + dx, 1.112, -0.17, 0.01, 2.224, 0.016)
+  }
+  block(wood, -1.41, 2.219, -0.123, 1.12, 0.127, 0.114)
+  block(wood, -0.793, 1.59, -0.107, 0.206, 0.13, 0.051)
+  sign(2, -0.793, 1.59, -0.134, 0.186, 0.107, pi)
   // Lamp pools in the shader use these same centres.
   function lamp(x: number, z: number, base = y, pendant = true) {
     if (pendant) {
@@ -356,6 +365,7 @@ export function buildChapter(kit: Kit) {
   lamp(0.35, -1.9)
   lamp(1.49, 4.61, y, false)
   lamp(-1.54, 4.54, y, false)
+  downstairs(true)
   // Reception counter, brass keys, open register, phone and pigeonholes.
   block(wood, 0.42, y + 0.51, -2.04, 2.94, 1.023, 0.69)
   block(wood, 0.42, y + 1.043, -2.04, 3.02, 0.087, 0.772)
@@ -372,14 +382,7 @@ export function buildChapter(kit: Kit) {
     block(wood, -0.845 + i * 0.37, y + 1.855, -3.218, 0.032, 1.75, 0.151)
   for (let i = 0; i < 6; i++)
     block(wood, 0.45, y + 1.004 + i * 0.34, -3.214, 2.61, 0.033, 0.155)
-  for (let i = 0; i < 35; i++)
-    if (i % 3 !== 1) {
-      const x = -0.665 + (i % 7) * 0.37,
-        h = y + 1.253 + Math.floor(i / 7) * 0.34
-      pole(brass, x, h, -3.112, 0.013, 0.124)
-      round(brass, x, h + 0.073, -3.11, 0.031)
-      block(brass, x + 0.02, h - 0.065, -3.111, 0.042, 0.023, 0.014)
-    }
+  reception(kit)
   // Folded mail, key tags, brass bell and a register with a pen.
   for (const [col, row] of [
     [0, 2],
@@ -409,25 +412,11 @@ export function buildChapter(kit: Kit) {
     [0.008, 1.178, 0.03],
     [0.022, 1.196, 0.009],
   ])
-    pole(brass, 0.698, y + h, -1.866, r, t)
-  round(brass, 0.698, y + 1.129, -1.866, 0.071, 0.046, 0.071)
-  block(dark, -0.69, y + 1.149, -1.954, 0.331, 0.121, 0.241)
-  rod(dark, [-0.872, y + 1.264, -1.994], [-0.516, y + 1.264, -1.994], 0.037)
-  for (const x of [-0.84, -0.55]) round(dark, x, y + 1.232, -1.994, 0.061)
+    pole(brass, 0.651, y + h, -1.813, r, t)
+  round(brass, 0.651, y + 1.129, -1.813, 0.071, 0.046, 0.071)
   block(ivory, 1.018, y + 1.114, -1.976, 0.495, 0.052, 0.321, -0.16)
   block(dark, 1.018, y + 1.091, -1.976, 0.518, 0.009, 0.339, -0.16)
-  for (let i = 0; i < 10; i++)
-    block(
-      ['timber', 17, [2.57, 2.21, 1.74]],
-      1.018 - 0.0041 * (i - 5),
-      y + 1.141,
-      -2.104 + i * 0.026,
-      0.454,
-      0.001,
-      0.002,
-      -0.16,
-    )
-  rod(dark, [0.967, y + 1.151, -1.957], [1.151, y + 1.151, -2.041], 0.007)
+  block(wood, 1.409, y + 1.54, -3.109, 0.575, 0.181, 0.05)
   sign(3, 1.409, y + 1.54, -3.081, 0.551, 0.162)
   // Parlour. Facing the door from the kitchen it is on the right.
   floor(
@@ -528,6 +517,7 @@ export function buildChapter(kit: Kit) {
     for (const z of [2.49, 2.78]) pole(dark, x, y + 0.948, z, 0.134, 0.037)
   pole(wood, -5.131, y + 1.097, 2.55, 0.092, 0.307)
   pole(brass, -5.131, y + 1.26, 2.55, 0.092, 0.034)
+  downstairs(false)
   // Room clues at the French threshold and on the travel pile.
   block(
     ['cream', 6, [0.75, 0.54, 0.29]],

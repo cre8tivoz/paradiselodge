@@ -165,6 +165,8 @@ const leaves = [
   [2.01, 3.01, 2.19, 2.51],
 ]
 export const obstacles = [
+  // Projecting sill and apron below the leadlight on the landing.
+  [-3.441, -2.379, -6.17, -5.868],
   ...walls,
   ...leaves,
   ...[-2.1, 3.88].map((z) => [2.05, 2.26, z - 0.68, z + 0.68]),
@@ -214,7 +216,8 @@ function pass(level: Level, x: number, z: number): Level | undefined {
   const inside = (a: number, b: number, c: number, d: number) =>
     x >= a && x <= b && z >= c && z <= d
   const back = z >= 5.49 && z <= 6.49
-  const front = x >= -3.44 && x <= -2.39
+  // Leave shoulder clearance between the newels on the main stair.
+  const front = Math.abs(x + 2.91) <= 0.35
   if (level === 'rear') {
     if (!back) return
     return x >= -4.3 ? 'upper' : x <= -9.373 ? 'ground' : 'rear'
@@ -232,7 +235,7 @@ function pass(level: Level, x: number, z: number): Level | undefined {
         inside(-4.3, 3.49, 5.32, 6.62) ||
         inside(-1.99, -0.79, -6.04, 0.05) ||
         inside(-3.48, -0.79, -6.04, -5.22) ||
-        inside(-3.44, -2.39, -5.22, -4.85)) &&
+        (front && z >= -5.22 && z <= -4.85)) &&
       !hits(x, z, obstacles)
     )
       return level
@@ -252,7 +255,7 @@ function pass(level: Level, x: number, z: number): Level | undefined {
       inside(4, 9.62, -0.28, 2.28) ||
       inside(1.69, 4.1, 0.37, 1.63) ||
       inside(-4.39, 1.81, 0.24, 1.76) ||
-      inside(-3.44, -2.39, -0.1, 0.66) ||
+      (front && z >= -0.1 && z <= 0.66) ||
       inside(-0.88, 1.73, -1.52, -0.24) ||
       inside(-0.44, 1.31, -0.35, 0.42) ||
       inside(-1.62, 1.66, 2.25, 4.74) ||
