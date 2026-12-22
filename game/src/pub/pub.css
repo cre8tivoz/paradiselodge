@@ -271,3 +271,168 @@
     font-size: 16px;
   }
 }
+.pub #retry-3d {
+  margin-left: 1rem;
+  text-decoration: underline;
+}
+.pub #exchange,
+.pub #pub-cue {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  text-shadow:
+    0 1px 4px black,
+    0 1px 18px #120700;
+  pointer-events: none;
+}
+.pub #exchange {
+  width: min(96%, 740px);
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  font: clamp(21px, 2.1vw, 32px)/1.12 Book;
+}
+.pub #exchange:before,
+.pub #pub-cue:not(:empty):before {
+  content: '';
+  position: absolute;
+  inset: -4rem -12% -5rem;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse closest-side,
+    #0c0501f0 14%,
+    #0c0501b0 63%,
+    transparent
+  );
+}
+.pub #exchange .asked {
+  font: italic clamp(15px, 1.37vw, 21px)/1.3 Book;
+  color: #ffe5b5;
+  margin: 0 auto 0.6em;
+  max-width: 95%;
+}
+.pub #exchange p {
+  margin: 0.22em auto 0.58em;
+  text-wrap: balance;
+}
+.pub .subjects {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.pub .subjects .option {
+  pointer-events: auto;
+  flex: 1;
+  margin: 0;
+  max-width: 420px;
+  padding: 0.6em 0.8em;
+  background: #19100aea;
+  font: clamp(14px, 1.2vw, 17px)/1.22 Sans;
+}
+.pub .subjects .option:is(:hover, :focus-visible) {
+  background: #4e321df7;
+}
+.pub #pub-cue {
+  width: min(95%, 610px);
+  bottom: max(20%, 125px);
+  font: clamp(20px, 2vw, 30px)/1.12 Book;
+  text-wrap: balance;
+}
+.pub #pub-cue span,
+.pub #exchange .small {
+  display: block;
+  color: var(--ochre);
+  margin-bottom: 0.38rem;
+}
+.pub #game:is(.in-talk, .responding) :is(#focusbar, #tapactions),
+.pub #game.in-talk #tips {
+  visibility: hidden;
+}
+.pub #touchwords {
+  display: none;
+}
+.pub #focusname {
+  font-size: clamp(19px, 2vw, 30px);
+}
+.pub #game #focusbar {
+  bottom: max(4vh, env(safe-area-inset-bottom));
+}
+.pub #game #pad {
+  cursor: move;
+}
+@media (pointer: coarse), (max-width: 800px) {
+  .pub #game #focusbar {
+    bottom: max(9vh, calc(46px + env(safe-area-inset-bottom)));
+    max-width: calc(100% - 224px);
+    white-space: normal;
+  }
+  .pub #focusname:before,
+  .pub #focusname:after {
+    display: none;
+  }
+  .pub #game #pub-cue {
+    bottom: max(19%, 134px);
+  }
+  .pub #exchange {
+    bottom: max(
+      calc(12vw + 5vh + 10px),
+      calc(110px + 5vh + env(safe-area-inset-bottom))
+    );
+    width: min(94%, 530px);
+  }
+  .pub .subjects {
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+  }
+  .pub .subjects .option {
+    width: 100%;
+    min-height: 44px;
+    flex: auto;
+  }
+  .pub #touchAct {
+    min-width: 80px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .pub #exchange {
+    width: min(49%, 430px);
+    left: auto;
+    right: 3%;
+    bottom: 4%;
+    transform: none;
+    font-size: 18px;
+    max-height: 88%;
+    overflow-y: auto;
+    pointer-events: auto;
+    background: #100a0599;
+    padding: 10px;
+  }
+  .pub #exchange .asked {
+    margin-bottom: 4px;
+  }
+  .pub #game #pub-cue {
+    bottom: 19%;
+    width: 55%;
+    font-size: 18px;
+  }
+  .pub #game #focusbar {
+    bottom: 4%;
+  }
+  .pub .subjects {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .pub .subjects .option {
+    width: 100%;
+    padding: 0.42em 0.65em;
+  }
+}
+.pub .paused .sheet {
+  max-height: 100%;
+  overflow: auto;
+}
+.pub .paused [data-action='camera'] {
+  font: 14px Type;
+  color: var(--ochre);
+  padding: 0 1rem;
+}

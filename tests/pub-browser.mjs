@@ -133,57 +133,145 @@ try {
     await walk()
     await shot('ken')
     await act()
-    await page.waitForSelector('.ken')
+    await page.waitForSelector(fallback ? '.ken' : '#exchange:visible')
     await shot('talk')
-    await choose('show-lighter')
-    await choose('back')
+    if (fallback) {
+      await choose('show-lighter')
+      await choose('back')
+    }
     for (const key of ['rakov', 'diary', 'lighter']) {
-      await choose('show-' + key)
-      await shot(key)
+      if (fallback) await choose('show-' + key)
       await choose('do-' + key)
+      await shot(key)
       if (!touch && key === 'rakov') {
         await page.reload()
         await press('#enter')
-        await page.waitForSelector('.ken')
-        assert.equal(await page.locator('[data-action=show-rakov]').count(), 0)
+        await page.waitForSelector('#exchange:visible')
+        assert.equal(await page.locator('[data-action=do-rakov]').count(), 0)
       }
     }
+    if (!fallback)
+      await page.evaluate(() => {
+        const canvas = document.querySelector('#walk')
+        window.beats = {}
+        // Record the HUD on the frame it appears, even when several frames
+        // elapse between two Playwright calls on software-rendered Chromium.
+        const observer = new MutationObserver(() => {
+          const { take, position, flight } = canvas.dataset
+          const beat = (window.beats[take] ??= {
+            text: document.querySelector('#pub-cue').textContent,
+            free:
+              !document.querySelector('#game').inert &&
+              document.querySelector('#modal').hidden &&
+              !document.querySelector('video'),
+            start: position,
+          })
+          if (beat.start !== position && +flight < 3.1) beat.moved = true
+        })
+        observer.observe(canvas, {
+          attributes: true,
+          attributeFilter: ['data-take'],
+        })
+      })
     await choose('do-office')
-    await choose('noise')
-    assert.match(
-      await page.textContent('#modal'),
-      /fight has broken out behind you/,
-    )
-    await choose('turn')
-    if (id === 'Desktop' || id === 'Phone') {
-      await page.waitForSelector('#walk[data-take=split]')
-      assert.equal(await page.locator('[data-action=help]').count(), 0)
-    } else if (fallback) await page.waitForSelector('video')
-    await page.waitForSelector('[data-action=help]')
-    await shot('fight')
-    await choose('help')
-    await page.waitForSelector('[data-action=pursue]')
-    assert.match(await page.textContent('#modal'), /Stewart’s on the run/)
-    await shot('warning')
-    await choose('pursue')
-    await page.waitForSelector('#modal', { state: 'hidden' })
-    await shot('chase')
-    if (!touch) {
-      assert(+(await page.getAttribute('#walk', 'data-flight')) < 3.1)
-      assert.match(await page.textContent('#verb'), /Chase/)
+    if (fallback) {
+      await choose('noise')
+      await choose('turn')
+      await page.waitForSelector('video')
+      await choose('help')
+      await choose('pursue')
+      await page.waitForSelector('#modal', { state: 'hidden' })
+      await act()
+    } else {
+      const phase = async (name) => {
+        const beat = await page.waitForFunction(
+          (name) => window.beats[name],
+          name,
+        )
+        const snapshot = await beat.jsonValue()
+        assert(snapshot.free)
+        return snapshot.text
+      }
+      const position = () => page.getAttribute('#walk', 'data-position')
+      const move = async (key, until) => {
+        // Exercise actual pointer capture on the stick, not the approach button.
+        if (touch) {
+          const r = await page.locator('#pad').boundingBox()
+          const x = r.x + r.width / 2,
+            y = r.y + r.height / 2
+          const cdp = await page.context().newCDPSession(page)
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x, y }],
+          })
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [
+              { x: x + (key === 'd' ? 34 : 0), y: y - (key === 'w' ? 34 : 0) },
+            ],
+          })
+          try {
+            await until()
+          } finally {
+            await cdp.send('Input.dispatchTouchEvent', {
+              type: 'touchEnd',
+              touchPoints: [],
+            })
+            await cdp.detach()
+          }
+        } else {
+          await page.keyboard.down(key)
+          try {
+            await until()
+          } finally {
+            await page.keyboard.up(key)
+          }
+        }
+      }
+      assert.match(await phase('noise'), /fight has broken out/)
+      if (touch && id !== 'Phone') await act()
+      await phase('separate')
+      const start = await position()
+      if (!touch || id === 'Phone') {
+        await move('d', () =>
+          page.waitForFunction(
+            (start) =>
+              document.querySelector('#walk').dataset.position !== start,
+            start,
+          ),
+        )
+        assert.notEqual(await position(), start)
+        await press('#tools [data-action=casefile]')
+        assert.match(await page.textContent('.case'), /Stewart confirms/)
+        await choose('dismiss')
+      }
+      await phase('help')
+      await shot('fight')
+      if (touch && id !== 'Phone') await act()
+      else await move('w', () => phase('warning'))
+      assert.match(await phase('warning'), /Stewart’s on the run/)
+      await shot('warning')
+      if (touch && id !== 'Phone') await act()
+      await phase('chase')
+      const before = await position()
+      if (!touch || id === 'Phone') {
+        await move('w', async () => {
+          await page.waitForFunction(
+            (before) =>
+              document.querySelector('#walk').dataset.position !== before,
+            before,
+          )
+          assert(await page.evaluate(() => window.beats.chase.moved))
+          await shot('chase')
+          await page.waitForSelector('.arrest')
+        })
+      } else {
+        await act()
+        await page.waitForSelector('.arrest')
+      }
+      assert.notEqual(await position(), before)
     }
-    if (!touch)
-      assert.equal(
-        await page.getAttribute('#walk', 'data-position'),
-        '-0.450,0.400',
-      )
-    await press('#tools [data-action=casefile]')
-    assert.match(await page.textContent('.case'), /Stewart confirms/)
-    await shot('file')
-    await press('#modal [data-action=dismiss]')
-    await walk()
-    await shot('office')
-    await act()
+    await page.waitForSelector('.arrest')
     await shot('arrest')
     await choose('do-arrest')
     await choose('do-custody')

@@ -57,12 +57,12 @@ export function intervention(t: number) {
         ? 0.86 - (1 - u) ** 2 / 0.28
         : u - 0.07) / 0.86
   const body = atPool(0, -0.365)
-  const x = mix(0.05, body.x, stride ** 3.12)
+  const x = mix(0.05, body.x, stride ** 3.12) + 0.74 * (1 - ease(stride / 0.39))
   const z = mix(2.78, body.z, stride)
   return {
     x,
     z,
-    yaw: mix(-0.065, bearing, ease((stride - 0.2) / 0.66)),
+    yaw: mix(0.66, bearing, ease((stride - 0.12) / 0.69)),
     metres: stride * 4.67,
     split,
     speed: ease(u / 0.14) * (1 - ease((u - 0.76) / 0.24)),

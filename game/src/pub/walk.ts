@@ -1,30 +1,24 @@
-import { PerspectiveCamera, WebGLRenderer } from 'three'
-import {
-  open,
-  route,
-  spawn,
-  bar,
-  door,
-  distance,
-  type Point,
-} from './layout.ts'
-import {
-  bearing,
-  ease,
-  escape,
-  mix,
-  seat,
-  splitAt,
-  escapeAt,
-} from './blocking.ts'
+import { PerspectiveCamera, WebGLRenderer, Vector3 } from 'three'
+import { open, route, spawn, bar, distance, type Point } from './layout.ts'
+import { seat, intervention, escapeAt, escape } from './blocking.ts'
+import { Encounter, turnTo, type Phase } from './encounter.ts'
 import { buildPub } from './set.ts'
+
 const limit = (v: number, n: number) => Math.max(-n, Math.min(v, n))
 export async function walk(
   chase: boolean,
   atBar: boolean,
-  focus: (moving: boolean, near: boolean) => void,
-  act: () => void,
+  focus: (
+    moving: boolean,
+    near: boolean,
+    phase: Phase,
+    arrow: string,
+    warning: boolean,
+  ) => void,
+  changed: (phase: Phase) => void,
+  catchKen: () => void,
   lost: () => void,
+  stepSound: (pan: number, volume: number) => void,
 ) {
   const pad = document.getElementById('pad')!
   const canvas = document.createElement('canvas')
@@ -38,61 +32,19 @@ export async function walk(
   canvas.id = 'walk'
   canvas.setAttribute(
     'aria-label',
-    'Mahoney’s. WASD moves, arrows look, F approaches Stewart.',
+    'Mahoney’s. Walk with WASD or the stick, drag or use arrows to look. F assists.',
   )
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   document.getElementById('stage')!.prepend(canvas)
   const cam = new PerspectiveCamera(53, 1, 0.035, 40)
   const p = { ...spawn }
-  if (chase || atBar) Object.assign(p, seat, { yaw: 1.21 })
+  if (chase || atBar) Object.assign(p, seat, { yaw: chase ? 0.12 : 1.19 })
   else if (innerWidth < innerHeight) p.yaw = 0.18
-  let fight = chase ? splitAt : -1,
-    flight = chase ? escapeAt : -1,
-    help = chase ? 2 : -1
-  let view: 'play' | 'split' | 'help' | 'turn' = 'play'
-  let ready: (() => void) | undefined
-  if (chase) p.yaw = 0.12
-  let tracking = chase,
-    guide: Point[] | undefined,
-    stride = 0,
-    clock = 0,
-    settle = 0
-  function near() {
-    return chase
-      ? flight >= escapeAt && distance(p, door) < 1.85
-      : distance(p, bar) < 2.7
-  }
-  function draw() {
-    const staged = view !== 'play'
-    const rise = help < 0 ? 0 : ease(help / 0.48)
-    const pan = ease(fight / 0.83)
-    let yaw = p.yaw,
-      pitch = p.pitch,
-      height = 1.585
-    if (staged) {
-      height = mix(1.305, 1.585, rise)
-      yaw = mix(1.21, bearing, pan)
-      pitch = mix(0.053, -0.089 - 0.065 * rise, pan)
-      if (view === 'turn') {
-        yaw = mix(bearing, 1.21, ease(flight / 0.79))
-        pitch = mix(-0.154, -0.05, ease(flight / 0.78))
-      }
-    }
-    cam.position.set(
-      p.x,
-      height + (reduced || staged ? 0 : Math.sin(stride * 5) * 0.019),
-      p.z,
-    )
-    cam.rotation.set(pitch, yaw, 0, 'YXZ')
-    world.pose(p, clock, fight, flight, help)
-    canvas.dataset.take = view
-    canvas.dataset.flight = flight.toFixed(2)
-    renderer.render(world.scene, cam)
-    canvas.dataset.position = [p.x, p.z].map((v) => v.toFixed(3)).join(',')
-    canvas.dataset.moving = String(!!guide)
-    canvas.dataset.draws = String(renderer.info.render.calls)
-    focus(!!guide, near())
-  }
+  let autoTurn = !reduced
+  const event = new Encounter(chase)
+  if (atBar && !chase) event.standing = false
+  const keys = new Set<string>(),
+    taps = new Set<string>()
   let paused = true,
     request = 0,
     last = 0,
@@ -100,21 +52,79 @@ export async function walk(
     sx = 0,
     sy = 0
   let drag: { id: number; x: number; y: number; total: number } | undefined
-  const keys = new Set<string>(),
-    taps = new Set<string>()
-
+  let guide: Point[] | undefined,
+    assist = false,
+    stride = 0,
+    clock = 0,
+    height = 1.585,
+    bob = 0
+  let lastLook = -10,
+    lastStep = -10
+  let caught = false,
+    talking = false,
+    spoken = -10
+  let lastBoot = 0,
+    lastJoe = 0,
+    lastKen = chase ? 6 : 0
+  function footsteps() {
+    const boot = Math.floor(stride / 0.69)
+    if (boot > lastBoot) stepSound(boot % 2 ? 0.08 : -0.08, 0.62)
+    lastBoot = boot
+    const joe = intervention(event.fight),
+      ken = escape(event.flight)
+    const j = Math.floor(joe.metres / 1.06),
+      k = Math.floor(ken.metres / 1.06)
+    if (j > lastJoe) stepSound(-0.7 * Math.sin(turnTo(p, joe)), 0.9)
+    if (k > lastKen) stepSound(-0.7 * Math.sin(turnTo(p, ken)), 0.84)
+    lastJoe = j
+    lastKen = k
+  }
+  const near = () =>
+    event.phase === 'chase' ? event.canCatch(p) : distance(p, bar) < 2.7
+  function draw() {
+    cam.position.set(
+      p.x,
+      height + (reduced ? 0 : Math.sin(stride * 5) * 0.018 * bob),
+      p.z,
+    )
+    cam.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+    world.pose(
+      p,
+      clock,
+      event.fight,
+      event.flight,
+      event.help,
+      event.phase === 'noise' ? event.elapsed : -1,
+      clock - spoken,
+    )
+    renderer.render(world.scene, cam)
+    canvas.dataset.position = [p.x, p.z].map((v) => v.toFixed(3)).join(',')
+    canvas.dataset.yaw = p.yaw.toFixed(3)
+    canvas.dataset.take = event.phase
+    canvas.dataset.flight = event.flight.toFixed(2)
+    canvas.dataset.moving = String(!!guide)
+    canvas.dataset.draws = String(renderer.info.render.calls)
+    const d = turnTo(p, event.target)
+    focus(
+      !!guide,
+      near(),
+      event.phase,
+      Math.abs(d) < 0.48 ? '' : d > 0 ? '←' : '→',
+      event.help >= 0 && event.help < 3.15,
+    )
+  }
   function resize() {
     cam.aspect = innerWidth / innerHeight
-    cam.fov = cam.aspect < 0.8 ? 67 : cam.aspect > 2 ? 52 : 58
+    cam.fov = cam.aspect < 0.8 ? 73 : cam.aspect > 2 ? 52 : 58
     cam.updateProjectionMatrix()
     renderer.setDrawingBufferSize(
       innerWidth,
       innerHeight,
       Math.min(
         devicePixelRatio,
-        1.75,
+        1.65,
         Math.sqrt(
-          (matchMedia('(pointer:coarse)').matches ? 1050000 : 2100000) /
+          (matchMedia('(pointer:coarse)').matches ? 850000 : 1850000) /
             (innerWidth * innerHeight),
         ),
       ),
@@ -132,119 +142,167 @@ export async function walk(
     cancelAnimationFrame(request)
     request = 0
   }
+  function takeOver() {
+    assist = false
+    guide = undefined
+    lastLook = clock
+  }
+  function move(dx: number, dz: number) {
+    const allowed = (x: number, z: number) => {
+      if (!open({ x, z })) return false
+      const joe = intervention(event.fight)
+      return (
+        distance({ x, z }, joe) > 0.46 ||
+        distance({ x, z }, joe) > distance(p, joe)
+      )
+    }
+    if (allowed(p.x + dx, p.z)) p.x += dx
+    if (allowed(p.x, p.z + dz)) p.z += dz
+  }
   function tick(time: number) {
     request = 0
-    if (paused && view === 'play') return
-    const dt = Math.min(0.1, Math.max(0.009, (time - last) / 1000))
-    last = time
-    if (fight >= 0 && !reduced) fight += dt
-    if (help >= 0 && !reduced) help += dt
-    if (flight >= 0 && !reduced) flight += dt
-    if (view !== 'play') {
-      draw()
-      const done =
-        view === 'split'
-          ? fight >= splitAt
-          : view === 'help'
-            ? help >= 0.55
-            : flight >= 0.8
-      if (done && ready) {
-        const doneFn = ready
-        ready = undefined
-        doneFn()
-      }
-      if (
-        paused &&
-        !reduced &&
-        ((view === 'split' && fight < 4.45) ||
-          (view === 'help' && help < 1.23) ||
-          view === 'turn')
-      )
-        request = requestAnimationFrame(tick)
-      return
-    }
-    const before = { ...p }
-    const steering = keys.size || taps.size || sx || sy
-    if (steering || drag) tracking = false
-    if (
-      tracking &&
-      chase &&
-      flight < escapeAt &&
-      !steering &&
-      !drag &&
-      !guide
-    ) {
-      const k = escape(flight)
-      p.yaw = Math.atan2(p.x - k.x, p.z - k.z)
-      p.pitch = -0.063
-    }
-    if (keys.size || taps.size || sx || sy) {
-      guide = undefined
-      const held = (k: string) => Number(keys.has(k) || taps.has(k))
-      const side = sx + held('KeyD') - held('KeyA'),
-        f = sy + held('KeyW') - held('KeyS')
-      const d = (dt * 2.35) / Math.max(1, Math.hypot(side, f))
-      const x = p.x + d * (Math.cos(p.yaw) * side - Math.sin(p.yaw) * f)
-      const z = p.z - d * (Math.sin(p.yaw) * side + Math.cos(p.yaw) * f)
-      if (open({ x, z: p.z })) p.x = x
-      if (open({ x: p.x, z })) p.z = z
-      p.yaw += dt * 1.85 * (held('ArrowLeft') - held('ArrowRight'))
-      p.pitch = limit(
-        p.pitch + dt * 1.26 * (held('ArrowUp') - held('ArrowDown')),
-        1.3,
-      )
-      taps.clear()
-    }
-
-    if (guide) {
-      const goal = guide[0]
-      if (goal) {
-        const d = distance(goal, p),
-          step = dt * 1.86
-        if (d <= step) {
-          p.x = goal.x
-          p.z = goal.z
-          guide.shift()
-        } else {
-          p.x += ((goal.x - p.x) * step) / d
-          p.z += ((goal.z - p.z) * step) / d
-        }
-      }
-    }
-    stride += distance(before, p)
-
-    if (guide) {
-      const target = chase ? escape(flight) : bar
-      const blend = chase ? 1 : Math.min(1, Math.max(0, (3.7 - p.z) / 3.3))
-      const angle =
-        Math.atan2(p.x - target.x, p.z - target.z) * blend +
-        (1 - blend) * (cam.aspect < 0.95 ? 0.18 : 0)
-      const d = angle - p.yaw
-      const k = reduced ? 1 : 1 - Math.exp(-dt * 6)
-      p.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * k
-      p.pitch += ((chase ? 0.004 : -0.055) - p.pitch) * k
-      if (
-        !guide.length &&
-        (!chase || flight >= escapeAt) &&
-        Math.abs(Math.sin(d / 2)) < 0.012
-      )
-        guide = undefined
-    }
-    clock += dt
-    settle = Math.max(0, settle - dt)
-    draw()
-    if (
+    if (paused || document.hidden) return
+    const ms = time - last
+    // Let an idle room breathe without running the phone at 120 frames/s.
+    const busy =
       guide ||
+      assist ||
       keys.size ||
+      taps.size ||
       sx ||
       sy ||
-      settle > 0 ||
-      (chase && !reduced && flight < 4.45)
-    )
+      drag ||
+      (event.phase !== 'bar' && event.elapsed < 5) ||
+      clock - spoken < 1.5
+    if (ms < (busy ? 12 : 38)) {
       request = requestAnimationFrame(tick)
+      return
+    }
+    const dt = Math.min(0.1, ms / 1000)
+    last = time
+    clock += dt
+    const held = (k: string) => Number(keys.has(k) || taps.has(k))
+    const side = sx + held('KeyD') - held('KeyA'),
+      f = sy + held('KeyW') - held('KeyS')
+    const yaw = held('ArrowLeft') - held('ArrowRight'),
+      pitch = held('ArrowUp') - held('ArrowDown')
+    const walking = !!(side || f)
+    const before = { ...p }
+    if (yaw || pitch) {
+      takeOver()
+      p.yaw += dt * 2.38 * yaw
+      p.pitch = limit(p.pitch + dt * 1.36 * pitch, 1.25)
+    }
+    if (walking) {
+      guide = undefined
+      if (event.phase !== 'chase' || Math.abs(side) > 0.1 || f < 0)
+        assist = false
+      const speed = event.phase === 'chase' ? 3.75 : 2.32
+      const d = (dt * speed) / Math.max(1, Math.hypot(side, f))
+      // While tracking a runner behind the bar, forward follows the aisle.
+      // Any look or strafe immediately restores fully manual movement.
+      const heading =
+        assist && event.phase === 'chase'
+          ? Math.atan2(p.x + 0.25, Math.max(0.1, p.z + 3.29))
+          : p.yaw
+      move(
+        d * (Math.cos(heading) * side - Math.sin(heading) * f),
+        -d * (Math.sin(heading) * side + Math.cos(heading) * f),
+      )
+    }
+    taps.clear()
+    const goal = guide?.[0]
+    if (goal) {
+      const d = distance(goal, p),
+        step = dt * (event.phase === 'chase' ? 3.42 : 1.9)
+      const k = Math.min(1, step / Math.max(0.001, d))
+      move((goal.x - p.x) * k, (goal.z - p.z) * k)
+      if (distance(goal, p) < 0.015) guide!.shift()
+      else if (distance(p, before) < 0.001) guide = undefined
+    }
+    const delta = distance(before, p)
+    if (delta > 0.001) {
+      event.standing = true
+      lastStep = clock
+      stride += delta
+    }
+    bob += (Math.min(1, delta / (dt * 1.65)) - bob) * Math.min(1, dt * 10)
+    const phase = event.phase
+    event.step(
+      dt,
+      p,
+      walking || !!goal,
+      Math.min(
+        0.76,
+        Math.atan(cam.aspect * Math.tan((cam.fov * Math.PI) / 360)) * 0.86,
+      ),
+    )
+    if (phase !== event.phase) {
+      if (event.phase !== 'separate') assist = false
+      if (event.phase === 'chase') {
+        assist =
+          autoTurn && !drag && !yaw && !walking && clock - lastLook > 0.25
+        if (guide) guide = route(p, true)
+      }
+      changed(event.phase)
+    }
+    // A hands-off turn is just an assist. Looking, walking or dragging always wins.
+    if (
+      (event.phase === 'noise' || event.phase === 'warning') &&
+      autoTurn &&
+      !drag &&
+      !walking &&
+      !guide &&
+      event.elapsed > 0.84 &&
+      clock - lastLook > event.elapsed &&
+      clock - lastStep > 0.52
+    )
+      assist = true
+    if (assist) {
+      const face = turnTo(p, event.target)
+      const d =
+        guide && event.phase === 'bar'
+          ? face * Math.min(1, Math.max(0, (3.7 - p.z) / 3.3))
+          : face
+      const steering = event.phase === 'chase'
+      const slow = steering ? 9 : 6
+      const delta = limit(
+        d * (1 - Math.exp(-dt * slow)),
+        dt * (steering ? 4.5 : 3.5),
+      )
+      p.yaw += reduced ? d : delta
+      const angle =
+        event.phase === 'bar'
+          ? -0.048
+          : event.phase === 'chase'
+            ? -0.105
+            : event.phase === 'warning'
+              ? -0.055
+              : -0.13
+      p.pitch += (angle - p.pitch) * (reduced ? 1 : 1 - Math.exp(-dt * 6))
+      if (Math.abs(d) < 0.015 && !steering && !guide) assist = false
+      if (steering && event.flight > escapeAt && !guide && clock - lastStep > 2)
+        assist = false
+    }
+    if (
+      guide &&
+      !guide.length &&
+      (!assist || Math.abs(turnTo(p, event.target)) < 0.045)
+    )
+      guide = undefined
+    if (talking && !near()) talking = false
+    const targetHeight = event.standing ? 1.585 : 1.32
+    height += (targetHeight - height) * (reduced ? 1 : 1 - Math.exp(-dt * 7))
+    footsteps()
+    if (event.canCatch(p) && !caught) {
+      caught = true
+      draw()
+      catchKen()
+    } else draw()
+    if (!paused) request = requestAnimationFrame(tick)
   }
   function wake() {
-    if (!request && (!paused || view !== 'play')) {
+    if (!request && !paused && !document.hidden) {
       last = performance.now()
       request = requestAnimationFrame(tick)
     }
@@ -272,10 +330,10 @@ export async function walk(
         if (!e.repeat) taps.add(e.code)
         wake()
       } else if (e.key === 'Home') {
-        release()
-
+        takeOver()
         p.pitch = 0
-        draw()
+        assist = true
+        wake()
       }
     },
     opts,
@@ -285,14 +343,20 @@ export async function walk(
     'blur',
     () => {
       release()
-      if (!paused || view !== 'play') {
-        draw()
-        wake()
-      }
+      wake()
+    },
+    opts,
+  )
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      release()
+      wake()
     },
     opts,
   )
   window.addEventListener('resize', resize, opts)
+
   function steer(e: PointerEvent) {
     const b = pad.getBoundingClientRect(),
       r = b.width * 0.36
@@ -340,7 +404,7 @@ export async function walk(
     drag.total += Math.hypot(dx, dy)
     if (drag.total < 5) return
 
-    guide = undefined
+    takeOver()
     const rate =
       (e.pointerType === 'touch' ? -1.9 : 1.9) /
       Math.max(390, Math.min(innerWidth, innerHeight))
@@ -356,9 +420,33 @@ export async function walk(
     const tap = drag.total < 5
     drag = undefined
     if (!tap) return
-    act()
+    // Only the floor is a destination. Clicking scenery never advances the story.
+    const rect = canvas.getBoundingClientRect()
+    const ray = new Vector3(
+      ((e.clientX - rect.left) * 2) / rect.width - 1,
+      1 - ((e.clientY - rect.top) * 2) / rect.height,
+      0.5,
+    )
+      .unproject(cam)
+      .sub(cam.position)
+      .normalize()
+    if (ray.y >= -0.05) return
+    const point = cam.position
+      .clone()
+      .addScaledVector(ray, -cam.position.y / ray.y)
+    if (!open(point)) return
+    for (let i = 1; i <= 24; i++)
+      if (
+        !open({
+          x: p.x + ((point.x - p.x) * i) / 24,
+          z: p.z + ((point.z - p.z) * i) / 24,
+        })
+      )
+        return
+    takeOver()
+    guide = [point]
+    wake()
   }
-
   function dispose() {
     abort.abort()
     release()
@@ -386,38 +474,48 @@ export async function walk(
     dispose,
     near,
     moving: () => !!guide,
+    phase: () => event.phase,
+    get autoTurn() {
+      return autoTurn
+    },
+    set autoTurn(on: boolean) {
+      autoTurn = on
+      if (!on) takeOver()
+    },
     follow() {
-      const stop = !!guide
-      release()
-      if (!stop) guide = route(p, chase)
-      draw()
-      wake()
-    },
-    stage(take: 'split' | 'help' | 'turn', done: () => void) {
-      release()
-      Object.assign(p, seat)
-      paused = true
-      view = take
-      ready = done
-      if (take === 'split') fight = reduced ? splitAt : 0
-      if (take === 'help') help = reduced ? 0.95 : 0
-      if (take === 'turn') flight = reduced ? escapeAt : 0
-      draw()
-      wake()
-    },
-    pause(on: boolean, pursuit: boolean) {
-      view = 'play'
-      ready = undefined
-      if (chase !== pursuit) {
-        chase = pursuit
-        tracking = true
-        p.yaw = reduced ? 0.12 : 1.21
-        p.pitch = -0.06
+      if (guide) takeOver()
+      else {
+        guide = route(p, event.phase === 'chase')
+        assist = true
       }
+      draw()
+      wake()
+    },
+    talk() {
+      if (!talking) {
+        assist = autoTurn
+        event.standing = false
+        guide = undefined
+      }
+      talking = true
+      spoken = clock
+    },
+    refusal() {
+      if (event.phase === 'bar') {
+        event.change('refusal')
+        spoken = clock
+        talking = false
+        changed('refusal')
+      }
+    },
+    intervene() {
+      if (event.phase === 'separate' || event.phase === 'help') event.respond()
+      if (event.phase === 'noise' || event.phase === 'warning') assist = true
+    },
+    pause(on: boolean) {
       paused = on
       if (on) release()
       else {
-        settle = reduced ? 0 : 1.1
         draw()
         wake()
       }

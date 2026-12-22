@@ -164,3 +164,48 @@ test('Stewart must clear the counter before crossing to the office latch', () =>
   assert(distance(last, door) < 0.16)
   assert.deepEqual(escape(escapeAt), escape(300))
 })
+
+import { Encounter } from '../game/src/pub/encounter.ts'
+import { bearing } from '../game/src/pub/blocking.ts'
+
+test('the pub stays live until Miller looks, intervenes and closes the distance', () => {
+  const story = new Encounter(false)
+  const p = { ...seat, yaw: 1.2, pitch: 0 }
+  const run = (seconds, moving = false) => {
+    for (let i = 0; i < seconds * 30; i++) story.step(1 / 30, p, moving, 0.3)
+  }
+  story.change('refusal')
+  run(9)
+  assert.equal(story.phase, 'noise')
+  assert.equal(story.fight, -1)
+  p.yaw = bearing
+  run(1)
+  assert.equal(story.phase, 'separate')
+  p.x += 0.4
+  run(0.3, true)
+  assert.equal(story.phase, 'separate')
+  run(3)
+  assert.equal(story.phase, 'warning')
+  const t = story.fight
+  run(6)
+  assert(story.fight > t + 5)
+  assert.equal(story.flight, -1)
+  p.yaw = 1.22
+  run(1)
+  assert.equal(story.phase, 'chase')
+  assert(!story.canCatch({ x: -0.25, z: -3.4 }))
+  run(15)
+  assert(!story.canCatch(p))
+  assert(story.canCatch({ x: -0.25, z: -3.4 }))
+})
+test('a direct fight rehearsal cannot advance an active campaign', () => {
+  const active = {
+    ...handoff,
+    evidence: [...handoff.evidence, 'pub.talk', 'pub.diary'],
+  }
+  const save = new Store(active)
+  const trial = finale(save, true)
+  assert.deepEqual(trial.done, [])
+  while (trial.choices.length) assert(trial.advance(trial.choices[0]))
+  assert.deepEqual(save.read(), active)
+})

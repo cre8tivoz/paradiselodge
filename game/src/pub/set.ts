@@ -8,11 +8,10 @@ export async function buildPub() {
   const scene = new T.Scene()
   scene.background = new T.Color(0x402416)
   const loader = new T.TextureLoader()
-  const [day, cab, front, regulars, players, wood, ken] = await Promise.all([
+  const [day, cab, front, players, wood, ken] = await Promise.all([
     loader.loadAsync('/pub/01.webp'),
     loader.loadAsync('/pub/02.webp'),
     loader.loadAsync('/pub/03.webp'),
-    loader.loadAsync('/pub/04.webp'),
     loader.loadAsync('/pub/pool-faces.webp'),
     loader.loadAsync('/room/timber-dark.jpg'),
     rig('stewart'),
@@ -165,8 +164,11 @@ export async function buildPub() {
   const carpet = surface(day, 836, 742, 248, 191, 6, 10)
   const ceilingY = 3.66
   // Slow diagonal shafts of window light on the carpet, broken by the mullions.
+  const seconds = { value: 0 }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   function sun(mat: T.MeshBasicMaterial) {
     mat.onBeforeCompile = (s) => {
+      s.uniforms.pubTime = seconds
       s.vertexShader =
         'varying vec3 pubPos;\n' +
         s.vertexShader.replace(
@@ -174,7 +176,7 @@ export async function buildPub() {
           '#include <begin_vertex>\npubPos=position;',
         )
       s.fragmentShader =
-        'varying vec3 pubPos;\n' +
+        'uniform float pubTime; varying vec3 pubPos;\n' +
         s.fragmentShader.replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -183,7 +185,11 @@ export async function buildPub() {
      float strip=(1.-smoothstep(.388,.43,f))*smoothstep(.012,.029,f);
      float pane=pubPos.x+pubPos.y*2.55+.25*sin(u*.9);
      float lit=smoothstep(-1.7,-1.3,pane)*(1.-smoothstep(2.7,3.,pane))*smoothstep(.042,.075,abs(fract(pane*.39)-.5));
-     float d=strip*lit*(.81+.19*sin(28.*u+sin(pubPos.x*13.)));
+     float shade=sin(4.*u+.9*pubTime)+.52*sin(12.*u+pubTime*1.42+pubPos.x*2.);
+     float d=strip*lit*(.79+.16*sin(28.*u+sin(pubPos.x*13.))-.17*smoothstep(.25,1.13,shade));
+     vec2 q=vec2(pubPos.x+.85,mod(pubPos.z+4.3,4.3)-2.15);
+     float fan=smoothstep(.12,.93,cos(atan(q.y,q.x+.0001)*4.+pubTime*6.4));
+     d*=1.-.29*fan*(1.-smoothstep(.33,1.22,length(q)));
      diffuseColor.rgb*=vec3(.71,.60,.56)+d*vec3(4.6,3.6,2.5);
      diffuseColor.rgb+=vec3(.14,.083,.041)*d;`,
         )
@@ -218,18 +224,31 @@ export async function buildPub() {
   box(0.41, 1.36, -5.21, 0.69, 2.72, 0.09, 0xefd6c4, plaster)
   orb(-0.84, 0.94, -5.09, 0.043, 0.044, 0xffffff, bronze)
 
-  // The two seated regulars sit in a recessed timber booth.
-  const booth = surface(regulars, 993, 392, 224, 200)
-  const b = booth.map!.image.getContext('2d')!
-  b.globalCompositeOperation = 'destination-in'
-  b.scale(0.5, 0.5)
-  b.fill(
-    new Path2D(
-      'M0 114 H50 L65 97 Q57 66 97 32 Q126 15 153 38 L154 59 L147 61 L155 81 L145 91 L163 115 H254 L264 101 L251 90 L250 51 Q268 3 310 32 L327 74 Q360 84 374 114 H448 V400 H0Z',
-    ),
-  )
-  booth.alphaTest = 0.45
-  plane(1.99, 0.842, -4.44, 1.92, 1.715, booth)
+  // Solid banquette and a table the player can see from either end of the aisle.
+  box(2, 0.72, -4.01, 1.64, 0.085, 0.68, 0xfecb85, glaze)
+  for (const x of [1.43, 2.57]) {
+    cylinder(x, 0.35, -4.01, 0.041, 0.71, 0xffffff, bronze)
+    cylinder(x, 0.055, -4.01, 0.18, 0.05, 0x372821)
+    cylinder(x, 0.77, -4.02, 0.07, 0.009, 0xcdb38d)
+    cylinder(
+      x,
+      0.843,
+      -4.02,
+      0.039,
+      0.142,
+      x < 2 ? 0x411d10 : 0xa86016,
+      flat,
+      0,
+      0,
+      0.029,
+    )
+    cylinder(x, 0.917, -4.02, 0.039, 0.014, 0xe4d0ac)
+  }
+  for (let i = 0; i < 9; i++)
+    box(0.89 + i * 0.277, 0.89, -4.54, 0.266, 0.81, 0.14, 0x782f24)
+  box(2, 0.44, -4.43, 2.51, 0.2, 0.6, 0x752b1d)
+  cylinder(2, 0.78, -4, 0.082, 0.044, 0xffffff, bronze)
+  cylinder(2, 0.804, -4, 0.073, 0.004, 0x392619)
   box(2, 0.47, -4.67, 2.63, 0.94, 0.34, 0x472010)
   box(2, 0.943, -4.68, 2.62, 0.055, 0.41, 0x9a694a, timber)
   for (const x of [1.06, 2.94]) box(x, 0.24, -4.52, 0.51, 0.385, 0.61, 0x30180d)
@@ -382,6 +401,28 @@ export async function buildPub() {
     cylinder(x, 1.249, z, 0.04, 0.01, 0xffe6bd)
     ao(x, z, 0.26, 0.21, 1.096)
   }
+  const fans: T.Mesh[] = []
+  for (const z of [-2.15, 2.15]) {
+    cylinder(0.18, 3.42, z, 0.024, 0.5, 0xffffff, bronze)
+    cylinder(0.18, 3.16, z, 0.122, 0.139, 0x412712)
+    orb(0.18, 3.087, z, 0.087, 0.06, 0xffffff, bronze)
+    const blades = []
+    for (let i = 0; i < 4; i++) {
+      const blade = new T.BoxGeometry(0.96, 0.022, 0.153)
+      blade.rotateX(-0.16)
+      blade.translate(0.545, 0, 0)
+      blade.rotateY(i * pi * 0.5)
+      blades.push(blade)
+    }
+    const fan = new T.Mesh(
+      mergeGeometries(blades),
+      new T.MeshPhongMaterial({ color: 0x673924, shininess: 15 }),
+    )
+    fan.position.set(0.18, 3.14, z)
+    scene.add(fan)
+    fans.push(fan)
+    blades.forEach((b) => b.dispose())
+  }
   const balls = [0xb01d18, 0xf8bd21, 0xe4ede1, 0x0e2264, 0x171218]
   for (const [i, x] of [1.62, 2.49, 1.78, 2.9, 2.04].entries()) {
     const z = 0.11 + ((i * 0.391) % 0.83)
@@ -424,7 +465,12 @@ export async function buildPub() {
   const shine = new T.PointLight(0xffdda4, 5.4, 6)
   shine.position.set(-1.21, 2.48, 2.22)
   scene.add(sky, key, shine)
-  const pose = await company(scene, ken.scene, players)
+  const perform = await company(scene, ken.scene, players)
+  function pose(...args: Parameters<typeof perform>) {
+    seconds.value = reduced ? 0 : args[1]
+    for (const fan of fans) fan.rotation.y = seconds.value * 1.6
+    perform(...args)
+  }
   players.dispose()
   function dispose() {
     scene.traverse((m) => {

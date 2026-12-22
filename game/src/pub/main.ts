@@ -1,3 +1,4 @@
+import type { Phase } from './encounter.ts'
 import '../cid/station.css'
 import './pub.css'
 import { btn } from '../options.ts'
@@ -9,7 +10,10 @@ const el = (id: string) => document.getElementById(id)!
 const game = el('game'),
   modal = el('modal'),
   title = el('title')
-const log = finale()
+const rehearsal = new URLSearchParams(location.search).get('scene') === 'fight'
+const log = finale(undefined, rehearsal)
+if (rehearsal)
+  for (const beat of ['talk', ...leads, 'office'] as Beat[]) log.advance(beat)
 const has = (id: Beat) => log.done.includes(id)
 const next = () => log.choices[0]
 const wantsWalk = () => next() === 'talk' || next() === 'catch'
@@ -21,33 +25,146 @@ let mode = 'title',
   lastFocus: HTMLElement | null = null
 let audio: AudioContext | undefined
 
-function focus(moving: boolean, near: boolean) {
+const speech = document.createElement('section')
+speech.id = 'exchange'
+speech.setAttribute('aria-label', 'At the bar')
+speech.setAttribute('aria-live', 'polite')
+speech.hidden = true
+game.append(speech)
+const cue = document.createElement('div')
+cue.id = 'pub-cue'
+cue.setAttribute('role', 'status')
+game.append(cue)
+
+function hint(phase: Phase) {
+  switch (phase) {
+    case 'refusal':
+      return [
+        'Ken Stewart',
+        '“You got a warrant? Then you’re not going in there.”',
+      ]
+    case 'noise':
+      return ['Mahoney’s', 'A loud fight has broken out behind you.']
+    case 'separate':
+      return ['Pool table', 'Move towards Moretti to help.']
+    case 'help':
+      return ['Pool table', 'Move towards Moretti to help.']
+    case 'warning':
+      return [
+        'Constable Joey Moretti',
+        '“I’ve got this, sir. Quick! Stewart’s on the run!”',
+      ]
+    case 'chase':
+      return ['Office door', 'Get to Stewart before he locks the door.']
+    default:
+      return []
+  }
+}
+function cueFor(phase: Phase) {
+  const [speaker, words] = hint(phase)
+  cue.dataset.phase = phase
+  cue.innerHTML = words
+    ? '<span class="small">' + speaker + '</span>' + words
+    : ''
+}
+function changed(phase: Phase) {
+  if (phase === 'noise') disturbance()
+
+  if (phase === 'chase') {
+    log.advance('fight')
+    return
+  }
+  cueFor(phase)
+}
+function focus(
+  moving: boolean,
+  near: boolean,
+  phase: Phase = 'bar',
+  arrow = '',
+  warning = false,
+) {
+  if (phase === 'chase' && !warning && cue.dataset.phase !== 'chase')
+    cueFor('chase')
+  const inTalk = !!live && phase === 'bar' && near && has('talk')
+  if (speech.hidden === inTalk) {
+    speech.hidden = !inTalk
+    game.classList.toggle('in-talk', inTalk)
+  }
+  const help = phase === 'help' || phase === 'separate'
+  const turning = phase === 'noise' || phase === 'warning'
   const verb = moving
     ? 'Stop'
-    : !near
-      ? pursuit()
-        ? 'Chase'
-        : 'Approach'
-      : pursuit()
-        ? 'Catch him'
-        : 'Talk'
-  const label = pursuit() ? 'Catch Stewart' : 'Ken Stewart'
+    : help
+      ? 'Stand up to help'
+      : turning
+        ? 'Turn'
+        : pursuit()
+          ? near
+            ? 'Catch him'
+            : 'Chase'
+          : near
+            ? 'Talk'
+            : 'Approach'
+  const target = help
+    ? 'Moretti'
+    : phase === 'noise'
+      ? 'Pool table'
+      : phase === 'warning' || pursuit()
+        ? 'Catch Stewart'
+        : 'Ken Stewart'
+  const label =
+    arrow === '←' ? '← ' + target : arrow === '→' ? target + ' →' : target
+  game.classList.toggle('responding', phase === 'refusal')
   if (el('verb').textContent === verb && el('focusname').textContent === label)
     return
   el('focusname').textContent = label
-  el('verb').textContent = el('touchverb').textContent = verb
+  el('verb').textContent = verb
+  el('touchverb').textContent = help ? 'Help' : verb
   el('touchwords').textContent = verb + ' ›'
   el('glass').setAttribute('href', moving ? '#cross' : '#right')
 }
+function liveInterview() {
+  const prior = log.done.at(-1) as Exhibit
+  const [question, answer] = leads.includes(prior)
+    ? [exhibits[prior][1], exhibits[prior][2]]
+    : [
+        'Where were you on Friday night, Ken?',
+        'Friday night? I was here till close. Ask anyone who was on. They’ll tell you.',
+      ]
+  const choices =
+    next() === 'office'
+      ? reply('office', 'Let’s have a look in your office, Ken.')
+      : log.choices
+          .map((key, i) => btn(i + 1, exhibits[key as Exhibit][0], 'do-' + key))
+          .join('')
+  speech.innerHTML =
+    '<div class="asked">' +
+    question +
+    '</div><span class="small">Kenneth Stewart</span><p>' +
+    line(answer) +
+    '</p><div class="subjects">' +
+    choices +
+    '</div>'
+  resume()
+  if (live?.near()) live.talk()
+}
+
 function still() {
   live = undefined
+  speech.hidden = true
+  game.classList.remove('in-talk', 'responding')
+  cue.replaceChildren()
+  if (mode === 'walk' && !wantsWalk()) {
+    render()
+    return
+  }
   if (!modal.hidden && modal.classList.contains('action')) {
     const take = modal.classList.contains('split')
       ? 'split'
       : modal.classList.contains('help')
         ? 'help'
         : 'turn'
-    play(take)
+    illustratedAction(take)
   }
   document.body.classList.add('static-cid')
   const image = el('room') as HTMLImageElement
@@ -60,13 +177,21 @@ function still() {
 }
 function act() {
   if (mode !== 'walk') return
+  if (live && live.phase() !== 'bar' && live.phase() !== 'chase') {
+    live.intervene()
+    return
+  }
+  if (live && live.phase() === 'bar' && live.near() && has('talk')) {
+    speech.querySelector<HTMLButtonElement>('button')?.click()
+    return
+  }
   if (live && (live.moving() || !live.near())) live.follow()
   else advance(next())
 }
 function overlay(kind: string, html: string, close = false) {
   if (modal.hidden) lastFocus = document.activeElement as HTMLElement
   game.inert = true
-  live?.pause(true, pursuit())
+  live?.pause(true)
   mode = kind
   modal.hidden = false
   modal.className = 'screen mask ' + kind
@@ -85,12 +210,11 @@ function resume() {
   modal.replaceChildren()
   game.inert = false
   if (live) {
-    if (pursuit())
-      el('tips').innerHTML =
-        '<kbd>WASD</kbd> Move <button data-action="next"><kbd>E</kbd> Chase</button>'
-    live.pause(false, pursuit())
-  } else still()
+    live.pause(false)
+  } else if (!wantsWalk()) render()
+  else still()
   if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true })
+  lastFocus = null
 }
 function casefile() {
   const item = (title: string, copy: string, src = '') =>
@@ -150,13 +274,28 @@ function casefile() {
     true,
   )
 }
+function turnSetting() {
+  return 'Automatic turns ' + (live?.autoTurn ? 'on' : 'off')
+}
 function pause() {
+  const instructions = live
+    ? 'WASD or stick to walk. Drag or use arrows to look. F assists. Step towards Joey to help, then run to the office.'
+    : 'Use the choices to play in illustrated mode. N opens the case file.'
   overlay(
     'paused',
-    '<div class="sheet"><h2>Paused</h2><p>Use WASD or the stick to walk. Drag or use the arrows to look. Press F or tap Approach to walk to Stewart. Press again to stop. N opens the case file.</p>' +
+    '<div class="sheet"><h2>Paused</h2><p>' +
+      instructions +
+      '</p>' +
       btn(1, 'Resume', 'dismiss') +
       btn(2, 'Case file', 'casefile') +
       btn(3, 'Return to title', 'title') +
+      (live && !reduced.matches
+        ? '<button data-action="camera" aria-pressed="' +
+          live.autoTurn +
+          '">' +
+          turnSetting() +
+          '</button>'
+        : '') +
       '</div>',
     true,
   )
@@ -201,6 +340,10 @@ function question(k: Exhibit) {
   )
 }
 function interview() {
+  if (live) {
+    liveInterview()
+    return
+  }
   const prev = log.done.at(-1) as Exhibit
   const response = leads.includes(prev)
     ? exhibits[prev][2]
@@ -233,6 +376,11 @@ function render() {
     return
   }
   if (key === 'fight') {
+    if (live) {
+      live.refusal()
+      resume()
+      return
+    }
     frame(
       pub('05'),
       'Kenneth Stewart',
@@ -449,14 +597,53 @@ function credits() {
 function start() {
   if (title.hidden) return
   title.hidden = true
+  if (live) enableSound()
   render()
+}
+function enableSound() {
+  if (audio || !window.AudioContext) return
+  try {
+    audio = new AudioContext()
+    void audio.resume().catch(() => {})
+  } catch {
+    /* Text cues stay on screen. */
+  }
+}
+// Short heel and toe impacts, scheduled by distance rather than a loop.
+function stepSound(pan: number, volume: number) {
+  if (!audio || audio.state !== 'running') return
+  const ctx = audio
+  const out = ctx.createStereoPanner?.()
+  if (out) {
+    out.pan.value = pan
+    out.connect(ctx.destination)
+  }
+  const start = ctx.currentTime
+  for (const [offset, hz, level] of [
+    [0, 103, 0.08],
+    [0.056, 147, 0.025],
+  ]) {
+    const tone = ctx.createOscillator(),
+      env = ctx.createGain(),
+      time = start + offset
+    tone.type = 'triangle'
+    tone.frequency.setValueAtTime(hz * (0.91 + 0.17 * Math.random()), time)
+    tone.frequency.exponentialRampToValueAtTime(42, time + 0.09)
+    env.gain.setValueAtTime(0.001, time)
+    env.gain.exponentialRampToValueAtTime(level * volume, time + 0.006)
+    env.gain.exponentialRampToValueAtTime(0.0001, time + 0.103)
+    tone.connect(env).connect(out ?? ctx.destination)
+    tone.start(time)
+    tone.stop(time + 0.11)
+  }
 }
 // A chair scrapes and two pool balls strike before Miller turns.
 // The caption carries the same information in silent play.
 function disturbance() {
-  if (!window.AudioContext) return
+  enableSound()
+  if (!audio) return
   try {
-    const ctx = new AudioContext()
+    const ctx = audio
     void ctx.resume().catch(() => {})
     const noise = ctx.createBuffer(
       1,
@@ -489,13 +676,12 @@ function disturbance() {
       source.start(when)
       source.stop(when + decay)
     }
-    setTimeout(() => void ctx.close().catch(() => {}), 1250)
   } catch {
     /* The caption remains available. */
   }
 }
 type Take = 'split' | 'help' | 'turn'
-function play(take: Take) {
+function illustratedAction(take: Take) {
   const heading =
     take === 'help'
       ? 'Constable Joey Moretti'
@@ -534,40 +720,44 @@ function play(take: Take) {
       choice
     box.querySelector('button')!.focus({ preventScroll: true })
   }
-  if (live) {
-    overlay('scene action ' + take, panel)
-    live.stage(take, complete)
-  } else {
-    const clip = !reduced.matches && take !== 'help'
-    overlay(
-      'scene action illustrated ' + take,
-      (clip
-        ? '<video class="backdrop" playsinline muted src="/pub/' +
-          take +
-          '.mp4" poster="/pub/06.webp"></video>'
-        : '<img class="backdrop" src="/pub/06.webp" alt="Joey separates the men at the pool table">') +
-        panel,
-    )
-    const video = modal.querySelector('video')
-    if (!video) {
-      complete()
-      return
-    }
-    let finished = false
-    const finish = () => {
-      if (video.isConnected && !finished) {
-        finished = true
-        complete()
-      }
-    }
-    video.onended = video.onerror = finish
-    video.muted = true
-    void video.play().catch(finish)
-    setTimeout(finish, 5200)
+  const clip = !reduced.matches && take !== 'help'
+  overlay(
+    'scene action illustrated ' + take,
+    (clip
+      ? '<video class="backdrop" playsinline muted src="/pub/' +
+        take +
+        '.mp4" poster="/pub/06.webp"></video>'
+      : '<img class="backdrop" src="/pub/06.webp" alt="Joey separates the men at the pool table">') +
+      panel,
+  )
+  const video = modal.querySelector('video')
+  if (!video) {
+    complete()
+    return
   }
+  let finished = false
+  const finish = () => {
+    if (video.isConnected && !finished) {
+      finished = true
+      complete()
+    }
+  }
+  video.onended = video.onerror = finish
+  video.muted = true
+  void video.play().catch(finish)
+  setTimeout(finish, 5200)
 }
 
 function doAction(action: string) {
+  if (action === 'camera' && live) {
+    live.autoTurn = !live.autoTurn
+    const button = modal.querySelector<HTMLButtonElement>(
+      '[data-action=camera]',
+    )!
+    button.textContent = turnSetting()
+    button.setAttribute('aria-pressed', String(live.autoTurn))
+    return
+  }
   if (action === 'finish') {
     credits()
     return
@@ -613,15 +803,15 @@ function doAction(action: string) {
     return
   }
   if (action === 'turn') {
-    play('split')
+    illustratedAction('split')
     return
   }
   if (action === 'help') {
-    play('help')
+    illustratedAction('help')
     return
   }
   if (action === 'pursue') {
-    play('turn')
+    illustratedAction('turn')
     return
   }
   if (action === 'listen') {
@@ -638,14 +828,7 @@ function doAction(action: string) {
   }
   if (action.startsWith('show-')) question(action.slice(5) as Exhibit)
   if (action.startsWith('do-')) {
-    if (action === 'do-custody' && !reduced.matches && window.AudioContext) {
-      try {
-        audio = new AudioContext()
-        void audio.resume().catch(() => {})
-      } catch {
-        /* silent */
-      }
-    }
+    if (action === 'do-custody') enableSound()
     advance(action.slice(3) as Beat)
   }
 }
@@ -687,6 +870,10 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return
   if (key === 'escape') pause()
   if (key === 'n') casefile()
+  if (/^[1-3]$/.test(key) && !speech.hidden)
+    speech
+      .querySelectorAll<HTMLButtonElement>('button')
+      [Number(key) - 1]?.click()
   if (key === 'f' || key === 'e') act()
 })
 async function init() {
@@ -696,25 +883,45 @@ async function init() {
   el('title').querySelector('h1')!.textContent = 'Mahoney’s'
   title.querySelector('.the')!.textContent = 'CHAPTER FOUR'
   title.querySelector('.small')!.textContent = 'St Kilda  ·  27 February 1994'
-  el('tips').innerHTML =
-    '<kbd>WASD</kbd> Walk <span>· Drag to look</span><button data-action="next"><kbd>E</kbd> Approach</button>'
+  el('tips').innerHTML = '<kbd>WASD</kbd> Walk <span>· Drag to look</span>'
   el('pad').replaceChildren()
   el('aim').hidden = el('ask').hidden = el('call').hidden = true
   el('enter').firstChild!.textContent = log.done.length
     ? 'Resume the case '
     : 'Enter the bar '
   el('load').firstElementChild!.setAttribute('style', 'width:45%')
+  if (rehearsal) el('enter').firstChild!.textContent = 'At the bar '
   if (!has('catch')) {
     try {
       const { walk } = await import('./walk.ts')
-      live = await walk(pursuit(), has('talk'), focus, act, still)
+      live = await walk(
+        pursuit(),
+        has('talk'),
+        focus,
+        changed,
+        () => advance('catch'),
+        still,
+        stepSound,
+      )
     } catch (err) {
       console.warn('Pub renderer unavailable', err)
     }
     if (!live) still()
   }
+  if (!live && !has('catch')) {
+    el('enter').firstChild!.textContent = 'Use illustrated mode '
+    const retry = document.createElement('button')
+    retry.id = 'retry-3d'
+    retry.textContent = 'Retry 3D'
+    retry.onclick = () => location.reload()
+    el('enter').after(retry)
+  }
   el('mode').textContent =
-    (live ? 'Walkable 3D' : has('catch') ? 'Epilogue' : 'Illustrated mode') +
+    (live
+      ? 'Walkable 3D'
+      : has('catch')
+        ? 'Epilogue'
+        : '3D unavailable on this browser') +
     (log.campaign
       ? ''
       : log.source?.completed.includes('scene5')

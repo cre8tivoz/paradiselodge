@@ -109,9 +109,18 @@ function actor(root: T.Group, scene: T.Scene) {
   return { root, shadow, hips, chest, head, limbs, place, run, reach }
 }
 
-function scuffle(body: Body, s: number, t: number, split: number) {
+function scuffle(
+  body: Body,
+  s: number,
+  t: number,
+  split: number,
+  clock: number,
+) {
   const active = t >= 0
-  const wave = active ? Math.sin(7 * t) * s : 0
+  const pulse = Math.sin(clock * 1.64 + s)
+  const wave = active
+    ? Math.sin(7 * clock + 0.48 * Math.sin(clock * 3)) * s
+    : 0.61 * pulse
   const shove = active ? Math.max(0, wave) * (1 - split) : 0
   const recoil = active ? Math.max(0, -wave) * (1 - split) : 0
   const side =
@@ -172,7 +181,12 @@ function scuffle(body: Body, s: number, t: number, split: number) {
         ),
         ease(t / 0.37),
       )
-    } else if (dir === s) elbow.rotation.x = 1.01
+    } else if (dir === s) {
+      const gesture = Math.max(0, pulse)
+      arm.rotateX(0.3 * gesture)
+      elbow.rotation.set(0.78 + 0.58 * gesture, 0, -s * 0.27)
+      hand.rotation.y = 0.49 * pulse
+    } else elbow.rotation.x = 0.29 + 0.24 * Math.sin(2 * clock + s)
   })
   return pos
 }
@@ -193,14 +207,24 @@ export async function company(scene: T.Scene, ken: T.Group, faces: T.Texture) {
     fight: number,
     flight: number,
     help: number,
+    noise: number,
+    spoken: number,
   ) {
     const join = intervention(fight)
     const pair = men.map((m, i) =>
-      scuffle(m, i ? 1 : -1, fight < 0 ? -1 : fight, join.split),
+      scuffle(m, i ? 1 : -1, fight < 0 ? noise : fight + 1, join.split, clock),
     )
-    if (fight < 0) joey.root.visible = joey.shadow.visible = false
-    else {
+    if (fight < 0) {
+      joey.run(join)
+      joey.chest.rotation.set(-0.04 + 0.018 * Math.sin(clock * 2), -0.2, 0.025)
+      joey.head.rotation.y = -0.36 + 0.43 * Math.sin(clock * 1.12)
+      if (noise >= 0) joey.head.rotation.y = -0.75
+      joey.limbs[0].elbow.rotation.x = 1.02
+      joey.limbs[0].arm.rotateX(-0.46)
+    } else {
       joey.run(join, join.split)
+      joey.chest.rotation.z += join.split * 0.082 * Math.sin(clock * 4.7)
+      joey.head.rotation.y += join.split * 0.4 * Math.sin(clock * 3.1)
       const glance = ease(help / 0.49) * (1 - ease((help - 1.32) / 0.53))
       joey.head.rotation.y += 1.03 * glance
       joey.chest.rotation.y += 0.5 * glance
@@ -219,6 +243,17 @@ export async function company(scene: T.Scene, ken: T.Group, faces: T.Texture) {
     if (flight < 0) {
       publican.place(bar, -1.94)
       watch(p.x, p.z, clock)
+      const gesture = Math.sin(pi * ease(spoken / 1.58))
+      const distraction = noise >= 0 ? ease(noise / 0.56) : fight >= 0 ? 1 : 0
+      publican.chest.rotation.z += 0.04 * Math.sin(clock * 1.36)
+      publican.chest.rotation.x -= 0.078 * gesture
+      publican.head.rotation.x +=
+        0.045 * Math.sin(clock * 1.86) - 0.102 * gesture
+      publican.head.rotation.y -= 0.76 * distraction
+      publican.limbs[1].arm.rotateX(0.45 * gesture)
+      publican.limbs[1].elbow.rotation.x +=
+        0.95 * gesture + 0.125 * Math.sin(clock * 1.6)
+      publican.limbs[0].elbow.rotation.x += 0.13 * Math.sin(clock * 1.93)
     } else {
       const k = escape(flight)
       publican.run(k)

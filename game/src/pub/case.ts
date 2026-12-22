@@ -74,9 +74,9 @@ function active(s?: SaveData) {
   )
 }
 const prefix = 'pub.'
-export function finale(save = new Save()) {
+export function finale(save = new Save(), rehearsal = false) {
   const source = save.read()
-  const campaign = active(source)
+  const campaign = !rehearsal && active(source)
   const done: Beat[] = []
   if (campaign)
     for (const id of source!.evidence) {
