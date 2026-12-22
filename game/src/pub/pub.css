@@ -92,14 +92,109 @@
     transparent 61%
   );
 }
-.scene.custody .backdrop {
-  object-fit: contain;
+.scene.custody:after {
+  content: none;
+}
+.cell-loading {
+  position: absolute;
+  top: 48%;
+  width: 100%;
+  text-align: center;
+  animation: fade-in 0.3s 0.45s both;
+}
+.cell-view {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100%, 175vh);
+  height: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(black 76%, transparent 100%);
+}
+.cell-view img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+/* Keep the sliding edge and its full cast shadow outside the phone crop. */
+.cell-view img + img {
+  left: 50%;
+  width: auto;
+  max-width: none;
+  translate: -50% 0;
+}
+.cell-view[role='img'] {
+  opacity: 0;
+}
+.cell-view.playing {
+  animation: watchhouse 5.2s linear both;
+}
+.cell-view.playing img + img {
+  animation: shut-gate 2.4s linear both;
+}
+@keyframes watchhouse {
+  0%,
+  4% {
+    opacity: 0;
+  }
+  14%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes shut-gate {
+  0%,
+  42% {
+    transform: translateX(-100%);
+    animation-timing-function: cubic-bezier(0.52, 0.04, 0.83, 0.68);
+  }
+  /* 87.5% of 2.4s = 2.10s, followed by a short mechanical rebound. */
+  87.5% {
+    transform: translateX(0);
+  }
+  90% {
+    transform: translateX(-1.2%);
+  }
+  93% {
+    transform: translateX(0);
+  }
+  95% {
+    transform: translateX(-0.28%);
+  }
+  100% {
+    transform: translateX(0);
+  }
 }
 .scene.custody .dialogue {
   width: min(265px, 90%);
 }
 .scene.custody .option {
   font-size: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene.custody .dialogue {
+    animation: fade-in 0.4s both;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .cell-view {
+    margin: 0 auto;
+    height: 68%;
+    mask-image: linear-gradient(black 84%, transparent);
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .cell-view {
+    margin: 0;
+    width: 67%;
+    mask-image: linear-gradient(90deg, black 82%, transparent);
+  }
 }
 .scene.final .sheet {
   position: absolute;
@@ -122,13 +217,9 @@
   content: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .scene.custody .dialogue {
-    animation: fade-in 1s 3.25s both;
-  }
   .scene.final .sheet {
     animation: fade-in 1.2s both;
   }
-  .scene.custody .backdrop,
   .scene.grey .backdrop,
   .scene.evening .backdrop {
     animation: fade-in 0.45s both;
@@ -153,19 +244,13 @@
   .scene.fight .backdrop {
     object-position: 88% center;
   }
-  .scene.toast .backdrop,
-  .scene.custody .backdrop {
-    object-fit: contain;
-    mask: none;
-  }
   .scene.toast .backdrop {
     height: min(44%, 73vw);
     top: 8%;
     object-fit: cover;
     mask-image: linear-gradient(black 88%, transparent);
   }
-  .scene.toast:after,
-  .scene.custody:after {
+  .scene.toast:after {
     background: transparent;
   }
   .scene.toast .dialogue {
