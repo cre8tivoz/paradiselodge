@@ -7,7 +7,7 @@ import {
 } from 'three'
 import type { Kit } from './verandah.ts'
 import type { Surface } from './build.ts'
-import { groundY } from './layout.ts'
+import { groundY, portico } from './layout.ts'
 
 const street = groundY - 2.55
 const pi = Math.PI
@@ -70,11 +70,11 @@ export function frontage({ add, block }: Kit) {
     add(g, ['lodge', 20, [light, light, light]], x, groundY + h, z)
   }
   for (const side of [-1, 1]) {
-    for (const d of [1.41, 1.91]) {
+    for (const d of [portico.offset, 1.91]) {
       const z = 1 + d * side
-      project(new CylinderGeometry(0.195, 0.229, 3.39, 20), 4.16, 1.64, z)
+      project(new CylinderGeometry(0.195, 0.229, 3.39, 20), portico.x, 1.64, z)
       for (const [h, r, t] of [
-        [0.15, 0.25, 0.24],
+        [0.15, portico.baseRadius - 0.013, 0.24],
         [0.31, 0.244, 0.08],
         [3.21, 0.237, 0.09],
         [3.31, 0.27, 0.12],
@@ -82,7 +82,7 @@ export function frontage({ add, block }: Kit) {
       ]) {
         project(
           new CylinderGeometry(r, r + 0.013, t, 16),
-          4.16,
+          portico.x,
           h,
           z,
           h < 0.3 ? 0.68 : 1.07,

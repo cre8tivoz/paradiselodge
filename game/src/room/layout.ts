@@ -180,6 +180,8 @@ export const obstacles = [
   [1.65, 1.95, 0.25, 0.81],
   [1.65, 1.95, 2.1, 2.66],
 ]
+export const portico = { x: 4.16, offset: 1.41, baseRadius: 0.263 }
+const cameraRadius = 0.185
 const furniture = [
   [-7.4, -4.63, -1, 0.01],
   [-7.38, -6.13, 0.12, 0.34],
@@ -195,11 +197,15 @@ const furniture = [
   [-12.02, -11.62, 1.92, 2.23],
   [10.54, 11.06, -0.95, -0.22],
   [10.54, 11.06, 2.22, 2.95],
+  // The widest stone cap on each gatepost and the fence beyond it.
+  ...[-0.96, 2.96].map((z) => [9.307, 10.053, z - 0.373, z + 0.373]),
+  [9.666, 9.774, -2.5, -1.28],
+  [9.666, 9.774, 3.28, 4.5],
 ]
 function hits(x: number, z: number, boxes: number[][]) {
   return boxes.some(
     ([a, b, c, d]) =>
-      (x - clamp(x, a, b)) ** 2 + (z - clamp(z, c, d)) ** 2 < 0.185 ** 2,
+      (x - clamp(x, a, b)) ** 2 + (z - clamp(z, c, d)) ** 2 < cameraRadius ** 2,
   )
 }
 // Insets include the camera radius. The two flights have distinct levels
@@ -234,6 +240,13 @@ function pass(level: Level, x: number, z: number): Level | undefined {
   }
   if (front && z < -0.1 && z > -0.3) return 'inner'
   if (back && x > -9.373 && x < -9.2) return 'rear'
+  // The inner columns overlap the top tread. Mirror about the stair centre
+  // so the camera can slide along either round base.
+  if (
+    (x - portico.x) ** 2 + (Math.abs(z - 1) - portico.offset) ** 2 <
+    (portico.baseRadius + cameraRadius) ** 2
+  )
+    return
   if (
     (inside(9.61, 16.66, -2.35, 4.35) ||
       inside(4, 9.62, -0.28, 2.28) ||
@@ -357,6 +370,11 @@ const links = [
     [1.04, 2.27],
     [11.65, -1.68],
     [11.65, 3.6],
+    // Recover the guided route from either side of the stone piers,
+    // including the gap between a pier and the constable in front of it.
+    [10.3, -1.68],
+    [10.3, 3.68],
+    [10.3, 1],
     [16, 1],
     [10, 1],
     [4, 1],
