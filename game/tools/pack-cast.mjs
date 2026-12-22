@@ -51,10 +51,10 @@ for (const id of ['moretti', 'rosie-rigged', 'mark', 'victor', 'stewart']) {
             )
           }
       }
-  if (id === 'moretti') {
-    // tailor replaces both primitives before the first draw, including for
+  if (id !== 'rosie-rigged') {
+    // tailor replaces visible geometry before the first draw, including for
     // the pool players. Keep a valid triangle for GLTFLoader to bind to
-    // each material, the inverse bind matrices and both fallback maps.
+    // each material, the inverse bind matrices and the fallback maps.
     for (const mesh of gltf.meshes) {
       for (const { attributes, indices } of mesh.primitives) {
         for (const idx of [...Object.values(attributes), indices]) {

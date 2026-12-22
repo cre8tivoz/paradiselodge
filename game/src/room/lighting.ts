@@ -287,7 +287,10 @@ void main(){
   float contact=box(q,vec2(.203,.381));
   contact=min(contact,length((q-vec2(.0,.55))*vec2(1.,1.08))-.164);
   contact=min(contact,length((q-vec2(q.x<0. ? -.28:.22,.017))*vec2(1.,.19))-.052);
-  contact=min(contact,box(vec2(abs(q.x)-.099,q.y+.65),vec2(.051,.26)));
+  vec2 heel=p.xz-(q.x<0. ? vec2(.964,2.967):vec2(1.081,2.987));
+  vec2 calf=p.xz-(q.x<0. ? vec2(.937,3.27):vec2(1.10,3.29));
+  contact=min(contact,length(heel*vec2(1.,.72))-.028);
+  contact=min(contact,length(calf*vec2(1.,.32))-.048);
   rgb*=.29+.71*fade(contact,.133);
  }
  if(kind==13.||kind==14.){

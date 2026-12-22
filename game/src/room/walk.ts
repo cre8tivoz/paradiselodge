@@ -86,7 +86,7 @@ export async function walk(
   )
   host.prepend(canvas)
 
-  function draw(dt = 0) {
+  function draw(dt = 0, animate = !!request) {
     if (dead) return
     const zone = location(pose)
     const seat = departing() ? 0 : clamp((pose.x - 15.55) / 1.09, 0, 1)
@@ -101,7 +101,7 @@ export async function walk(
       .map((n) => n.toFixed(3))
       .join(',')
     camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
-    world.update(pose, moved(), dt, departing())
+    world.update(pose, moved(), dt, departing(), animate && !reducedMotion)
     renderer.render(world.scene, camera)
     canvas.dataset.draws = String(renderer.info.render.calls)
     canvas.dataset.triangles = String(renderer.info.render.triangles)
@@ -253,7 +253,7 @@ export async function walk(
       let remaining = 18
       const settle = () => {
         if (stopped || dead || request || document.hidden) return
-        draw(0.08)
+        draw(0.08, remaining > 1)
         if (--remaining) idle = window.setTimeout(settle, 80)
       }
       idle = window.setTimeout(settle, 80)

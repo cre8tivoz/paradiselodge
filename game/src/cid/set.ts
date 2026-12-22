@@ -795,7 +795,7 @@ export async function stationSet(done: Set<Task>) {
       const t = performance.now() * 0.001
       idle(x, z, t)
       look?.(x, 1.57, z, moving ? blink(t) : 0)
-      if (visitor.visible) person(x, z, t)
+      if (visitor.visible) person(x, z, t, moving)
     },
   }
 }

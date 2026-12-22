@@ -9,9 +9,25 @@
 - Keep the existing radio and interview portrait in Chapter Three, the off-camera arrest, the illustrated fallbacks and the epilogue photographs and film.
 - Run `tests/moretti.test.mjs` and `tests/stride.test.mjs` with the suite. For visual checks, walk from the front past each shoulder and behind him. Look for a clear jawline above the collar and a smooth return to neutral.
 
-## Remaining cast
+## Principal cast · face corrections for review
 
-Work through Rosie, Crystal, Mark, Victor Rakov and Ken Stewart in that order. Match each character to their own approved photography and actions. Start with Rosie in both reception and the parlour, checking her glasses, cigarette and gaze as Miller approaches.
+Use the approved Joey branch as the comparison. The original counts below describe the earlier build. The current counts are for the live skinned and batched geometry.
+
+| Character | Triangles | What to check in the game |
+|---|---:|---|
+| Rosie | 53,310 | Approach reception from the side and return in the parlour. Watch the cardigan, glasses, cigarette and eyelids as her gaze settles. |
+| Crystal | 91,472 | Look across both heels from the foot of the bed. Check the piping, calf contact, quilt and the original bedside evidence view. |
+| Mark | 36,652 | Walk around the desk at CID. Check the ponytail, beard, shoulder seams and shirt opening. |
+| Victor Rakov | 35,804 | Check the jacket and chain at the door, then follow his supporting hand, shoes and landing at the low paling. |
+| Ken Stewart | 36,096 | Check the rolled cuffs and collar at the bar, the turn towards the fight and the reach for the lock. |
+
+Rosie retains the original animated rig. Before subdivision, 16 isolated triangles move from the body material back to the face. This gives 920 source triangles and 14,720 after two splits. Coincident vertices share lighting normals across the photographic seam. Subdivision follows the portrait’s separate UV islands and combines influences by joint. The brow, cheeks, nose and mouth have local relief. The knit uses two projections of her side view in bind space. Crystal retains her pose and her original photography. The quilt follows the two heels and calves and the static light bake includes the new shoe seams.
+
+Mark, Rakov and Stewart use the same eye topology as Joey with individual bind shapes and photographic projections. The crown, cheek and jaw sections in `game/src/cid/likeness.ts` drive both the runtime surfaces and the offline atlas projection. When changing those sections, rebake the maps. Check Mark’s swept hair from directly in front, Ken’s outline against the Sterling sheet and Rosie from both sides of reception. The atlas for each character loads with that character. If a map is unavailable the original reconstruction is still available. The three packed rigs and new atlases together weigh 1,370,602 bytes, down from 1,621,612. The larger textures and eyelid shapes still cost GPU memory. A close profile can reveal the low resolution of the original side photographs. Hair and mouths remain largely static.
+
+To reproduce from the repository root with Node 24 and FFmpeg, run `node game/tools/bake-cast.mjs`. Run `node game/tools/pack-cast.mjs` with each of `mark`, `victor` and `stewart` as its argument to repack those rigs. After editing Crystal’s geometry run `node game/tools/bake-crystal.mjs`. The source file named Sterling supplies Stewart. Never rename the character in the story. The generated maps live in the game and have no runtime archive dependency.
+
+Run `npm test` for the mesh, bind, blink, vault and contact checks. The camera comparisons use the running scenes with inspection viewpoints. Those views do not replace the normal investigation or demonstrate hardware frame rates.
 
 ## Original comparison
 

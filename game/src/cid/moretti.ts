@@ -136,8 +136,8 @@ const eyeColumns = 8,
   eyeRows = 3
 const perEye = (eyeColumns + 1) * eyeRows
 const aperture = sections.findIndex(([h]) => h === -4)
-function socket(a: number, i: number) {
-  const p = surface(a, sections[i])
+function socket(a: number, i: number, shape: typeof surface) {
+  const p = shape(a, sections[i])
   const h = sections[i][0]
   if (Math.abs(a) > 0.7 || Math.abs(h) > 8) return p
   const u = ((Math.abs(a) * columns) / (2 * Math.PI) - 8) / 4
@@ -154,12 +154,17 @@ function socket(a: number, i: number) {
   return p
 }
 
-export function portrait({ grid, point }: Parts, eye: number) {
+export function portrait(
+  { grid, point }: Parts,
+  eye: number,
+  shape = surface,
+  earRadius = 77,
+) {
   grid(
     columns,
     sections.length,
     (a, i) => {
-      const { x, y, z, hair, tendon } = socket(a, i)
+      const { x, y, z, hair, tendon } = socket(a, i, shape)
       const h = sections[i][0]
       const blend = smooth((h + 155) / 67)
       const base = 1 - smooth((h + 221) / 76)
@@ -194,7 +199,7 @@ export function portrait({ grid, point }: Parts, eye: number) {
   for (const side of [-1, 1]) {
     grid(eyeColumns, eyeRows, (a, i) => {
       const angle = ((side * 8 + (4 * a) / Math.PI) * 2 * Math.PI) / columns
-      const { x, y, z } = socket(angle, aperture + i)
+      const { x, y, z } = socket(angle, aperture + i, shape)
       point(
         'head',
         [x * 0.001, eye + y * 0.001, z * 0.001],
@@ -217,7 +222,7 @@ export function portrait({ grid, point }: Parts, eye: number) {
       point(
         'head',
         [
-          side * (77 + out + 5 * h + 8 * d) * 0.001,
+          side * (earRadius + out + 5 * h + 8 * d) * 0.001,
           eye + (-23 + 31 * h) * 0.001,
           (14 + 16 * d + 6 * h) * 0.001,
         ],
@@ -418,10 +423,10 @@ export function facePartner(chest: Object3D, head: Object3D, angle: number) {
 
 // Calculate the remaining look after the head and torso have turned.
 // Limit travel and let the eyes settle ahead when Miller steps behind Joey.
-export function focus(root: Object3D) {
+export function focus(root: Object3D, material = 'moretti_face', eye = 1.661) {
   const face = root
     .getObjectsByProperty('isSkinnedMesh', true)
-    .find((m) => m instanceof SkinnedMesh && m.material.name === 'moretti_face')
+    .find((m) => m instanceof SkinnedMesh && m.material.name === material)
   if (!(face instanceof SkinnedMesh) || !face.morphTargetInfluences) return
   const lids = face.morphTargetInfluences
   const { skeleton, geometry } = face
@@ -441,7 +446,7 @@ export function focus(root: Object3D) {
     const scale = smooth((ahead + 0.08) / 0.32) / Math.max(0.22, ahead)
     const clamp = (n: number, max: number) => Math.max(-max, Math.min(max, n))
     const dx = clamp(target.x * scale * 10, 3.8)
-    const dy = clamp((target.y - 1.661) * scale * 8, 1.35)
+    const dy = clamp((target.y - eye) * scale * 8, 1.35)
     for (let j = 0; j < 2 * perEye; j++) {
       const convergence = (j < perEye ? 1 : -1) * Math.min(0.9, scale * 0.34)
       uv.setXY(

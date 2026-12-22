@@ -1,6 +1,7 @@
-import { focus } from '../cid/moretti.ts'
+import { dressRosie, joinFace } from './rosie.ts'
+import { focus, blink, smooth } from '../cid/moretti.ts'
 import { tailor, type Role } from '../cid/cast.ts'
-import type { Texture } from 'three'
+import type { BufferGeometry, Texture } from 'three'
 import {
   AnimationMixer,
   CanvasTexture,
@@ -27,9 +28,17 @@ export async function rig(
 ) {
   const [response, portrait] = await Promise.all([
     fetch('/chapter/' + id + '.bin'),
-    id === 'moretti' && !extra
+    !extra
       ? new TextureLoader()
-          .loadAsync('/chapter/joey.webp')
+          .loadAsync(
+            '/chapter/' +
+              (id === 'moretti'
+                ? 'joey'
+                : id === 'rosie-rigged'
+                  ? 'knit'
+                  : id) +
+              '.webp',
+          )
           .catch(() => undefined)
       : undefined,
   ])
@@ -38,6 +47,15 @@ export async function rig(
     response.body.pipeThrough(new DecompressionStream('gzip')),
   ).arrayBuffer()
   const gltf = await new GLTFLoader().parseAsync(bytes, '')
+  if (id === 'rosie-rigged') {
+    const meshes = gltf.scene.getObjectsByProperty('isMesh', true) as Mesh<
+      BufferGeometry,
+      MeshStandardMaterial
+    >[]
+    const geometry = (name: string) =>
+      meshes.find((m) => m.material.name === name)?.geometry
+    joinFace(geometry('rosie_face'), geometry('rosie_body'))
+  }
   gltf.scene.traverse((m) => {
     if (!(m instanceof Mesh) || !(m.material instanceof MeshStandardMaterial))
       return
@@ -60,6 +78,7 @@ export async function rig(
       m.material.color.setHex(0xcfc1b0)
       m.material.forceSinglePass = true
     }
+    if (id === 'rosie-rigged') dressRosie(m, portrait)
     original.dispose()
   })
   if (id !== 'rosie-rigged') tailor(gltf.scene, extra ?? id, atlas, portrait)
@@ -102,12 +121,21 @@ export async function loadActors(scene: Scene) {
     bone,
     base: bone.quaternion.clone(),
   }))
+  const lids = woman
+    .getObjectsByProperty('isMesh', true)
+    .find((m) => m instanceof Mesh && m.material.name === 'rosie_face') as Mesh
   let gaze = 0
   const gait = morettiGait(man)
   const look = focus(man)
   let clock = 0
   return {
-    update(p: Position, met: boolean, dt: number, departing: boolean) {
+    update(
+      p: Position,
+      met: boolean,
+      dt: number,
+      departing: boolean,
+      animate: boolean,
+    ) {
       clock += dt
       const outdoors = p.level === 'ground' && p.x > 1.94
       const inside = p.level === 'upper' && p.z < 4.95 && p.x < 2.1
@@ -156,17 +184,15 @@ export async function loadActors(scene: Scene) {
         const diff =
           Math.atan2(p.x - woman.position.x, p.z - woman.position.z) -
           woman.rotation.y
-        const target = clamp(
-          Math.atan2(Math.sin(diff), Math.cos(diff)),
-          -1.04,
-          1.04,
-        )
+        const target =
+          1.04 * Math.sin(diff) * smooth((Math.cos(diff) + 0.82) / 0.81)
+        lids.morphTargetInfluences![0] = animate ? blink(clock * 0.83) : 0
         gaze += (target - gaze) * (1 - Math.exp(-dt * 6))
         spine.rotateY(0.23 * gaze)
         spine.rotateX(0.024 + 0.015 * Math.sin(clock * 1.81))
         collar.rotateY(0.18 * gaze)
         head.rotateY(0.39 * gaze + 0.022 * Math.sin(2.6 * clock))
-        head.rotateX(0.07 + 0.038 * Math.cos(clock * 1.93))
+        head.rotateX(-0.016 + 0.023 * Math.cos(clock * 1.93))
       }
     },
     dispose() {
@@ -176,6 +202,7 @@ export async function loadActors(scene: Scene) {
           if (m instanceof Mesh) {
             m.geometry.dispose()
             m.material.map?.dispose()
+            m.material.userData.knit?.dispose()
             m.material.dispose()
             if ('skeleton' in m)
               (m as import('three').SkinnedMesh).skeleton.dispose()
