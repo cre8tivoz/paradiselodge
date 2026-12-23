@@ -25,7 +25,7 @@ try {
       reducedMotion: mobile ? 'reduce' : 'no-preference',
     })
     const requests = []
-    p.setDefaultTimeout(150000)
+    p.setDefaultTimeout(Number(process.env.TEST_TIMEOUT_MS ?? 150000))
     p.on('pageerror', (e) => errors.push(e.message))
     p.on('console', (m) => {
       if (m.type() === 'error' && id !== 'NoGL') {
@@ -67,6 +67,8 @@ try {
         '/chapter/interiors.webp',
         '/chapter/verandah-print.webp',
         '/chapter/weathering.webp',
+        '/chapter/domestic.webp',
+        '/chapter/weave.webp',
       ])
         assert(requests.some((path) => path.endsWith(asset)))
       assert(!requests.some((path) => path.endsWith('/chapter/officers.webp')))
@@ -257,27 +259,30 @@ try {
     const profileYard = id !== 'NoGL' && process.env.PROFILE_YARD
     if (profileYard)
       await p.locator('#walk').evaluate((canvas) => {
-        const times = []
-        const observer = new MutationObserver(() => {
-          if (canvas.dataset.moving === 'true') times.push(performance.now())
-        })
-        observer.observe(canvas, {
-          attributes: true,
-          attributeFilter: ['data-position'],
-        })
-        window.yardTimes = () => {
-          observer.disconnect()
-          const dt = times
-            .slice(1)
-            .map((t, i) => t - times[i])
-            .sort((a, b) => a - b)
-          return {
-            size: [canvas.width, canvas.height],
-            frames: times.length,
-            median: Math.round(dt[Math.floor(dt.length * 0.5)]),
-            p95: Math.round(dt[Math.floor(dt.length * 0.95)]),
+        window.profileWalk = () => {
+          const times = []
+          const observer = new MutationObserver(() => {
+            if (canvas.dataset.moving === 'true') times.push(performance.now())
+          })
+          observer.observe(canvas, {
+            attributes: true,
+            attributeFilter: ['data-position'],
+          })
+          window.yardTimes = () => {
+            observer.disconnect()
+            const dt = times
+              .slice(1)
+              .map((t, i) => t - times[i])
+              .sort((a, b) => a - b)
+            return {
+              size: [canvas.width, canvas.height],
+              frames: times.length,
+              median: Math.round(dt[Math.floor(dt.length * 0.5)]),
+              p95: Math.round(dt[Math.floor(dt.length * 0.95)]),
+            }
           }
         }
+        window.profileWalk()
       })
     await option('clearRoom')
     for (const [name, scene] of [
@@ -342,12 +347,14 @@ try {
     await close()
     await next()
     await settle('Back door')
+    if (profileYard) await p.evaluate(() => window.profileWalk())
     await shot('Back-Door')
     await use()
     await settle('Kitchen')
     await shot('Kitchen')
     await use()
     await settle('Parlour')
+    await shot('Parlour-Entrance')
     await shot('Parlour')
     await use()
     await settle('Rosie Lodge')
@@ -355,6 +362,12 @@ try {
     await rosieCard('Rosie-Parlour')
     await option('go-20')
     await settle('Diary page')
+    if (profileYard)
+      console.log(
+        id,
+        'Guided return to diary (ms)',
+        await p.evaluate(() => window.yardTimes()),
+      )
     await use()
     await p.getByText(/meeting M for lunch/).waitFor()
     await option('file')
