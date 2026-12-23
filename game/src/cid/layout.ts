@@ -4,11 +4,11 @@ export const points: Record<
   Site,
   { target: [number, number, number]; at: Point }
 > = {
-  hatch: { target: [-4.37, 1.27, 0.52], at: { x: -2.92, z: 0.52 } },
+  hatch: { target: [-4.37, 1.435, 0.52], at: { x: -2.92, z: 0.52 } },
   coffee: { target: [-4.31, 1.15, -1.88], at: { x: -3.19, z: -1.87 } },
-  desk: { target: [-0.33, 1.14, -1.96], at: { x: -0.33, z: -0.96 } },
+  desk: { target: [-0.33, 1.018, -1.96], at: { x: -0.33, z: -0.96 } },
   phone: { target: [0.44, 0.86, -1.83], at: { x: 0.58, z: -0.91 } },
-  board: { target: [3.26, 1.56, -3.48], at: { x: 3.26, z: -2.18 } },
+  board: { target: [3.26, 1.65, -3.48], at: { x: 3.26, z: -2.18 } },
   guest: { target: [3.43, 1.37, 2.86], at: { x: 3.41, z: 0.8 } },
   exit: { target: [0.03, 1.45, 3.51], at: { x: 0, z: 2.22 } },
 }

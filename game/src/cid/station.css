@@ -321,3 +321,24 @@
     font-size: 0.75em;
   }
 }
+
+/* Keep the sightline to the intake and local area signs clear. */
+@media (min-aspect-ratio: 4/5) {
+  .cid #loc {
+    position: static;
+    transform: none;
+    max-width: clamp(174px, 26vw, 375px);
+    text-align: left;
+    white-space: normal;
+  }
+  .cid #loc .small::after {
+    display: none;
+  }
+  .cid #loc .small::before {
+    width: 16px;
+  }
+  .cid #current-lead {
+    margin-inline: 0;
+    max-width: 100%;
+  }
+}
