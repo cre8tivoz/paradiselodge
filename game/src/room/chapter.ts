@@ -1,3 +1,4 @@
+import { kitchen, hallway, parlour } from './domestic.ts'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { foyer, staircase, reception } from './interiors.ts'
 import { constable, tapeLift } from './constables.ts'
@@ -24,9 +25,7 @@ const brass: Surface = ['cream', 31, [0.86, 0.56, 0.24]],
   ivory: Surface = ['cream', 17, [0.96, 0.88, 0.75]]
 const plaster: Surface = ['cream', 17, [0.72, 0.64, 0.53], 3, 2],
   enamel: Surface = ['cream', 17, [0.43, 0.54, 0.49]]
-const red: Surface = ['rose', 17, [0.71, 0.51, 0.47], 2, 2],
-  glow: Surface = ['cream', 18, [1.52, 1.12, 0.66]]
-const zinc: Surface = ['marble', 19, [0.59, 0.65, 0.65]]
+const glow: Surface = ['cream', 18, [1.52, 1.12, 0.66]]
 const stone: Surface = ['marble', 20, [0.93, 0.94, 0.97], 2, 1]
 export function lettering() {
   const canvas = document.createElement('canvas')
@@ -84,7 +83,8 @@ function patch(
     uv.setXY(i, u + du * uv.getX(i), 1 - v - dv * (1 - uv.getY(i)))
   return g
 }
-export function buildChapter(kit: Kit, downstairs: (value: boolean) => void) {
+export type Layer = boolean | 'kitchen' | 'parlour'
+export function buildChapter(kit: Kit, downstairs: (value: Layer) => void) {
   const { add, block, pole, round, rod, grid } = kit
   const sign = (
     i: number,
@@ -344,18 +344,10 @@ export function buildChapter(kit: Kit, downstairs: (value: boolean) => void) {
   block(wood, -0.793, 1.59, -0.107, 0.206, 0.13, 0.051)
   sign(2, -0.793, 1.59, -0.134, 0.186, 0.107, pi)
   // Lamp pools in the shader use these same centres.
-  function lamp(x: number, z: number, base = y, pendant = true) {
-    if (pendant) {
-      pole(dark, x, base + 2.974, z, 0.018, 0.762)
-      pole(brass, x, base + 2.601, z, 0.086, 0.125)
-      round(glow, x, base + 2.44, z, 0.179, 0.205, 0.179)
-    } else {
-      pole(wood, x, base + 0.78, z, 0.038, 1.56)
-      pole(wood, x, base + 0.045, z, 0.202, 0.09)
-      pole(glow, x, base + 1.59, z, 0.168, 0.374, 0.334)
-      pole(brass, x, base + 1.394, z, 0.343, 0.018)
-      round(brass, x, base + 1.84, z, 0.05)
-    }
+  function lamp(x: number, z: number, base = y) {
+    pole(dark, x, base + 2.974, z, 0.018, 0.762)
+    pole(brass, x, base + 2.601, z, 0.086, 0.125)
+    round(glow, x, base + 2.44, z, 0.179, 0.205, 0.179)
   }
   lamp(-1.4, -3.8, 0)
   lamp(-2.92, -5.5, 0)
@@ -363,8 +355,6 @@ export function buildChapter(kit: Kit, downstairs: (value: boolean) => void) {
   lamp(0.52, 1)
   lamp(-6.14, 1)
   lamp(0.35, -1.9)
-  lamp(1.49, 4.61, y, false)
-  lamp(-1.54, 4.54, y, false)
   downstairs(true)
   // Reception counter, brass keys, open register, phone and pigeonholes.
   block(wood, 0.42, y + 0.51, -2.04, 2.94, 1.023, 0.69)
@@ -418,54 +408,15 @@ export function buildChapter(kit: Kit, downstairs: (value: boolean) => void) {
   block(dark, 1.018, y + 1.091, -1.976, 0.518, 0.009, 0.339, -0.16)
   block(wood, 1.409, y + 1.54, -3.109, 0.575, 0.181, 0.05)
   sign(3, 1.409, y + 1.54, -3.081, 0.551, 0.162)
-  // Parlour. Facing the door from the kitchen it is on the right.
-  floor(
-    ['rug', 17, [1.1, 0.81, 0.64], 2, 2],
-    -0.025,
-    y + 0.004,
-    3.62,
-    3.1,
-    2.44,
-  )
-  block(red, -1.65, y + 0.25, 3.69, 0.626, 0.51, 2.12)
-  block(red, -1.871, y + 0.699, 3.69, 0.206, 0.81, 2.1)
-  for (const z of [2.71, 4.66])
-    round(red, -1.585, y + 0.538, z, 0.337, 0.224, 0.113)
-  for (const z of [3.18, 3.69, 4.2]) {
-    round(red, -1.542, y + 0.491, z, 0.295, 0.091, 0.311)
-    round(red, -1.769, y + 0.788, z, 0.151, 0.364, 0.302)
-  }
-  for (let i = 0; i < 24; i++)
-    pole(
-      ['rose', 17, [0.54, 0.216, 0.19]],
-      -1.27 + i * 0.094,
-      y + 1.85,
-      4.943 + 0.05 * Math.sin(i * 2),
-      0.077,
-      1.96,
-    )
-  block(wood, -0.57, y + 0.479, 3.782, 1.258, 0.092, 0.698)
-  for (const x of [-1.08, -0.06])
-    for (const z of [3.54, 4.02])
-      pole(wood, x, y + 0.228, z, 0.051, 0.456, 0.029)
-  block(ivory, -0.58, y + 0.555, 3.78, 0.392, 0.051, 0.248, -0.09)
+  hallway(kit)
+  downstairs('parlour')
+  parlour(kit)
   add(
-    new PlaneGeometry(0.398, 0.25).rotateX(-pi / 2),
-    ['diary', 17],
-    -0.58,
-    y + 0.584,
-    3.78,
-    pi - 0.09,
-  )
-  pole(brass, -0.146, y + 0.549, 3.72, 0.107, 0.045)
-  block(wood, 1.664, y + 0.639, 3.047, 0.652, 1.28, 1.05)
-  block(dark, 1.321, y + 0.816, 3.047, 0.061, 0.67, 0.933)
-  add(
-    patch(0.796, 0.549, 0.139, 0.34, 0.108, 0.202),
+    patch(0.699, 0.582, 0.139, 0.34, 0.108, 0.202),
     ['parlour', 17],
-    1.282,
-    y + 0.814,
-    3.06,
+    1.285,
+    y + 0.794,
+    2.968,
     -pi / 2,
   )
   for (const z of [4.22]) {
@@ -479,6 +430,7 @@ export function buildChapter(kit: Kit, downstairs: (value: boolean) => void) {
       -pi / 2,
     )
   }
+  downstairs('kitchen')
   // The open back door rests against the kitchen wall, clear of the passage.
   block(enamel, -6.76, y + 1.18, 0.265, 1.23, 2.36, 0.068)
   for (const h of [0.57, 1.73]) {
@@ -487,36 +439,7 @@ export function buildChapter(kit: Kit, downstairs: (value: boolean) => void) {
   }
   round(brass, -6.248, y + 1.04, 0.395, 0.045)
   sign(7, -7.612, y + 2.58, 1, 0.898, 0.146, -pi / 2)
-  // The kitchen has a clear path down its centre.
-  for (const z of [-0.49, 2.625]) {
-    block(enamel, -5.986, y + 0.434, z, 2.624, 0.876, 0.681)
-    block(ivory, -5.986, y + 0.897, z, 2.681, 0.073, 0.724)
-    for (let i = 0; i < 4; i++) {
-      const x = -6.966 + i * 0.649,
-        s = z < 0 ? 1 : -1
-      block(ivory, x, y + 0.447, z + s * 0.36, 0.616, 0.762, 0.037)
-      block(enamel, x, y + 0.447, z + s * 0.389, 0.56, 0.704, 0.02)
-      round(brass, x + 0.207, y + 0.714, z + s * 0.419, 0.024)
-    }
-    for (let j = 0; j < 4; j++)
-      for (let i = 0; i < 13; i++)
-        block(
-          (i + j) % 2 ? ivory : enamel,
-          -7.19 + i * 0.202,
-          y + 1.042 + j * 0.2,
-          z + (z < 0 ? -0.303 : 0.29),
-          0.197,
-          0.196,
-          0.034,
-        )
-  }
-  block(dark, -6.21, y + 0.946, -0.49, 0.792, 0.031, 0.493)
-  pole(zinc, -6.21, y + 1.117, -0.689, 0.024, 0.38)
-  rod(zinc, [-6.21, y + 1.3, -0.69], [-6.21, y + 1.3, -0.42], 0.023)
-  for (const x of [-6.89, -6.54])
-    for (const z of [2.49, 2.78]) pole(dark, x, y + 0.948, z, 0.134, 0.037)
-  pole(wood, -5.131, y + 1.097, 2.55, 0.092, 0.307)
-  pole(brass, -5.131, y + 1.26, 2.55, 0.092, 0.034)
+  kitchen(kit)
   downstairs(false)
   // Room clues at the French threshold and on the travel pile.
   block(

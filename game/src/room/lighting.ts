@@ -135,6 +135,48 @@ void main(){
      colour+=vec3(.31,.218,.15)*stair*exp(-.23*abs(p.z+3.));
      if(kind>=21.)colour=vec3(1.12,.923,.765)*(.86+.18*surround);
 
+     // A cool shaft through the open yard door crosses the old lino.
+     if(kind==17. && p.x< -4.596 && q.y<3.33 && abs(p.z-1.)<2.07){
+       float entry=sat(1.-abs(p.z-1.16-.31*(p.x+7.35))/.81);
+       float beam=smoothstep(.04,.29,entry)*sat(1.-.29*(p.x+7.35)-.44*q.y);
+       colour*=vec3(.88,.976,1.1);
+       colour+=vec3(.94,.937,.86)*beam;
+       if(q.y<.041)colour*=.41+.59*fade(min(p.z+.085,2.222-p.z),.47);
+       if(q.y>.895&&q.y<1.86&&(p.z<-.1||p.z>2.18)){
+         float wall=max(0.,min(p.z+.764,2.872-p.z));
+         colour*=1.-.53*(1.-fade(min(wall+q.y-.902,1.899-q.y),.296))*(1.-fade(wall,.36));
+         if(q.y<.99 && N.y>.5){
+           float d=min(length(p.xz-vec2(-6.413,2.434))-.135,box(p.xz-vec2(-5.706,2.677),vec2(.231,.18)));
+           d=min(d,length(p.xz-vec2(-4.914,2.603))-.087);
+           colour*=.29+.71*fade(d,.089);
+         }
+       }
+     }
+     if(kind==17. && p.x> -4.4 && p.x< -1.33 && p.z>1.5 && p.z<1.957 && q.y>1.05){
+       float frame=box(vec2(min(abs(p.x+3.305),abs(p.x+2.022)),q.y-1.789),vec2(.504,.395));
+       if(p.z>1.908)colour*=.55+.45*fade(frame,.119);
+     }
+     if(kind==17. && p.x> -2. && p.z>2.13 && q.y<3.3){
+       float gap=abs(p.x+.12);
+       float behind=1.-smoothstep(.0,.62,abs(p.z-4.84));
+       colour*=vec3(.871,.866,.923);
+       colour+=vec3(.77,.756,.712)*behind/(1.+19.*gap);
+       if(p.z>4.71&&abs(p.x+.121)<1.226){
+         float ridge=1.-smoothstep(4.788,4.903,p.z);
+         colour*=.62+.61*ridge;
+       }
+       if(q.y<.04){
+         float base=min(box(p.xz-vec2(-1.605,3.425),vec2(.33,.874)),box(p.xz-vec2(1.68,3.05),vec2(.35,.531)));
+         colour*=.35+.65*fade(base,.38);
+       }
+       if(p.z>3.43&&p.z<4.135&&p.x> -1.22&&p.x<.07&&q.y>.51&&q.y<.621){
+          vec2 v=p.xz-vec2(-.58,3.78);
+          vec2 d=mat2(.996,-.09,.09,.996)*v;
+          float contact=min(box(d,vec2(.22,.145)),length(p.xz-vec2(-.16,3.734))-.09);
+          if(q.y<.53)colour*=.26+.74*fade(contact,.058);
+          if(q.y>.569)colour*=1.23*(.72+.28*fade(abs(d.x),.044));
+       }
+     }
      // Reflected tungsten light dies quickly in the dark timber pigeonholes.
      if(kind==17. && p.x> -1.12 && p.x<1.98 && p.z<.26 && q.y<3.34){
        vec3 desk=p-vec3(1.562,-2.052,-2.074);
@@ -194,6 +236,20 @@ void main(){
         c+=vec3(.32,.273,.238)*pow(sat(dot(R,normalize(vec3(.68,.54,.49)))),7.)+.029;
      }
 
+   }else if(kind==38.){
+     float pleat=.88+.12*cos(vUv.x*251.327);
+     c=albedo*pleat*(.82+.36*sin(vUv.y*3.14159));
+   }else if(kind==37.){
+     vec2 stripe=abs(fract(vUv*vec2(7.,8.))-.5);
+     float thread=1.-smoothstep(.036,.091,min(stripe.x,stripe.y));
+     c=albedo*mix(vec3(.92,.793,.615),vec3(.43,.174,.11),thread);
+     c*=.78+.24*sin(vUv.x*25.);
+   }else if(kind==36.){
+     // Brushed steel picks up a bright strip of the open back door.
+     float strip=pow(sat(1.-abs(R.y-.23)),9.);
+     float edge=pow(1.-sat(dot(V,N)),3.);
+     c=vec3(.196,.181,.147)+vec3(.56,.57,.55)*(.5*strip+.56*edge+.18*N.y+.21*tex.r);
+     if(q.y<.92)c*=.43;
    }else if(kind==31.){
      float glint=pow(sat(dot(R,normalize(vec3(.49,.8,.31)))),19.);
      float edge=pow(1.-sat(dot(N,V)),3.);

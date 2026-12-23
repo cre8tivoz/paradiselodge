@@ -1,6 +1,6 @@
 import { swatch } from './interiors.ts'
 import { sedan } from './car.ts'
-import { buildChapter, cast, lettering } from './chapter.ts'
+import { buildChapter, cast, lettering, type Layer } from './chapter.ts'
 import type { Position } from './layout.ts'
 import { verandah } from './verandah.ts'
 import { placeCrystal, compressQuilt } from './crystal.ts'
@@ -49,7 +49,8 @@ const files = {
   cream: '/room/render-cream.jpg',
   timber: '/room/timber-dark.jpg',
   rose: '/room/bedspread-rose.jpg',
-  rug: '/room/carpet-brown.jpg',
+  rug: '/chapter/weave.webp',
+  domestic: '/chapter/domestic.webp',
   magazine: '/room/magazines.jpg',
   street: '/room/grey-street.webp',
   outside: '/chapter/verandah-print.webp',
@@ -106,10 +107,10 @@ export async function createSet(renderer: WebGLRenderer) {
   ])
   // Keep the ground-floor fittings out of the bedroom draw list. They are
   // fully occluded by the landing slab and the stairwell walls.
-  let downstairs = false
+  let downstairs: Layer = false
   const batches = new Map<
     string,
-    { surface: Surface; parts: BufferGeometry[]; downstairs: boolean }
+    { surface: Surface; parts: BufferGeometry[]; downstairs: Layer }
   >()
   function add(
     g: BufferGeometry,
@@ -129,7 +130,7 @@ export async function createSet(renderer: WebGLRenderer) {
       colors.push(...tint)
     }
     g.setAttribute('tone', new Float32BufferAttribute(colors, 3))
-    const id = key + kind + (downstairs ? '/ground' : '')
+    const id = key + kind + (downstairs ? '/' + downstairs : '')
     if (!batches.has(id))
       batches.set(id, { surface: [key, kind], parts: [], downstairs })
     batches.get(id)?.parts.push(g)
@@ -742,7 +743,7 @@ export async function createSet(renderer: WebGLRenderer) {
   const wind = { value: 0 }
   const nonCasters: Mesh[] = []
   const interior: Mesh[] = []
-  const fittings: Mesh[] = []
+  const fittings = new Map<Mesh, Layer>()
   const areas = new Map<Mesh, number>()
   for (const {
     surface: [key, kind],
@@ -775,7 +776,7 @@ export async function createSet(renderer: WebGLRenderer) {
     if (kind === 23) batch.userData.hammer = true
     if (kind === 13 || kind === 14) batch.userData.crystal = true
     scene.add(batch)
-    if (groundOnly) fittings.push(batch)
+    if (groundOnly) fittings.set(batch, groundOnly)
     else areas.set(batch, kind)
     if (kind < 10 || kind === 11 || kind === 13 || kind === 14)
       interior.push(batch)
@@ -822,10 +823,17 @@ export async function createSet(renderer: WebGLRenderer) {
             yard ||
             (upper && (p.z > 5.1 || p.x > 1.95)) ||
             (kind === 26 && p.level === 'ground')
-        if (kind === 15 || kind === 10 || kind === 16) mesh.visible = !front
+        if (kind === 15) mesh.visible = upper || yard
+        if (kind === 10 || kind === 16) mesh.visible = !front
       }
-      for (const mesh of fittings)
+      // Batch the furnishings by room so the other room's fittings can be
+      // frustum-culled and hidden behind the intervening walls.
+      for (const [mesh, room] of fittings) {
         mesh.visible = p.level === 'ground' || p.level === 'inner' || yard
+        if (room === 'parlour' && (p.x < -4.56 || front)) mesh.visible = false
+        if (room === 'kitchen' && (p.z > 2.3 || p.z < -0.44 || front) && !yard)
+          mesh.visible = false
+      }
       if (animate && (upper || front || yard)) wind.value += dt
       vehicle.show(front)
       actors.update(p, met, dt, departing, animate)
