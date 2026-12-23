@@ -65,6 +65,8 @@ try {
         '/chapter/constables.webp',
         '/chapter/hedge.webp',
         '/chapter/interiors.webp',
+        '/chapter/verandah-print.webp',
+        '/chapter/weathering.webp',
       ])
         assert(requests.some((path) => path.endsWith(asset)))
       assert(!requests.some((path) => path.endsWith('/chapter/officers.webp')))
@@ -252,6 +254,31 @@ try {
     await settle('Shared verandah')
     await use()
     await p.getByText(/7 of 7 filed/).waitFor()
+    const profileYard = id !== 'NoGL' && process.env.PROFILE_YARD
+    if (profileYard)
+      await p.locator('#walk').evaluate((canvas) => {
+        const times = []
+        const observer = new MutationObserver(() => {
+          if (canvas.dataset.moving === 'true') times.push(performance.now())
+        })
+        observer.observe(canvas, {
+          attributes: true,
+          attributeFilter: ['data-position'],
+        })
+        window.yardTimes = () => {
+          observer.disconnect()
+          const dt = times
+            .slice(1)
+            .map((t, i) => t - times[i])
+            .sort((a, b) => a - b)
+          return {
+            size: [canvas.width, canvas.height],
+            frames: times.length,
+            median: Math.round(dt[Math.floor(dt.length * 0.5)]),
+            p95: Math.round(dt[Math.floor(dt.length * 0.95)]),
+          }
+        }
+      })
     await option('clearRoom')
     for (const [name, scene] of [
       ['Verandah corner', 'Verandah'],
@@ -261,6 +288,14 @@ try {
       if (scene !== 'Verandah') await use()
       await settle(name)
       await shot(scene)
+      if (scene === 'Descent' && id !== 'NoGL') {
+        const aim = await p.locator('#aim').boundingBox()
+        const caption = await label.boundingBox()
+        assert(
+          aim && caption && aim.y + aim.height < caption.y,
+          'stair marker covers the action label',
+        )
+      }
       if (id !== 'NoGL') {
         const start = await position()
         await click('#aim')
@@ -269,6 +304,12 @@ try {
     }
     await use()
     await settle('Shed and chook run')
+    if (profileYard)
+      console.log(
+        id,
+        'Guided walk to yard (ms)',
+        await p.evaluate(() => window.yardTimes()),
+      )
     await shot('Chook-Run')
     await use()
     await settle('Hammer')
@@ -291,6 +332,7 @@ try {
     await close()
     await next()
     await settle('Lane gate')
+    await shot('Lane-Gate')
     await use()
     await option('talk')
 

@@ -52,7 +52,8 @@ const files = {
   rug: '/room/carpet-brown.jpg',
   magazine: '/room/magazines.jpg',
   street: '/room/grey-street.webp',
-  outside: '/room/1a-verandah.png',
+  outside: '/chapter/verandah-print.webp',
+  weathering: '/chapter/weathering.webp',
 }
 type Sheet = keyof typeof files
 type Tint = [number, number, number]
@@ -751,7 +752,12 @@ export async function createSet(renderer: WebGLRenderer) {
     const geo = mergeGeometries(parts)
     for (const part of parts) part.dispose()
     const mat = new ShaderMaterial({
-      defines: kind === 29 ? { HEDGE: 1 } : kind === 9 ? { CURTAIN: 1 } : {},
+      defines:
+        kind === 29 || kind === 35
+          ? { HEDGE: 1 }
+          : kind === 9
+            ? { CURTAIN: 1 }
+            : {},
       uniforms: {
         wind,
         ...(kind === 15 ? outside : uniforms),
@@ -805,7 +811,7 @@ export async function createSet(renderer: WebGLRenderer) {
         front = p.level === 'ground' && p.x > 1.94
       const yard = p.level === 'rear' || (p.level === 'ground' && p.x < -4.4)
       for (const [mesh, kind] of areas) {
-        if (kind >= 31) continue
+        if (kind >= 31 && kind <= 33) continue
         if (kind === 29 || kind === 30) {
           mesh.visible = front
           continue
@@ -820,7 +826,7 @@ export async function createSet(renderer: WebGLRenderer) {
       }
       for (const mesh of fittings)
         mesh.visible = p.level === 'ground' || p.level === 'inner' || yard
-      if (animate && (upper || front)) wind.value += dt
+      if (animate && (upper || front || yard)) wind.value += dt
       vehicle.show(front)
       actors.update(p, met, dt, departing, animate)
       officers.update(p, front, departing, dt, animate)

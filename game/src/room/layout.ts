@@ -52,7 +52,8 @@ export const targets = [
   [0.46, -2.32, -2.62],
   [-2.91, -1.36, -1.22],
   [-1.38, 1.32, -0.01],
-  [-6.3, -1.11, 5.99],
+  // At handrail height the marker clears the touch caption in both orientations.
+  [-6.3, -0.48, 5.99],
   [-11.82, -3.02, 2.08],
   [-7.35, -2.14, 1],
   [-4.57, -2.19, 1],

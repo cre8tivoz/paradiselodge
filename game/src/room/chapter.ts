@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { foyer, staircase, reception } from './interiors.ts'
 import { constable, tapeLift } from './constables.ts'
 import { frontage } from './frontage.ts'
@@ -25,8 +26,7 @@ const plaster: Surface = ['cream', 17, [0.72, 0.64, 0.53], 3, 2],
   enamel: Surface = ['cream', 17, [0.43, 0.54, 0.49]]
 const red: Surface = ['rose', 17, [0.71, 0.51, 0.47], 2, 2],
   glow: Surface = ['cream', 18, [1.52, 1.12, 0.66]]
-const zinc: Surface = ['marble', 19, [0.59, 0.65, 0.65]],
-  paling: Surface = ['timber', 19, [1.57, 1.47, 1.26]]
+const zinc: Surface = ['marble', 19, [0.59, 0.65, 0.65]]
 const stone: Surface = ['marble', 20, [0.93, 0.94, 0.97], 2, 1]
 export function lettering() {
   const canvas = document.createElement('canvas')
@@ -540,68 +540,43 @@ export function buildChapter(kit: Kit, downstairs: (value: boolean) => void) {
       0.0019,
       0.058 - j * 0.004,
     )
-  // Timber shed, corrugated roof, rusted hasp and the adjoining chook run.
-  const rust: Surface = ['timber', 19, [1.49, 0.81, 0.49]]
-  block(zinc, -12.78, y + 1.123, -0.454, 2.86, 2.25, 4.791)
-  for (let i = 0; i < 47; i++)
-    pole(zinc, -14.184 + i * 0.061, y + 1.119, 1.947, 0.022, 2.23)
-  for (let i = 0; i < 77; i++)
-    pole(zinc, -11.337, y + 1.119, -2.811 + i * 0.061, 0.022, 2.23)
-  block(rust, -13.06, y + 1.014, 1.984, 1.02, 2.02, 0.066)
-  for (const x of [-13.61, -12.52])
-    block(paling, x, y + 1.08, 2.038, 0.073, 2.131, 0.093)
-  for (const h of [0.168, 1.82])
-    block(paling, -13.05, y + h, 2.039, 1.039, 0.103, 0.079)
-  rod(paling, [-13.52, y + 0.19, 2.056], [-12.55, y + 1.78, 2.056], 0.043)
-  block(zinc, -12.626, y + 0.948, 2.106, 0.26, 0.048, 0.03)
-  block(zinc, -12.78, y + 2.287, -0.455, 3.14, 0.094, 5.03)
-  for (const x of [-11.309, -9.756])
-    for (const z of [-1.42, 2.228])
-      block(paling, x, y + 0.685, z, 0.091, 1.385, 0.091)
-  for (const h of [0.074, 0.647, 1.343])
-    block(paling, -10.525, y + h, 2.229, 1.642, 0.087, 0.087)
-  for (let i = 0; i < 19; i++)
-    block(zinc, -11.29 + i * 0.085, y + 0.696, 2.227, 0.006, 1.306, 0.006)
-  for (let i = 0; i < 15; i++)
-    block(zinc, -10.532, y + 0.126 + i * 0.084, 2.226, 1.531, 0.006, 0.006)
-  for (let i = 0; i < 17; i++)
-    block(rust, -10.525, y + 1.43, -1.525 + i * 0.244, 1.911, 0.068, 0.227)
-  for (let i = 0; i < 11; i++)
-    block(paling, -9.76, y + 0.664, -1.283 + i * 0.327, 0.079, 1.287, 0.285)
-  for (let i = 0; i < 72; i++)
-    block(
-      paling,
-      -15.355 + i * 0.111,
-      y + 0.959,
-      -3.03,
-      0.107,
-      1.945 + 0.063 * Math.sin(i),
-      0.075,
-    )
   // A bricklayer's hammer, head at the top, leaning against the sheet metal.
-  const steel: Surface = ['marble', 23, [0.38, 0.37, 0.35]],
+  const steel: Surface = ['marble', 23, [0.45, 0.46, 0.47]],
     stain: Surface = ['timber', 23, [0.87, 0.19, 0.1]]
   rod(
-    ['timber', 23, [2.23, 1.54, 0.862]],
-    [-11.71, y + 0.032, 2.263],
+    ['timber', 23, [1.94, 1.65, 1.01]],
+    [-11.71, y + 0.011, 2.263],
     [-11.84, y + 0.512, 2.03],
     0.026,
   )
-  block(steel, -11.865, y + 0.49, 2.048, 0.238, 0.073, 0.071)
-  block(steel, -11.746, y + 0.49, 2.048, 0.054, 0.089, 0.084)
   add(
-    new BoxGeometry(0.123, 0.04, 0.06).rotateZ(0.346),
+    new RoundedBoxGeometry(0.211, 0.073, 0.071, 1, 0.008),
     steel,
-    -12.028,
-    y + 0.466,
+    -11.866,
+    y + 0.49,
     2.048,
   )
+  add(
+    new RoundedBoxGeometry(0.054, 0.089, 0.084, 1, 0.006),
+    steel,
+    -11.746,
+    y + 0.49,
+    2.048,
+  )
+  const chisel = new RoundedBoxGeometry(0.141, 0.067, 0.065, 1, 0.006)
+  const points = chisel.attributes.position
+  for (let i = 0; i < points.count; i++) {
+    const t = 0.5 - points.getX(i) / 0.141
+    points.setY(i, points.getY(i) * (1 - 0.91 * t) - 0.052 * t * t)
+  }
+  chisel.computeVertexNormals()
+  add(chisel, steel, -12.023, y + 0.489, 2.048)
   for (let j = 0; j < 7; j++)
     round(
       stain,
       -11.733 - j * 0.012,
       y + 0.504 - 0.013 * Math.sin(4 * j),
-      2.092,
+      j < 4 ? 2.09 : 2.084,
       0.009,
       0.011,
       0.003,
