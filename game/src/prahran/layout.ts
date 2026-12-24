@@ -40,3 +40,13 @@ export function phase(p: Point) {
         ? 'yard'
         : 'fence'
 }
+
+// The low panel faces north in the set. Right is positive X (negative yaw).
+export const laneView = { yaw: 0.34, pitch: -0.04 }
+export const custodyView = { yaw: -0.865, pitch: -0.51 }
+export function inSight(yaw: number, pitch: number, aspect: number) {
+  return (
+    Math.abs(yaw - custodyView.yaw) < (aspect < 0.8 ? 0.15 : 0.32) &&
+    Math.abs(pitch - custodyView.pitch) < 0.205
+  )
+}

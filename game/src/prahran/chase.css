@@ -52,3 +52,100 @@
 .empty-lane:has(#modal:not([hidden])) #game > :not(#stage) {
   visibility: hidden;
 }
+
+.prahran.survey:has(#modal:not([hidden])) #game > :not(#stage) {
+  visibility: hidden;
+}
+.prahran.survey #modal.custody-call {
+  backdrop-filter: none;
+  background: linear-gradient(
+    0deg,
+    #0e0804 0%,
+    #140c07e0 21%,
+    #0e08043b 53%,
+    transparent 84%
+  );
+}
+@media (max-aspect-ratio: 1/1) {
+  .prahran.static-cid.survey #room {
+    object-fit: contain;
+  }
+}
+.prahran.survey #modal.custody-call .interview {
+  margin-bottom: max(1vh, env(safe-area-inset-bottom));
+}
+.prahran.survey #focusbar {
+  bottom: max(4vh, env(safe-area-inset-bottom));
+}
+@media (max-width: 540px) {
+  .prahran.survey #focusbar {
+    bottom: calc(5vh + 105px);
+  }
+}
+
+#lane-radio {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94%;
+  text-align: center;
+  top: 19%;
+  font: clamp(20px, 2.1vw, 32px)/1.2 Book;
+  pointer-events: none;
+  text-shadow:
+    0 1px 5px #100700,
+    0 0 18px #050201;
+  background: radial-gradient(ellipse, #120802bb 15%, transparent 72%);
+  padding: 1em 0.85em;
+}
+#lane-radio span {
+  display: block;
+  margin-bottom: 0.45em;
+}
+.prahran.survey #modal.custody-call .interview {
+  cursor: pointer;
+}
+.prahran.survey #modal.custody-call .interview:before {
+  height: clamp(65px, 10vh, 110px);
+  margin-bottom: 0.55em;
+}
+.prahran.joey-close :is(#loc, #tips, #touchtools, #aside, #focusname),
+.prahran.joey-close.push-in #focusbar,
+.prahran.joey-close:has(#modal:not([hidden])) #game > :not(#stage) {
+  visibility: hidden;
+}
+.prahran.joey-close #top {
+  justify-content: flex-end;
+}
+.prahran.found-joey #focusbar,
+.prahran.found-joey :is(#tapactions, #tips) {
+  visibility: hidden;
+}
+.prahran.joey-close #focusbar {
+  bottom: max(3.5vh, env(safe-area-inset-bottom));
+}
+.prahran.joey-close #touchwords {
+  margin: auto;
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #lane-radio {
+    top: 15%;
+    font-size: 19px;
+  }
+  .prahran.survey #modal.custody-call .interview {
+    width: min(92%, 650px);
+    display: grid;
+    grid-template-columns: 78px 1fr;
+    column-gap: 12px;
+    align-items: center;
+    margin-bottom: 0;
+  }
+  .prahran.survey #modal.custody-call .interview:before {
+    grid-row: span 3;
+    margin: 0;
+  }
+  .prahran.survey #modal.custody-call .interview p {
+    margin: 0.3em auto;
+  }
+}

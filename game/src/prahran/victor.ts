@@ -1,4 +1,14 @@
-import { CatmullRomCurve3, Mesh, Vector3, Quaternion, type Scene } from 'three'
+import { custody } from './custody.ts'
+import {
+  CustomBlending,
+  ZeroFactor,
+  OneMinusSrcAlphaFactor,
+  CatmullRomCurve3,
+  Mesh,
+  Vector3,
+  Quaternion,
+  type Scene,
+} from 'three'
 import { reachArm } from '../room/reach.ts'
 import { blink, focus, smooth } from '../cid/moretti.ts'
 import { contact, rig } from '../room/actors.ts'
@@ -18,17 +28,59 @@ const path = new CatmullRomCurve3(
 )
 const length = path.getLength()
 export async function runner(scene: Scene) {
-  const actor = (await rig('victor')).scene
-  const shadow = contact(1.1, 1.28)
-  actor.traverse((obj) => {
-    if (obj instanceof Mesh) obj.receiveShadow = true
+  const [{ scene: actor }, { scene: joey }] = await Promise.all([
+    rig('victor'),
+    rig('moretti'),
+  ])
+  const pair = custody(actor, joey)
+  // Static sunlight is baked before the men arrive. Pool the contact
+  // shade under each leg, torso and supporting knee in the lane.
+  const shade = [
+    [0.57, -18.3, 2.92, 1.04, -0.27],
+    [0.98, -18.18, 1.65, 1.04, -0.27],
+    [-0.11, -18.6, 1.56, 0.43, -0.23],
+    [-0.09, -18.25, 1.66, 0.48, -0.05],
+    [-0.23, -18.84, 0.53, 0.31, -0.25],
+    [-0.388, -18.29, 0.53, 0.31, -0.11],
+    [0.91, -18.88, 1.64, 1.21, 0],
+    [0.33, -18.85, 0.55, 0.67, 0],
+    [1.205, -18.145, 0.53, 0.49, 0],
+    [0.974, -17.78, 0.82, 0.5, -0.26],
+    [0.34, -18.39, 2.44, 1.68, -0.29],
+  ].map(([x, z, w, h, r]) => {
+    const g = contact(w, h)
+    g.position.set(x, -0.033, z)
+    g.rotation.y = r
+    g.material.blending = CustomBlending
+    g.material.blendSrc = ZeroFactor
+    g.material.blendDst = OneMinusSrcAlphaFactor
+    return g
   })
+  scene.add(joey, ...shade)
+  const shadow = contact(1.1, 1.28)
+  for (const rigged of [actor, joey])
+    rigged.traverse((obj) => {
+      if (obj instanceof Mesh) obj.receiveShadow = true
+    })
   scene.add(actor, shadow)
-  return chasePose(
+  const run = chasePose(
     actor,
     shadow,
     matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
+  return {
+    hold: pair.hold,
+    victor(m: number, pace: number, dt: number) {
+      const p = run(m, pace, dt)
+      pair.land(m)
+      shadow.visible = m < 23.9
+      for (const contact of shade) {
+        contact.visible = m > 23
+        contact.material.opacity = 0.76 * smooth((m - 23) / 2)
+      }
+      return p
+    },
+  }
 }
 export function chasePose(
   actor: import('three').Object3D,
@@ -83,10 +135,10 @@ export function chasePose(
         (0.029 - 0.045 * Math.cos(2 * a)) * swing,
       p.z,
     )
-    // Drop out of view immediately behind the low section, on landing.
-    actor.visible = shadow.visible = p.z > -18.54
+    shadow.visible = p.z > -18.54
     shadow.position.set(p.x, 0.016, p.z)
     shadow.material.opacity = 0.92 - vault * 0.87
+    hips.rotation.x = 0
     hips.rotation.y = -0.14 * Math.cos(a) * swing + 0.32 * vault
     hips.rotation.z = 0.115 * vault
     chest.rotation.set(
@@ -120,6 +172,7 @@ export function chasePose(
         0.64 * tuck +
         land * (i ? 0.45 : 0.73)
       knee.rotation.x = -flex
+      foot.rotation.z = 0
       foot.rotation.x =
         (0.52 * flex - 0.3 * leg.rotation.x) * (1 - land) +
         land * (flex - leg.rotation.x)
