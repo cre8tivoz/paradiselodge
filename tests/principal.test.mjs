@@ -16,6 +16,14 @@ import {
 } from 'three'
 import { tailor, stance } from '../game/src/cid/cast.ts'
 import { chasePose } from '../game/src/prahran/victor.ts'
+import { custody } from '../game/src/prahran/custody.ts'
+import {
+  custodyView,
+  laneView,
+  gate,
+  inSight,
+} from '../game/src/prahran/layout.ts'
+import { PerspectiveCamera } from 'three'
 import { placeCrystal, compressQuilt } from '../game/src/room/crystal.ts'
 const dir = 'game/public/chapter/'
 // Compose actual bind transforms. A list of joint names alone cannot catch
@@ -379,5 +387,73 @@ test('Principal rigs and likenesses retain the approved c2c29fb assets', () => {
       sum,
       path,
     )
+  }
+})
+
+test('Joey holds the same runner down to Miller’s right and looks up without releasing him', () => {
+  const rakov = actor('victor')
+  const joey = actor('moretti')
+  const pose = chasePose(rakov, new Mesh(undefined, new MeshBasicMaterial()))
+  const pair = custody(rakov, joey)
+  const at = (actor, bone) =>
+    actor.getObjectByName(bone).getWorldPosition(new Vector3())
+  pair.land(21)
+  assert(!joey.visible)
+  for (const m of [22.7, 23, 24, 24.5, 25]) {
+    pose(m, 1, 0.08)
+    pair.land(m)
+  }
+  assert(joey.visible)
+  const eye = new Vector3(gate.x, 1.76, -16.842)
+  const head = joey.getObjectByName('head')
+  const gaze = () =>
+    -head
+      .getWorldDirection(new Vector3())
+      .dot(eye.clone().sub(at(joey, 'head')).normalize())
+  const down = gaze()
+  for (const t of [0, 0.4, 0.7, 1, 2.6]) {
+    pair.hold(t / 0.65, t)
+    assert(at(joey, 'hand_r').distanceTo(at(rakov, 'hand_l')) < 0.09)
+  }
+  assert(gaze() > 0.9 && gaze() > down + 0.3)
+  assert(at(joey, 'leg_l_1').y < 0.09)
+  for (const man of [joey, rakov]) {
+    man.updateMatrixWorld(true)
+    const foot = { foot_l: Infinity, foot_r: Infinity }
+    const v = new Vector3()
+    man.traverse((mesh) => {
+      if (!mesh.isSkinnedMesh) return
+      const ids = mesh.geometry.attributes.skinIndex
+      for (let i = 0; i < ids.count; i++) {
+        const name = mesh.skeleton.bones[ids.getX(i)].name
+        if (!(name in foot)) continue
+        mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld)
+        foot[name] = Math.min(foot[name], v.y)
+      }
+    })
+    for (const y of Object.values(foot)) assert(Math.abs(y + 0.04) < 0.03)
+  }
+  for (const aspect of [390 / 844, 1024 / 768, 1200 / 675, 844 / 390]) {
+    const cam = new PerspectiveCamera(
+      aspect < 0.8 ? 67 : aspect > 2 ? 52 : 58,
+      aspect,
+      0.035,
+      50,
+    )
+    cam.position.copy(eye)
+    for (const view of [laneView, custodyView]) {
+      cam.rotation.set(view.pitch, view.yaw, 0, 'YXZ')
+      cam.updateMatrixWorld()
+      const found = view === custodyView
+      assert.equal(inSight(view.yaw, view.pitch, aspect), found)
+      for (const joint of [
+        at(joey, 'head'),
+        at(rakov, 'head'),
+        at(joey, 'hand_r'),
+      ]) {
+        const { x, y, z } = joint.project(cam)
+        assert.equal(Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < 1, found)
+      }
+    }
   }
 })

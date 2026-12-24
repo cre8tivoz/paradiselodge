@@ -48,35 +48,50 @@ const captions: Record<string, string> = {
   yard: 'The back yard',
   fence: 'The back fence',
   lane: 'He’s gone.',
+  search: 'Look down and right',
+  custody: 'Moretti’s got him.',
 }
 function focus(where: string, moving: boolean) {
   stage = where
+  const looking = where === 'search' || where === 'custody'
   const key = where + moving
   if (el('focusbar').dataset.actionKey === key) return
   el('focusbar').dataset.actionKey = key
   el('loc').querySelector('h2')!.textContent =
     where === 'street'
       ? '14 Regent St'
-      : where === 'lane'
+      : where === 'lane' || looking
         ? 'Rear lane'
         : 'Rakov’s place'
   el('focusname').textContent = captions[where]
   const action = moving
     ? 'Stop'
-    : where === 'street'
-      ? 'Approach'
-      : where === 'fence'
+    : where === 'custody'
+      ? 'Answer'
+      : where === 'search'
         ? 'Look'
-        : 'Follow'
+        : where === 'street'
+          ? 'Approach'
+          : where === 'fence'
+            ? 'Look'
+            : 'Follow'
   el('touchwords').textContent = moving ? 'Stop ›' : action + ' ›'
   el('touchverb').textContent = el('verb').textContent = action
   el('glass').setAttribute('href', moving ? '#cross' : '#right')
+  document.body.classList.toggle('survey', looking)
+  if (looking)
+    el('tips').innerHTML = !live
+      ? 'F · Continue'
+      : '<kbd>← ↑ ↓ →</kbd> Look <span>· Drag to look</span>'
   document.body.classList.toggle('empty-lane', where === 'lane')
 }
 function still(where: string) {
   const image = el('room') as HTMLImageElement
-  image.src = '/prahran/' + where + '.webp'
-  image.alt = captions[where]
+  image.src = '/prahran/' + (where === 'search' ? 'lane' : where) + '.webp'
+  image.alt =
+    where === 'custody'
+      ? 'Joey Moretti kneels beside Rakov, holding him on the ground in the lane.'
+      : captions[where]
   focus(where, false)
   if (where === 'lane') arrived()
 }
@@ -88,7 +103,9 @@ function fallback() {
 }
 function follow() {
   if (waiting || !modal.hidden) return
+  if (stage === 'custody') return acknowledge()
   if (live) live.follow()
+  else if (stage === 'search') still('custody')
   else still(stops[stops.indexOf(stage) + 1])
 }
 function arrived() {
@@ -186,11 +203,11 @@ function casefile() {
         : '') +
       entry(
         '14 Regent Street',
-        atCID
+        atCID || stage === 'custody' || live?.seen()
           ? 'Moretti caught Rakov on the other side of the fence.'
           : stage === 'street'
             ? 'Victor Rakov. His prints are on the hammer. I want a word with him.'
-            : waiting
+            : waiting || stage === 'search'
               ? 'Lost him over the back fence.'
               : 'Rakov took one look at me and bolted. He went round the back.',
       ) +
@@ -250,6 +267,14 @@ function endChapter() {
       '</div>',
   )
 }
+function acknowledge() {
+  say(
+    'Constable Joey Moretti  ·  Radio',
+    'Other side of the fence, sir. Came straight over and landed at my feet. I’ve got him.',
+    btn(1, 'Nice work, Joey. Bring him in.', 'finish'),
+    'custody-call',
+  )
+}
 const actions: Record<string, () => void> = {
   start,
   dismiss,
@@ -261,19 +286,20 @@ const actions: Record<string, () => void> = {
       'Paused',
       atCID
         ? 'Choose a question or a photo by number or touch. Tap the top print or press F to turn it over. N opens the case file.'
-        : live
-          ? 'Follow Rakov round the back. Use WASD or the stick to move. Drag or use the arrows to look. F follows or stops. Take your time.'
-          : 'Use Follow or F to go round the back.',
+        : stage === 'search' || stage === 'custody'
+          ? 'Look down and right with the arrows or by dragging. Use Look for a guided turn, then Answer Joey.'
+          : live
+            ? 'Follow Rakov round the back. Use WASD or the stick to move. Drag or use the arrows to look. F follows or stops. Take your time.'
+            : 'Use Follow or F to go round the back.',
       btn(1, 'Resume', 'dismiss') +
         btn(2, 'Case file', 'casefile') +
         btn(3, 'Return to title', 'title'),
     ),
-  caught: () =>
-    say(
-      'Constable Joey Moretti  ·  Radio',
-      'Other side of the fence, sir. Came straight over and landed at my feet. I’ve got him.',
-      btn(1, 'Nice work, Joey. Bring him in.', 'finish'),
-    ),
+  caught: () => {
+    dismiss()
+    if (live) live.search()
+    else still('search')
+  },
   finish,
   mahoneys: () => location.assign('?chapter=4'),
   title: () => location.assign(location.pathname),
@@ -333,7 +359,7 @@ window.addEventListener('keydown', (e) => {
     Escape: 'pauseGame',
   }
 
-  if (key[e.code]) {
+  if (key[e.code] && !e.repeat) {
     e.preventDefault()
     if (!e.repeat) actions[key[e.code]]()
   }

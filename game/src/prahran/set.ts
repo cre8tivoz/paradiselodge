@@ -1,3 +1,4 @@
+import { weathered } from '../room/outbuildings.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { sedan } from '../room/car.ts'
@@ -7,29 +8,32 @@ const pi = Math.PI
 export async function buildStreet() {
   const scene = new T.Scene(),
     loader = new T.TextureLoader()
-  const [house, lane, street, stone, ground, victor] = await Promise.all([
-    loader.loadAsync('/prahran/cottage.webp'),
-    loader.loadAsync('/prahran/laneway.webp'),
-    loader.loadAsync('/room/grey-street.webp'),
-    loader.loadAsync('/room/render-cream.jpg'),
-    loader.loadAsync('/prahran/pavers.webp'),
-    runner(scene),
-  ])
-  for (const t of [house, lane, street, stone, ground]) {
+  const [house, lane, street, stone, ground, actors, aged, hedge] =
+    await Promise.all([
+      loader.loadAsync('/prahran/cottage.webp'),
+      loader.loadAsync('/prahran/laneway.webp'),
+      loader.loadAsync('/room/grey-street.webp'),
+      loader.loadAsync('/room/render-cream.jpg'),
+      loader.loadAsync('/prahran/pavers.webp'),
+      runner(scene),
+      loader.loadAsync('/chapter/weathering.webp'),
+      loader.loadAsync('/chapter/hedge.webp'),
+    ])
+  for (const t of [house, lane, street, stone, ground, aged, hedge]) {
     t.colorSpace = T.SRGBColorSpace
     t.anisotropy = 4
   }
-  // Reuse a piece of the neighbour's fence for each individual paling.
+  // Keep the brickwork, sashes and distant terraces on their own UVs.
   function crop(tex: T.Texture, x: number, y: number, w: number, h: number) {
     const copy = tex.clone()
     copy.offset.set(x, 1 - y - h)
     copy.repeat.set(w, h)
     return copy
   }
-  const timber = crop(lane, 0.215, 0.59, 0.13, 0.297)
+
   const brick = crop(lane, 0.366, 0.514, 0.111, 0.33)
   const window = crop(house, 0.156, 0.323, 0.169, 0.43)
-  const iron = crop(lane, 0.509, 0.512, 0.19, 0.368)
+  const iron = crop(aged, 0.011, 0.011, 0.478, 0.478)
   const repeat = (tex: T.Texture, x: number, y: number) => {
     const t = tex.clone()
     t.wrapS = t.wrapT = T.MirroredRepeatWrapping
@@ -120,6 +124,13 @@ export async function buildStreet() {
     metal = mat(0x9f9b8c, stone)
   let seed = 42
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const shrub = new T.MeshLambertMaterial({
+    map: hedge,
+    side: T.DoubleSide,
+    alphaTest: 0.42,
+    color: 0xeee6cf,
+  })
+  const shade = mat(0x524339, stone)
   // Across Regent Street, the kerb, the car and the paved run to the lane.
   for (const x of [-26, 0, 26]) {
     plane(x, 4.65, 18, 26.04, 10.4, mat(0xffffff, street, true), pi)
@@ -176,21 +187,28 @@ export async function buildStreet() {
     0,
     -pi / 2,
   )
-  for (const x of [-5.4, 2.16]) {
-    box(x, 0.11, -21.49, 1.45, 0.26, 0.39, mat(0x726c53, stone))
-    for (let i = 0; i < 22; i++)
-      box(
-        x + rand() * 1.31 - 0.66,
-        0.25,
-        -21.45,
-        0.05,
-        0.55 * rand() + 0.26,
-        0.063,
-        green,
-        0,
-        0,
-        rand() - 0.5,
-      )
+  // Old garage threshold, drain and self-seeded shrubs at the opposite wall.
+  box(0, -0.012, -21.57, 20, 0.081, 0.235, metal)
+  for (const x of [-5.31, -2.96, 1.75, 4.32]) {
+    plane(x, 0.358, -21.36, 1.7, 0.8, shrub)
+    plane(x + 0.23, 0.227, -21.194, 1.24, 0.55, shrub, 0.31)
+  }
+  box(0.24, -0.034, -20.47, 0.672, 0.015, 0.384, dark)
+  for (let n = 0; n < 14; n++)
+    box(-0.06 + n * 0.046, -0.023, -20.47, 0.022, 0.014, 0.368, metal)
+  for (const z of [-20.732, -20.198])
+    box(0.25, -0.036, z, 21, 0.007, 0.018, shade)
+  // The lane is lower than the back yard. Keep leaf litter on its paving.
+  for (let i = 0; i < 175; i++) {
+    const z = i % 2 ? -21.35 + rand() * 0.74 : -17.08 - rand() * 0.49
+    add(
+      new T.OctahedronGeometry(0.021 + rand() * 0.042).scale(1, 0.038, 0.43),
+      [rust, shade, green][i % 3],
+      rand() * 11 - 5,
+      -0.031,
+      z,
+      rand() * pi,
+    )
   }
   // Cottages and the rendered party wall bounding the side passage.
   for (const x of [-8.1, -1.91, 7.18]) {
@@ -204,11 +222,38 @@ export async function buildStreet() {
       for (const y of [0.28, 2.72, 2.96])
         pipe(x + s, y, 1.1, 0.082, 0.15, green)
     }
+    // Fascia, gutter and paired return brackets under the verandah.
+    pipe(x, 3.082, 1.224, 0.054, 6.24, green, pi / 2)
+    box(x, 2.988, 1.121, 6.2, 0.047, 0.111, cream)
+    for (const post of [-3.06, -0.57, 3.06]) {
+      for (const sign of [-1, 1]) {
+        if (Math.abs(post + sign * 0.24) > 3.1) continue
+        box(
+          x + post + sign * 0.206,
+          2.81,
+          1.102,
+          0.055,
+          0.54,
+          0.058,
+          green,
+          0,
+          0,
+          -sign * 0.83,
+        )
+      }
+    }
+    box(x, 0.114, 0.945, 6.14, 0.037, 0.124, shade)
     box(x - 1.9, 4.38, -1.7, 0.77, 1.8, 0.61, mat(0xcb957c, stone))
     box(x - 1.9, 5.23, -1.7, 0.91, 0.15, 0.76, cream)
     for (const dx of [-0.2, 0.2])
       pipe(x - 1.9 + dx, 5.47, -1.7, 0.122, 0.42, rust)
   }
+  // Galvanised gutter and service runs along the west wall.
+  box(1.273, 3.755, -5, 0.161, 0.12, 10.02, cream)
+  for (const y of [0.312, 0.401]) box(1.226, y, -5, 0.061, 0.041, 9.96, metal)
+  box(1.265, 1.494, -2.94, 0.129, 0.452, 0.307, metal)
+  pipe(1.27, 0.771, -2.938, 0.018, 1.02, dark)
+  pipe(1.27, 2.724, -2.938, 0.016, 2.015, dark)
   // Repeat cropped bricks as separate wall sections. Repeating the full
   // texture would also project the lane and sky onto the passage.
   for (let i = 0; i < 7; i++)
@@ -243,6 +288,18 @@ export async function buildStreet() {
       mat(0xd7d9cf, window),
       ang,
     )
+    for (const sign of [-1, 1])
+      box(
+        x + sign * dz * 0.54 + dx * 0.058,
+        1.862,
+        z - sign * dx * 0.54 + dz * 0.058,
+        0.056,
+        1.82,
+        0.057,
+        green,
+        ang,
+      )
+    box(x + dx * 0.065, 2.799, z + dz * 0.065, 1.25, 0.091, 0.09, cream, ang)
     box(x, 1.86, z, 1.22, 0.054, 0.16, green, ang)
     box(x, 0.862, z, 1.39, 0.104, 0.33, cream, ang)
   }
@@ -290,42 +347,62 @@ export async function buildStreet() {
   enamel.colorSpace = T.SRGBColorSpace
   plane(1.32, 0.973, 4.218, 0.423, 0.212, mat(0xffffff, enamel))
   // Weathered palings, post caps and a lower panel at the rear.
-  const timberMats = [0xfff8e6, 0xcfcfc4, 0xe5dfd2, 0xffeccc].map((c) =>
-    mat(c, timber),
-  )
+  const boards = [0xf8ead4, 0xd1beae, 0xebded0].map((c) => mat(c, aged))
   function fence(x: number, z: number, w: number, h: number, a = 0) {
-    const count = Math.ceil(w / 1.6)
-    for (let i = 0; i < count; i++) {
-      const u = ((i + 0.5) * w) / count - w / 2
-      box(
-        x + Math.cos(a) * u,
-        h / 2,
-        z - Math.sin(a) * u,
-        w / count + 0.001,
-        h + 0.04 * rand(),
-        0.071,
-        timberMats[i % 4],
-        a,
+    const c = Math.cos(a),
+      s = Math.sin(a)
+    const n = Math.ceil(w / 0.151),
+      step = w / n
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) * step - w / 2
+      const height = h + 0.029 * rand()
+      const l = ((i * 3) % 8) / 8
+      const g = weathered(
+        new T.BoxGeometry(step - 0.001, height + 0.042, 0.047),
+        'boards',
+        l,
+        l + 0.124,
       )
-      box(
-        x + Math.cos(a) * (u - w / count / 2),
-        h / 2,
-        z - Math.sin(a) * (u - w / count / 2),
-        0.106,
-        h + 0.119,
-        0.15,
-        mat(0x85705e, stone),
-        a,
-      )
+      add(g, boards[i % 3], x + c * u, height / 2 - 0.021, z - s * u, a)
     }
-    for (const y of [0.27, h - 0.24])
-      box(x, y, z, w, 0.09, 0.148, mat(0x887460, stone), a)
+    const panels = Math.ceil(w / 1.64)
+    for (let i = 0; i < panels; i++) {
+      const u = (i * w) / panels - w / 2
+      const post = weathered(
+        new T.BoxGeometry(0.106, h + 0.092, 0.138),
+        'boards',
+        0.5,
+        0.604,
+      )
+      add(post, boards[1], x + c * u, h / 2, z - s * u, a)
+      box(x + c * u, h + 0.051, z - s * u, 0.123, 0.02, 0.153, shade, a)
+      for (const y of [0.27, h - 0.24]) {
+        box(
+          x + c * u + s * 0.085,
+          y,
+          z - s * u + c * 0.085,
+          0.039,
+          0.039,
+          0.015,
+          dark,
+          a,
+        )
+      }
+    }
+    for (const y of [0.27, h - 0.24]) {
+      const rail = weathered(new T.BoxGeometry(w, 0.093, 0.061), 'boards', 0, 1)
+      const uv = rail.attributes.uv
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i))
+      add(rail, boards[1], x + s * 0.052, y, z + c * 0.052, a)
+    }
   }
   fence(3.94, -6.54, 21.08, 1.96, pi / 2)
   fence(-5, -13.5, 7, 2.04, pi / 2)
   fence(-3.76, -17, 2.52, 1.93)
   fence(-1.48, -17, 2.04, 1.15)
   fence(1.8, -17, 4.51, 1.93)
+  // Smooth rail across the low panel under Rakov's bracing hand.
+  box(-1.48, 1.167, -17, 2.035, 0.028, 0.084, shade)
   for (const x of [-8.06, 7.07]) {
     box(x, 1.15, -15.11, 6, 2.4, 3.8, mat(0xc5a588, iron))
     box(x, 2.4, -15.11, 6.15, 0.12, 4.25, metal, 0, -0.08)
@@ -341,8 +418,27 @@ export async function buildStreet() {
   ]) {
     box(x, 0.47, z, 0.47, 0.89, 0.59, green)
     box(x, 0.925, z, 0.52, 0.074, 0.638, mat(0x34473a))
+    box(x, 0.973, z + 0.214, 0.274, 0.041, 0.054, dark)
+    for (const side of [-1, 1])
+      box(x + side * 0.212, 0.812, z, 0.062, 0.121, 0.618, green)
     for (const j of [-1, 1])
       pipe(x, 0.1, z + j * 0.237, 0.097, 0.092, dark, pi / 2)
+  }
+  for (const x of [-4.945, -3.34])
+    box(x, 1.101, -12.726, 0.077, 2.182, 0.065, shade)
+  box(-4.137, 2.144, -12.714, 1.741, 0.092, 0.075, shade)
+  box(-3.292, 1.046, -14.167, 0.035, 1.982, 1.481, green)
+  for (const z of [-14.882, -13.453])
+    box(-3.265, 1.041, z, 0.049, 2.075, 0.071, shade)
+  for (const y of [0.335, 1.715])
+    box(-3.256, y, -14.167, 0.047, 0.085, 1.48, shade)
+  box(-3.211, 1.121, -13.656, 0.077, 0.141, 0.051, metal)
+  for (const z of [-2.27, -7.24, -8.65, -11.27, -14.74]) {
+    plane(3.981, 2.063, z, 2.861, 1.691, shrub, -pi / 2)
+  }
+  for (const x of [-3.55, -2.05, -0.52, 0.66, 4.61]) {
+    plane(x, 0.669, 3.26, 1.744, 1.26, shrub, -0.19)
+    plane(x, 0.541, 2.99, 1.711, 1.084, shrub, 0.31)
   }
   // Foliage casts a static, dappled shadow across the chase route.
   const leaves = [0x374329, 0x575727, 0x736d35, 0x939047, 0x425232].map((c) =>
@@ -376,7 +472,7 @@ export async function buildStreet() {
     [-4, -12.4],
   ]) {
     box(x, 0.145, z, 1.19, 0.3, 1.05, mat(0x5f5037, stone))
-    bush(x, 0.68, z, 0.69, 265)
+    bush(x, 0.481, z, 0.55, 78)
   }
   for (const [x, z] of [
     [6.3, 3.55],
@@ -399,7 +495,7 @@ export async function buildStreet() {
         y,
         zz,
       )
-      bush(xx, y, zz, 1.27, 42)
+      bush(xx, y, zz, 1.27, 24)
     }
   }
   for (let i = 0; i < 600; i++) {
@@ -426,5 +522,5 @@ export async function buildStreet() {
     mesh.castShadow = mesh.receiveShadow = !(m instanceof T.MeshBasicMaterial)
     scene.add(mesh)
   }
-  return { scene, victor }
+  return { scene, ...actors }
 }

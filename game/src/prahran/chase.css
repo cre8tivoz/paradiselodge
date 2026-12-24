@@ -52,3 +52,29 @@
 .empty-lane:has(#modal:not([hidden])) #game > :not(#stage) {
   visibility: hidden;
 }
+
+.prahran.survey:has(#modal:not([hidden])) #game > :not(#stage) {
+  visibility: hidden;
+}
+.prahran.survey #modal.custody-call {
+  backdrop-filter: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  .prahran.static-cid.survey #room {
+    object-fit: contain;
+  }
+}
+.prahran.survey #modal.custody-call .interview:before {
+  display: none;
+}
+.prahran.survey #modal.custody-call .interview {
+  margin-bottom: max(1vh, env(safe-area-inset-bottom));
+}
+.prahran.survey #focusbar {
+  bottom: max(4vh, env(safe-area-inset-bottom));
+}
+@media (max-width: 540px) {
+  .prahran.survey #focusbar {
+    bottom: calc(5vh + 105px);
+  }
+}

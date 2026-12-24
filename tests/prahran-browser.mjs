@@ -26,7 +26,7 @@ try {
       reducedMotion: touch ? 'reduce' : 'no-preference',
       deviceScaleFactor: Number(process.env.TEST_DPR ?? 1),
     })
-    page.setDefaultTimeout(150000)
+    page.setDefaultTimeout(Number(process.env.TEST_TIMEOUT_MS ?? 150000))
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('response', (r) => {
       if (r.status() >= 400) errors.push(r.url())
@@ -112,6 +112,30 @@ try {
     assert.match(await page.textContent('#modal'), /stop running/)
     await page.keyboard.press('Escape')
     await press('#modal [data-action=caught]')
+    await page.waitForSelector('body.survey')
+    assert.match(await page.textContent('#focusname'), /down and right/)
+    if (!touch) {
+      await press('#pause')
+      await press('#modal [data-action=dismiss]')
+      await page.mouse.move(740, 430)
+      await page.mouse.down()
+      await page.mouse.move(312, 263, { steps: 6 })
+      await page.mouse.up()
+    } else {
+      await act()
+    }
+    await page.waitForFunction(
+      () =>
+        document.getElementById('focusname').textContent ===
+        'Moretti’s got him.',
+    )
+    if (fallback) await page.locator('#room').evaluate((el) => el.decode())
+    await shot('custody')
+    await press('#tools [data-action=casefile]')
+    assert.match(await page.textContent('.case'), /Moretti caught Rakov/)
+    await press('#modal [data-action=dismiss]')
+    if (!touch) assert.equal((await save()).current, 'scene3')
+    await act()
     assert.match(await page.textContent('#modal'), /got him/)
     await press('#modal [data-action=finish]')
     await page.waitForURL('**/?chapter=3&scene=interview')
