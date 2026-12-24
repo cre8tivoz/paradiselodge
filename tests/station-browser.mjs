@@ -19,11 +19,12 @@ try {
     const touch = id !== 'Desktop'
     const page = await browser.newPage({
       viewport: { width, height },
+      deviceScaleFactor: Number(process.env.TEST_DPR ?? 1),
       isMobile: touch,
       hasTouch: touch,
       reducedMotion: touch ? 'reduce' : 'no-preference',
     })
-    page.setDefaultTimeout(90000)
+    page.setDefaultTimeout(Number(process.env.TEST_TIMEOUT_MS ?? 90000))
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('response', (r) => {
       if (r.status() >= 400) errors.push(r.url())
@@ -59,10 +60,50 @@ try {
       })
     const press = (s) => (touch ? page.tap(s) : page.click(s))
     const choose = (a) => press('#modal [data-action="' + a + '"]')
+    const profile = process.env.PROFILE_CID && id !== 'NoGL'
+    if (profile)
+      await page.addInitScript(() => {
+        window.measureWalk = () => {
+          const canvas = document.querySelector('#walk')
+          const times = []
+          const observer = new MutationObserver(() =>
+            times.push(performance.now()),
+          )
+          observer.observe(canvas, {
+            attributes: true,
+            attributeFilter: ['data-position'],
+          })
+          window.finishWalk = () => {
+            observer.disconnect()
+            const dt = times
+              .slice(1)
+              .map((t, i) => t - times[i])
+              .sort((a, b) => a - b)
+            return {
+              size: [canvas.width, canvas.height],
+              updates: times.length,
+              median: Math.round(dt[Math.floor(dt.length * 0.5)]),
+              p95: Math.round(dt[Math.floor(dt.length * 0.95)]),
+            }
+          }
+        }
+      })
     const next = async () => {
+      if (profile) await page.evaluate(() => window.measureWalk())
       if (touch) await press('#touchwords')
       else await page.keyboard.press('e')
       if (id !== 'NoGL') await page.waitForSelector('#walk[data-moving=false]')
+      if (profile)
+        console.log(
+          id,
+          await page.locator('#focusname').textContent(),
+          'camera updates (ms)',
+          await page.evaluate(() => window.finishWalk()),
+        )
+      if (process.env.SHOTS)
+        await shot(
+          'arrival-' + (await page.locator('#focusname').textContent()),
+        )
       if (touch) await press('#touchAct')
       else await page.keyboard.press('f')
       await page.waitForSelector('#modal')

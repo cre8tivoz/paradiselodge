@@ -1,7 +1,9 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { intake, teaShelf, recorder } from './fittings.ts'
 import { blink, focus } from './moretti.ts'
 import { stance } from './cast.ts'
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { finishes, timber, enamel, type Finish } from './finishes.ts'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { rig, contact } from '../room/actors.ts'
 
@@ -24,19 +26,19 @@ function paint(
 }
 export async function stationSet(done: Set<Task>) {
   const loader = new T.TextureLoader()
-  const [street, local, photo, joey, guest, grain, diary] = await Promise.all([
+  const [street, local, photo, joey, guest, batch, diary] = await Promise.all([
     loader.loadAsync('/cid/chapel.webp'),
     loader.loadAsync('/cid/local.webp'),
     loader.loadAsync('/art/photo-in-frame.jpg'),
     rig('moretti'),
     rig('mark'),
-    loader.loadAsync('/room/timber-dark.jpg'),
+    finishes(loader),
     loader.loadAsync('/chapter/diary-page.webp'),
   ])
   const s = new T.Scene()
   s.background = new T.Color(0xe7d3a3)
-  const hemi = new T.HemisphereLight(0xfff7e4, 0xb89478, 1.22)
-  const sun = new T.DirectionalLight(0xffdfaa, 4.8)
+  const hemi = new T.HemisphereLight(0xfff7e4, 0xc1ac94, 1.42)
+  const sun = new T.DirectionalLight(0xffdfaa, 5.36)
   sun.position.set(-4, 4.2, -9)
   sun.castShadow = true
   Object.assign(sun.shadow.camera, {
@@ -50,18 +52,18 @@ export async function stationSet(done: Set<Task>) {
   sun.shadow.mapSize.set(2048, 1536)
   sun.shadow.normalBias = 0.008
   sun.shadow.bias = -0.00016
-  const lamp = new T.PointLight(0xffb353, 2.2, 2.3, 2)
+  const lamp = new T.PointLight(0xffbe6c, 1.54, 2.3, 2)
   lamp.position.set(-1.08, 1.202, -1.915)
-  const fill = new T.PointLight(0xb6deeb, 9, 6)
+  const fill = new T.PointLight(0xc6edff, 10.6, 6.9)
   fill.position.set(0.36, 2.61, 0.73)
   s.add(sun, hemi, lamp, fill)
-  const shapes: T.BufferGeometry[] = []
+
   let seed = 42
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   // Batch the static room by baking transforms and vertex colours into one buffer.
   function solid(
     g: T.BufferGeometry,
-    tint: number,
+    tint: Finish | 'tube',
     x: number,
     y: number,
     z: number,
@@ -69,19 +71,15 @@ export async function stationSet(done: Set<Task>) {
     rx = 0,
     rz = 0,
   ) {
-    const rgb = new T.Color(tint)
     const geo = g.index ? g.toNonIndexed() : g
-    const col = new Float32Array(geo.attributes.position.count * 3)
-    for (let i = 0; i < col.length; i += 3) rgb.toArray(col, i)
-    geo.setAttribute('color', new T.BufferAttribute(col, 3))
     geo.rotateX(rx)
     geo.rotateY(ry)
     geo.rotateZ(rz)
     geo.translate(x, y, z)
-    shapes.push(geo)
+    batch.add(geo, tint)
   }
   function box(
-    col: number,
+    col: Finish | 'tube',
     x: number,
     y: number,
     z: number,
@@ -92,8 +90,14 @@ export async function stationSet(done: Set<Task>) {
     r = 0,
     rx = 0,
   ) {
+    const cuts = (v: number) =>
+      typeof col === 'object' && col.surface === 'paint'
+        ? Math.ceil(v / 0.3)
+        : 1
     solid(
-      r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d),
+      r
+        ? new RoundedBoxGeometry(w, h, d, 1, r)
+        : new T.BoxGeometry(w, h, d, cuts(w), cuts(h), cuts(d)),
       col,
       x,
       y,
@@ -169,22 +173,38 @@ export async function stationSet(done: Set<Task>) {
     })
     image(tex, x, y, z, w, h, a)
   }
-  function shadow(x: number, y: number, z: number, w: number, d: number) {
-    const m = contact(w, d)
-    m.position.set(x, y + 0.002, z)
-    s.add(m)
-    return m
+  // Share one radial mask. Multiplying the underlying surface avoids a
+  // brown disc on dark carpet. Mark's contacts appear only when he does.
+  const mask = contact(1, 1).material
+  mask.blending = T.CustomBlending
+  mask.blendSrc = T.ZeroFactor
+  mask.blendDst = T.OneMinusSrcAlphaFactor
+  mask.opacity = 0.81
+  const shadows: T.BufferGeometry[] = []
+  function patch(x: number, y: number, z: number, w: number, d: number) {
+    return new T.PlaneGeometry(w, d).rotateX(-pi / 2).translate(x, y + 0.002, z)
   }
-  const trim = 0x453025,
+  function shadow(...args: Parameters<typeof patch>) {
+    shadows.push(patch(...args))
+  }
+  const trim = timber(0x816e65),
     metal = 0x444642,
     white = 0xd3cfb6,
     black = 0x262724,
-    oak = 0x895738,
-    plaster = 0xc2bfa6,
-    green = 0x536a62,
+    oak = timber(0xd0c7be),
+    plaster = enamel(0xe6edeb),
+    green = enamel(0x648c88),
     paper = 0xeee2c7
   // Carpet, acoustic tiles, green painted dado, stained timber rails.
-  box(green, 0, -0.055, 0, 9.68, 0.1, 7.28)
+  solid(
+    new T.PlaneGeometry(9.68, 7.28, 48, 36),
+    { surface: 'carpet', tint: 0xe2ffff },
+    0,
+    0,
+    0,
+    0,
+    -pi / 2,
+  )
   for (let i = 0; i < 16; i++)
     for (let j = 0; j < 12; j++)
       box(
@@ -202,20 +222,9 @@ export async function stationSet(done: Set<Task>) {
       box(metal, x, 3.034, z, 1.42, 0.065, 0.41)
       box(white, x, 3.0, z, 1.39, 0.03, 0.39)
       for (const a of [-0.08, 0.08])
-        image(
-          paint(8, 8, (c) => {
-            c.fillStyle = '#fff8dd'
-            c.fillRect(0, 0, 8, 8)
-          }),
-          x,
-          2.98,
-          z + a,
-          1.25,
-          0.066,
-          0,
-          pi / 2,
-          true,
-        )
+        box('tube', x, 2.979, z + a, 1.25, 0.028, 0.054)
+      for (let n = -5; n <= 5; n++)
+        box(0xaba990, x + n * 0.119, 2.964, z, 0.006, 0.036, 0.374)
     }
   for (const side of [-1, 1]) {
     box(plaster, side * 4.88, 1.55, 0, 0.16, 3.13, 7.6)
@@ -231,6 +240,12 @@ export async function stationSet(done: Set<Task>) {
   box(plaster, 0, 2.884, -3.68, 9.75, 0.51, 0.16)
   box(plaster, 3.43, 1.83, -3.68, 2.87, 2.1, 0.16)
   box(plaster, -4.65, 1.83, -3.68, 0.41, 2.09, 0.16)
+  for (const side of [-1, 1]) {
+    box(trim, side * 4.758, 3.017, 0, 0.089, 0.094, 7.2)
+    box(trim, 0, 3.017, side * 3.552, 9.58, 0.094, 0.09)
+    box(oak, side * 4.751, 0.891, 0, 0.056, 0.019, 7.15)
+    box(oak, 0, 0.884, side * 3.555, 9.56, 0.021, 0.081)
+  }
   // Distant terrace plate sits outside the windows. The slats cast stationary stripes.
   image(street, -0.63, 1.23, -8.4, 21, 10.5, 0, 0, true)
   for (let i = 0; i < 4; i++) {
@@ -241,6 +256,9 @@ export async function stationSet(done: Set<Task>) {
       box(0xb6a785, x, 2.5 - 0.077 * n, -3.46, 1.59, 0.014, 0.072, 0, 0, -0.28)
     for (const dx of [-0.59, 0.59])
       box(0x887356, x + dx, 2.03, -3.418, 0.014, 1.1, 0.009)
+    box(oak, x, 1.524, -3.46, 1.579, 0.03, 0.081)
+    box(0xc5b999, x + 0.708, 1.757, -3.388, 0.006, 1.48, 0.006)
+    cyl(0xb49b74, x + 0.708, 1.036, -3.388, 0.014, 0.063, 0.008)
   }
   box(trim, 2.015, 1.8, -3.54, 0.11, 1.74, 0.14)
   box(oak, -1.23, 0.94, -3.48, 6.51, 0.065, 0.28)
@@ -249,17 +267,21 @@ export async function stationSet(done: Set<Task>) {
     box(trim, -3.68 + 1.63 * i, 1.21, -3.55, 1.62, 0.032, 0.047)
   // Evidence counter and inset service window
   box(trim, -4.748, 1.56, 0.52, 0.092, 1.34, 2.09)
-  box(0x212b29, -4.691, 1.57, 0.52, 0.025, 1.21, 1.96)
-  for (let i = 0; i < 22; i++)
-    box(0x5d6459, -4.66, 1.52, -0.39 + i * 0.086, 0.033, 1, 0.015)
+  box(0x182420, -4.691, 1.57, 0.52, 0.025, 1.21, 1.96)
+  const bench = { box, solid, cyl, wire }
+  intake(bench)
   box(oak, -4.51, 0.98, 0.52, 0.67, 0.085, 2.2)
   box(green, -4.57, 0.48, 0.52, 0.43, 0.96, 2)
-  label('FORENSICS   /   INTAKE', -4.63, 2.065, 0.52, 1.67, 0.215, pi / 2)
+  label('FORENSICS', -4.54, 1.972, 0.52, 0.892, 0.164, pi / 2)
   box(black, -4.42, 1.045, 0.52, 0.36, 0.043, 0.83)
   box(0x967555, -4.42, 1.069, 0.52, 0.3, 0.012, 0.76)
   box(paper, -4.45, 1.082, 0.48, 0.23, 0.01, 0.43)
-  label('EXHIBITS ONLY', -4.649, 1.39, 0.52, 0.71, 0.136, pi / 2, '#6b3022')
-  const form = (title: string, subtitle: string) =>
+  label('EXHIBITS ONLY', -4.562, 1.604, 0.52, 0.71, 0.136, pi / 2, '#6b3022')
+  const form = (
+    title: string,
+    subtitle: string,
+    fields: string[] = ['Date', 'Time', 'Officer', 'Notes'],
+  ) =>
     paint(384, 512, (c) => {
       c.fillStyle = '#ead9ae'
       c.fillRect(0, 0, 384, 512)
@@ -269,20 +291,12 @@ export async function stationSet(done: Set<Task>) {
       c.font = '16px monospace'
       c.fillText(subtitle, 24, 84, 332)
       c.fillRect(24, 101, 336, 3)
-      c.font = '12px monospace'
-      for (let i = 0; i < 11; i++) {
+      c.font = '15px monospace'
+      for (let i = 0; i < 10; i++) {
         c.fillStyle = '#574234'
-        c.fillText(
-          '0' +
-            (i + 1) +
-            '     ' +
-            ['26/02', '15:00', '   /    ', '  04'][i % 4],
-          27,
-          135 + i * 28,
-        )
-        c.fillStyle = '#78674e'
-        c.fillRect(24, 141 + i * 28, 336, 1)
-        c.fillRect(170, 130 + i * 28, 47 + rand() * 132, 3)
+        c.fillText(fields[i] ?? '', 24, 134 + i * 29)
+        c.fillStyle = '#9e8866'
+        c.fillRect(24, 141 + i * 29, 336, 1)
       }
       c.translate(236, 460)
       c.rotate(-0.13)
@@ -294,7 +308,15 @@ export async function stationSet(done: Set<Task>) {
       c.fillText('ST KILDA CID', -14, 1)
     })
   image(
-    form('EXHIBIT LOG', 'PROPERTY  /  RECEIPT'),
+    form('EXHIBIT LOG', 'PROPERTY  /  RECEIPT', [
+      'Date',
+      'Time',
+      'Item',
+      'Location',
+      'Lodged by',
+      'Received by',
+      'Signature',
+    ]),
     -4.45,
     1.09,
     0.48,
@@ -305,10 +327,11 @@ export async function stationSet(done: Set<Task>) {
   )
   shadow(-4.42, 1.023, 0.52, 0.77, 1.62)
   // Tea station
+  teaShelf(bench)
   box(oak, -4.46, 0.432, -1.86, 0.65, 0.86, 1.69)
   box(white, -4.46, 0.88, -1.86, 0.7, 0.054, 1.77)
   for (let i = 0; i < 3; i++) {
-    box(0x8c6848, -4.126, 0.44, -2.4 + 0.55 * i, 0.027, 0.76, 0.525)
+    box(timber(), -4.126, 0.44, -2.4 + 0.55 * i, 0.027, 0.76, 0.525)
     box(black, -4.1, 0.69, -2.4 + 0.55 * i, 0.04, 0.032, 0.16)
   }
   cyl(black, -4.44, 0.97, -1.9, 0.187, 0.121)
@@ -328,7 +351,7 @@ export async function stationSet(done: Set<Task>) {
     )
   cyl(0x8e2314, -4.4, 1.021, -2.33, 0.087, 0.22)
   cyl(black, -4.4, 1.145, -2.33, 0.09, 0.035)
-  label('TEA ROOM', -4.76, 1.87, -1.9, 0.76, 0.14, pi / 2)
+
   // The urn has a chrome sleeve reflecting the bench and the tall windows.
   const chrome = paint(512, 128, (c) => {
     const g = c.createLinearGradient(0, 0, 512, 0)
@@ -392,11 +415,13 @@ export async function stationSet(done: Set<Task>) {
   cabinet(1.52, -3.17, 1)
   // Local intelligence corkboard
   box(trim, 3.33, 1.65, -3.538, 2.45, 1.57, 0.07)
-  box(0x876445, 3.33, 1.65, -3.494, 2.37, 1.48, 0.04)
-  label('ST KILDA    /    LOCAL AREA', 3.32, 2.24, -3.46, 1.75, 0.187)
+  box({ surface: 'cork', tint: 0xe8e2d6 }, 3.33, 1.65, -3.494, 2.37, 1.48, 0.04)
+  label('LOCAL AREA', 3.26, 2.171, -3.46, 0.701, 0.148)
+  for (const x of [2.138, 4.522]) box(oak, x, 1.65, -3.464, 0.043, 1.52, 0.029)
+  for (const y of [0.91, 2.393]) box(oak, 3.33, y, -3.464, 2.398, 0.036, 0.03)
   for (let i = 0; i < 4; i++) {
     const x = 2.52 + i * 0.532
-    box(white, x, 1.859, -3.455, 0.498, 0.39, 0.013)
+    box(white, x, 1.852, -3.455, 0.498, 0.39, 0.013)
     const map = local.clone()
     map.repeat.set(0.497, 0.497)
     map.offset.set((i % 2) * 0.5, i < 2 ? 0.501 : 0.001)
@@ -407,6 +432,7 @@ export async function stationSet(done: Set<Task>) {
       form(
         ['CAVELL ST', 'LOWER ESPLANADE', 'BEACONSFIELD PDE', 'FITZROY ST'][i],
         ['LUNA PARK', 'PALAIS THEATRE', 'THE BOULEVARD', 'PRINCE OF WALES'][i],
+        ['Area    St Kilda', 'Date', 'Contact', 'Notes'],
       ),
       x,
       1.34,
@@ -416,14 +442,38 @@ export async function stationSet(done: Set<Task>) {
     )
     cyl(0x7b1e14, x, 1.544, -3.439, 0.013, 0.01, 0.011, pi / 2)
   }
-  // Interview room, open doorway, wired glass in a timber frame.
+  // One pane behind the timber mullions. Keep the guide path clear.
+  const pane = new T.Mesh(
+    new T.PlaneGeometry(3.83, 1.144),
+    new T.MeshPhongMaterial({
+      color: 0x84b9ae,
+      specular: 0xc9e9e9,
+      shininess: 20,
+      opacity: 0.17,
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+  )
+  pane.position.set(2.18, 1.706, 1.65)
+  pane.rotation.y = pi / 2
+  s.add(pane)
   box(green, 2.18, 0.55, 1.65, 0.1, 1.1, 3.9)
   for (const y of [0.08, 1.09, 2.31, 2.96])
     box(trim, 2.18, y, 1.65, 0.13, 0.088, 3.9)
   for (let i = 0; i <= 4; i++)
     box(trim, 2.18, 1.58, -0.29 + i * 0.963, 0.105, 2.98, 0.075)
   for (let i = 0; i < 12; i++)
-    box(0x94856d, 2.18, 2.232 - 0.063 * i, 1.65, 0.063, 0.013, 3.84, 0, 0, 0)
+    solid(
+      new T.BoxGeometry(0.069, 0.012, 3.84),
+      0x94856d,
+      2.14,
+      2.232 - 0.063 * i,
+      1.65,
+      0,
+      0,
+      0.29,
+    )
   box(plaster, 2.18, 2.69, 1.65, 0.11, 0.78, 3.9)
   box(plaster, 3.48, 2.69, -0.29, 2.66, 0.78, 0.12)
   box(green, 4.27, 1.2, -0.29, 1.06, 2.4, 0.12)
@@ -433,13 +483,22 @@ export async function stationSet(done: Set<Task>) {
   box(oak, 3.41, 0.75, 2.2, 1.41, 0.056, 0.62, 0, 0.014)
   for (const x of [2.79, 4.03])
     for (const z of [1.98, 2.42]) box(metal, x, 0.37, z, 0.046, 0.74, 0.046)
+  recorder(bench)
   box(paper, 3.35, 0.786, 2.14, 0.24, 0.012, 0.3, 0.13)
-  box(black, 3.82, 0.826, 2.21, 0.31, 0.092, 0.22, 0, 0.012)
-  for (const a of [-1, 1])
-    box(white, 3.82 + a * 0.066, 0.875, 2.24, 0.109, 0.01, 0.064)
-  label('INTERVIEW   2', 4.23, 1.89, 3.55, 0.8, 0.126, pi)
+  label('INTERVIEW   2', 4.23, 1.793, 3.55, 0.8, 0.126, pi)
   image(
-    form('INTERVIEW 2', 'ST KILDA CID'),
+    form('INTERVIEW 2', 'ST KILDA CID', [
+      'Date',
+      'Start',
+      'Name',
+      'Address',
+      'Statement',
+      '',
+      '',
+      '',
+      'End',
+      'Signature',
+    ]),
     3.35,
     0.795,
     2.14,
@@ -461,21 +520,53 @@ export async function stationSet(done: Set<Task>) {
   )
   for (const dy of [1.16, 2.06]) box(oak, 4.675, dy, 2.02, 0.067, 0.028, 2.9)
   shadow(3.41, 0, 2.2, 2.36, 1.36)
-  box(black, 3.4, 1.16, 3.37, 0.54, 0.5, 0.088, 0, 0.04)
+  box(black, 3.4, 0.978, 3.37, 0.54, 0.37, 0.088, 0, 0.04)
+  box(black, 3.4, 0.492, 3.24, 0.52, 0.092, 0.45, 0, 0.035)
+  for (const x of [3.18, 3.62]) {
+    box(metal, x, 0.51, 3.37, 0.028, 1.02, 0.026)
+    box(metal, x, 0.23, 3.051, 0.028, 0.46, 0.026)
+  }
   // Exit
   box(trim, 0, 1.184, 3.517, 1.45, 2.37, 0.12)
   box(oak, 0, 1.137, 3.437, 1.305, 2.27, 0.076)
-  box(0x91a69a, 0, 1.661, 3.39, 1.09, 0.884, 0.021)
+  box(enamel(0xb1cad2), 0, 1.661, 3.39, 1.09, 0.884, 0.021)
+  for (const x of [-0.553, 0.553])
+    box(trim, x, 1.664, 3.373, 0.036, 0.941, 0.035)
+  for (const y of [1.202, 2.126]) box(trim, 0, y, 3.373, 1.14, 0.034, 0.036)
+  box(0x716f5f, 0, 0.2, 3.388, 1.226, 0.32, 0.018)
+  for (const x of [-0.534, 0.534])
+    box(oak, x, 0.745, 3.384, 0.042, 0.702, 0.032)
+  for (const y of [0.408, 1.079]) box(oak, 0, y, 3.383, 1.113, 0.042, 0.035)
   box(0xb49458, -0.485, 1.054, 3.376, 0.064, 0.25, 0.026)
   box(0xb49458, -0.426, 1.067, 3.33, 0.18, 0.037, 0.063)
   label('C.I.D.    /    EXIT', 0, 1.673, 3.372, 0.907, 0.163, pi)
-  // Miller’s desk
+  // Miller's desk
+  box(trim, -0.27, 0.448, -2.382, 1.49, 0.495, 0.037)
+  for (const x of [-1.131, 0.588]) {
+    for (const dx of [-0.08, 0.08]) {
+      for (let row = 0; row < 3; row++)
+        box(0xb19362, x + dx, 0.176 + row * 0.21, -1.521, 0.029, 0.047, 0.047)
+    }
+    cyl(0x948564, x, 0.661, -1.526, 0.017, 0.022, 0.017, pi / 2)
+    box(black, x, 0.66, -1.512, 0.005, 0.014, 0.005)
+  }
+  // Desk blotter and brass corner protectors.
+  box(0x263e37, -0.35, 0.788, -1.848, 0.953, 0.006, 0.65)
+  for (const x of [-0.788, 0.088])
+    box(0x997746, x, 0.793, -1.536, 0.064, 0.005, 0.015)
+  for (const z of [-1.552, -2.415])
+    box(0xb18752, -0.27, 0.745, z, 2.365, 0.008, 0.014)
+  box(0x261f19, -0.27, 0.743, -1.51, 2.356, 0.012, 0.012)
+  for (let i = 0; i < 8; i++)
+    box(0x443f37, -0.603 + i * 0.023, 0.888, -1.827, 0.009, 0.053, 0.008)
+  box(0xbbaf92, -0.251, 0.862, -1.824, 0.063, 0.014, 0.01)
+  box(0x6d674e, -0.251, 0.862, -1.818, 0.037, 0.007, 0.004)
   box(oak, -0.27, 0.75, -1.98, 2.37, 0.074, 0.942, 0, 0.014)
   box(trim, -0.27, 0.698, -1.98, 2.35, 0.044, 0.931)
   for (const x of [-1.131, 0.588]) {
     box(trim, x, 0.356, -1.98, 0.55, 0.68, 0.83)
     for (let i = 0; i < 3; i++) {
-      box(0x775038, x, 0.151 + i * 0.21, -1.55, 0.539, 0.197, 0.037)
+      box(timber(0xc5c3c0), x, 0.151 + i * 0.21, -1.55, 0.539, 0.197, 0.037)
       box(black, x, 0.176 + i * 0.21, -1.52, 0.188, 0.032, 0.043)
     }
     shadow(x, 0, -1.98, 1.35, 1.59)
@@ -498,7 +589,16 @@ export async function stationSet(done: Set<Task>) {
   let lastSize = done.size
   function screen(c: CanvasRenderingContext2D) {
     c.shadowBlur = 0
-    c.fillStyle = '#04160f'
+    const glass = c.createRadialGradient(288, 198, 60, 288, 198, 357)
+    glass.addColorStop(0, '#0c291e')
+    glass.addColorStop(1, '#020e0a')
+    c.fillStyle = glass
+    c.fillRect(0, 0, 576, 400)
+    const reflection = c.createLinearGradient(0, 0, 50, 225)
+    reflection.addColorStop(0, '#cbe4dd35')
+    reflection.addColorStop(0.37, '#cbe4dd0e')
+    reflection.addColorStop(1, '#cbe4dd00')
+    c.fillStyle = reflection
     c.fillRect(0, 0, 576, 400)
     c.shadowColor = '#45ffa4'
     c.shadowBlur = 6
@@ -528,8 +628,18 @@ export async function stationSet(done: Set<Task>) {
     }
   }
   const crt = paint(576, 400, screen)
-  image(crt, -0.33, 1.188, -1.832, 0.425, 0.303, 0, 0, true)
-  box(sand, -0.33, 0.805, -1.651, 0.627, 0.03, 0.19, 0, 0.008)
+  // Bow the glass only, keeping the phosphor text UVs and live updates.
+  const face = new T.PlaneGeometry(0.425, 0.303, 18, 14)
+  const vertices = face.attributes.position
+  for (let i = 0; i < vertices.count; i++) {
+    const u = vertices.getX(i) / 0.2125,
+      v = vertices.getY(i) / 0.1515
+    vertices.setZ(i, 0.013 * (1 - u * u) * (1 - v * v))
+  }
+  const display = new T.Mesh(face, new T.MeshBasicMaterial({ map: crt }))
+  display.position.set(-0.33, 1.188, -1.832)
+  s.add(display)
+  box(sand, -0.33, 0.807, -1.651, 0.627, 0.03, 0.19, 0, 0.008)
   for (let j = 0; j < 5; j++)
     for (let i = 0; i < 18; i++) {
       if (j === 4 && i > 3 && i < 11) continue
@@ -562,7 +672,15 @@ export async function stationSet(done: Set<Task>) {
   })
   const keys = image(legends, -0.332, 0.845, -1.65, 0.603, 0.165, 0, -pi / 2)
   keys.material.alphaTest = 0.4
-  // Rotary cord and push-button Telecom handset
+  wire(
+    black,
+    0.005,
+    [-0.56, 0.805, -1.745],
+    [-0.689, 0.803, -1.82],
+    [-0.665, 0.809, -2.114],
+    [-0.608, 0.82, -2.18],
+  )
+  // Coiled lead and push-button handset
   box(0x333831, 0.438, 0.846, -1.84, 0.27, 0.113, 0.265, 0, 0.019)
   for (let i = 0; i < 12; i++)
     box(
@@ -577,26 +695,62 @@ export async function stationSet(done: Set<Task>) {
   box(black, 0.356, 0.948, -1.84, 0.068, 0.049, 0.281, 0, 0.019)
   for (const a of [-1, 1])
     cyl(black, 0.356, 0.922, -1.84 + a * 0.103, 0.047, 0.065)
-  wire(
+  const keypad = paint(288, 416, (c) => {
+    c.fillStyle = '#292823'
+    c.textAlign = 'center'
+    c.font = 'bold 50px Arial'
+    Array.from('123456789*0#').forEach((char, i) =>
+      c.fillText(char, 48 + 96 * (i % 3), 69 + 104 * Math.floor(i / 3)),
+    )
+  })
+  image(
+    keypad,
+    0.462,
+    0.921,
+    -1.8465,
+    0.108,
+    0.156,
+    0,
+    -pi / 2,
+  ).material.alphaTest = 0.35
+  const coil = []
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120,
+      theta = t * pi * 28
+    coil.push(
+      new T.Vector3(
+        0.334 - 0.114 * Math.sin(t * pi * 0.83) + 0.012 * Math.cos(theta),
+        0.807 + 0.011 * Math.sin(theta) + 0.116 * (1 - t) ** 8,
+        -1.699 + 0.123 * Math.sin(t * pi * 1.24),
+      ),
+    )
+  }
+  solid(
+    new T.TubeGeometry(new T.CatmullRomCurve3(coil), 124, 0.004, 5),
     black,
-    0.006,
-    [0.356, 0.94, -1.704],
-    [0.259, 0.827, -1.59],
-    [0.137, 0.798, -1.77],
-    [0.36, 0.82, -2.01],
+    0,
+    0,
+    0,
   )
+  for (let i = 0; i < 3; i++) {
+    const y = 0.811 + i * 0.092
+    box(metal, 0.536, y, -2.224, 0.461, 0.016, 0.342)
+    for (const dx of [-0.226, 0.226])
+      box(black, 0.536 + dx, y + 0.037, -2.224, 0.009, 0.082, 0.334)
+    box(black, 0.536, y + 0.034, -2.39, 0.452, 0.08, 0.009)
+  }
   for (let i = 0; i < 30; i++)
     box(
       i % 8 ? paper : 0xbc9153,
-      0.538 + rand() * 0.038,
-      0.792 + i * 0.006,
-      -2.226 + rand() * 0.028,
+      0.536 + rand() * 0.008,
+      0.824 + Math.floor(i / 10) * 0.092 + (i % 10) * 0.005,
+      -2.226 + rand() * 0.021,
       0.4,
       0.005,
       0.274,
-      i * 0.008,
+      (i % 10) * 0.004,
     )
-  image(photo, -0.838, 0.796, -1.718, 0.215, 0.215, 0.09, -pi / 2)
+  image(photo, -0.926, 0.805, -1.718, 0.215, 0.215, 0.09, -pi / 2)
   cyl(metal, -0.88, 0.864, -2.12, 0.055, 0.154)
   for (let i = 0; i < 7; i++)
     cyl(
@@ -623,11 +777,11 @@ export async function stationSet(done: Set<Task>) {
   image(
     form('OCCURRENCE', '26 FEB 94    /    DUTY COPY'),
     0.538,
-    0.975,
+    1.058,
     -2.226,
     0.329,
     0.264,
-    0.232,
+    0.052,
     -pi / 2,
   )
   box(0xc59856, -1.205, 0.796, -1.739, 0.358, 0.011, 0.3, -0.13)
@@ -651,7 +805,7 @@ export async function stationSet(done: Set<Task>) {
   }
   for (let i = 0; i < 5; i++) {
     const x = -3.84 + 0.42 * i
-    box(0x745039, x, 0.409, -2.925, 0.403, 0.744, 0.028)
+    box(timber(0xbba898), x, 0.409, -2.925, 0.403, 0.744, 0.028)
     box(metal, x, 0.507, -2.9, 0.16, 0.026, 0.038)
   }
   // Bullpen storage behind Joey
@@ -671,6 +825,15 @@ export async function stationSet(done: Set<Task>) {
     box(white, x, 0.984, -3.03, 0.041, 0.11, 0.003)
   }
   // Wall clock and staff notices.
+  box(
+    { surface: 'cork', tint: 0xe1c7b6 },
+    4.784,
+    1.46,
+    -1.58,
+    0.029,
+    0.818,
+    1.186,
+  )
   const clock = paint(256, 256, (c) => {
     c.translate(128, 128)
     c.fillStyle = '#282622'
@@ -707,7 +870,13 @@ export async function stationSet(done: Set<Task>) {
     -pi / 2,
   )
   image(
-    form('MESSAGES', 'AFTER HOURS'),
+    form('MESSAGES', 'AFTER HOURS', [
+      'Date',
+      'Time',
+      'Caller',
+      'Telephone',
+      'Message',
+    ]),
     4.752,
     1.456,
     -1.324,
@@ -715,47 +884,33 @@ export async function stationSet(done: Set<Task>) {
     0.55,
     -pi / 2,
   )
-  // Fine grain and contact darkening for painted plaster, carpet and laminate.
-  const material = new T.MeshLambertMaterial({ vertexColors: true })
-  grain.wrapS = grain.wrapT = T.RepeatWrapping
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.wood = { value: grain }
-    shader.fragmentShader = 'uniform sampler2D wood;\n' + shader.fragmentShader
-    shader.vertexShader =
-      'varying vec3 at;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nat = position;',
-      )
-    shader.fragmentShader =
-      'varying vec3 at;\n' +
-      shader.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
- float h=fract(dot(fract(at*vec3(761.12,917.17,337.36)),vec3(37.24,71.91,83.44)));
- vec3 p=at;
- float texel=texture2D(wood,vec2(p.x*.68+p.z*.28,p.y*1.6+p.z*1.84)).r;
- float edge=min(4.8-abs(at.x),3.6-abs(at.z));
- float panel=step(.11,vColor.r)*step(1.45*vColor.g,vColor.r);
- outgoingLight *= mix(.94 + texel*.12, .57+texel*1.18,panel);
- if(at.y<0.0)outgoingLight*=.91+.08*texel;
- outgoingLight *= (0.95 + (h-.5)*(at.y < .01 ? .37 : .105)) *
- (.60+.40*smoothstep(0.,.5,at.y+max(edge,0.))) * (.83+.17*smoothstep(.0,.19,abs(at.y-.75)));
- #include <opaque_fragment>`,
-      )
-  }
-  const mesh = new T.Mesh(mergeGeometries(shapes), material)
-  mesh.receiveShadow = mesh.castShadow = true
-  s.add(mesh)
+  batch.install(s)
   const visitor = guest.scene,
     man = joey.scene
-  const feet = shadow(3.43, 0.005, 2.765, 0.88, 0.62)
-  const palms = [
-    shadow(3.18, 0.778, 2.407, 0.16, 0.18),
-    shadow(3.69, 0.778, 2.41, 0.16, 0.18),
-  ]
-  shadow(-2.41, 0.005, -1.48, 0.98, 0.71)
-  s.add(visitor, man)
+  const witnessContact = new T.Mesh(
+    mergeGeometries([
+      patch(3.43, 0.005, 2.765, 0.88, 0.62),
+      patch(3.18, 0.778, 2.407, 0.16, 0.18),
+      patch(3.69, 0.778, 2.41, 0.16, 0.18),
+    ]),
+    mask,
+  )
+  shadow(-2.41, 0.002, -1.48, 1.38, 0.93)
+  for (const dx of [-0.155, 0.155])
+    shadow(-2.37 + dx, 0.004, -1.43 - dx * 0.75, 0.42, 0.44)
+  shadow(-0.27, 0.001, -1.96, 3.75, 2.37)
+  shadow(-2.95, 0.001, -3.15, 3.1, 1.46)
+  shadow(3.82, 0.778, 2.21, 0.591, 0.436)
+  shadow(-4.375, 1.023, -0.181, 0.403, 0.351)
+  shadow(-4.374, 1.023, 1.17, 0.293, 0.402)
+  shadow(-0.32, 0.792, -1.66, 0.875, 0.357)
+  shadow(-0.33, 0.792, -2.048, 1.1, 0.883)
+  s.add(
+    visitor,
+    man,
+    witnessContact,
+    new T.Mesh(mergeGeometries(shadows), mask),
+  )
   man.position.set(-2.41, 0, -1.48)
   man.rotation.y = pi + 0.66
   visitor.position.set(3.43, 0, 2.765)
@@ -763,18 +918,24 @@ export async function stationSet(done: Set<Task>) {
   const idle = stance(man, false, true)
   const look = focus(man)
   const person = stance(visitor, true)
+  const handle = new T.Mesh(
+    new T.TorusGeometry(0.033, 0.008, 7, 14),
+    new T.MeshLambertMaterial({ color: paper }),
+  )
+  handle.position.set(0.163, 0.86, -1.717)
+  s.add(handle)
   const cup = new T.Mesh(
     new T.CylinderGeometry(0.052, 0.044, 0.122, 24),
     new T.MeshLambertMaterial({ color: paper }),
   )
-  cup.position.set(0.105, 0.852, -1.717)
+  cup.position.set(0.105, 0.855, -1.717)
   s.add(cup)
   const tea = new T.Mesh(
     new T.CircleGeometry(0.046, 24),
     new T.MeshBasicMaterial({ color: 0x351b10 }),
   )
   tea.rotation.x = -pi / 2
-  tea.position.set(0.105, 0.914, -1.717)
+  tea.position.set(0.105, 0.917, -1.717)
   s.add(tea)
   return {
     scene: s,
@@ -784,13 +945,11 @@ export async function stationSet(done: Set<Task>) {
         crt.needsUpdate = true
         lastSize = done.size
       }
-      cup.visible = tea.visible = done.has('coffee')
-      palms[0].visible =
-        palms[1].visible =
+      handle.visible = cup.visible = tea.visible = done.has('coffee')
+      witnessContact.visible =
         copy.visible =
         page.visible =
         visitor.visible =
-        feet.visible =
           done.has('identified')
       const t = performance.now() * 0.001
       idle(x, z, t)
