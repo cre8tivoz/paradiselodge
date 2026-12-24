@@ -38,9 +38,9 @@ The fictional cottage, neighbouring garages and paving use original generated te
 
 Continue from Joey’s offer to bring the car round or open `/?chapter=4`. The direct link resumes an active Chapter Four, previews without overwriting an earlier save and replays without changing a completed case.
 
-Walk with WASD or the stick. Drag or use the arrows to look. Tap the floor to move to a visible spot. Press **F** or **E**, click or tap **Approach** for guided walking. Use the same control to stop. Open **N** for the file. At the bar choose the diary, lighter and Rakov’s statement in any order with numbers, Tab and Enter or touch. You can walk away and come back mid-conversation. Ask to see the office.
+Walk with WASD or the stick. Drag or use the arrows to look. Tap the floor to move to a visible spot. Press **F** or **E**, click or tap **Approach** for guided walking. Use the same control to stop. Open **N** for the file. At the bar, speak to Stewart about Crystal before sitting down. Choose Miller’s questions about the diary, lighter and Rakov’s statement in any order with numbers, Tab and Enter or touch. The question stays above Stewart’s reply. You can walk away and come back mid-conversation. Confront Stewart about the blackmail and ask to see the office.
 
-Turn towards the noise. Move towards Joey to help, then turn back and run down the aisle after Stewart. Getting within reach at the office triggers the arrest. There’s no countdown. **F** or the on-screen action can assist with the turn, offer to help or guide the chase. Looking overrides the camera. Pause to switch off automatic turns. Reduced motion starts with manual camera control.
+Turn towards the noise. Move towards Joey to help, then turn back and run down the aisle after Stewart. Getting within reach at the office triggers the grab. Answer Stewart, hear his admission, then arrest him. There’s no countdown. **F** or the on-screen action can assist with the turn, offer to help or guide the chase. Looking overrides the camera. Pause to switch off automatic turns. Reduced motion starts with manual camera control.
 
 The two regulars in the back booth react to the fight. They have no evidence to give. The room loads its material and character textures on entry to Mahoney’s.
 

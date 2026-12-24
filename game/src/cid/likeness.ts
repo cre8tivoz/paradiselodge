@@ -7,20 +7,20 @@ type Subject = 'mark' | 'stewart' | 'victor'
 // The last few rings roll back over the crown instead of extending the brow.
 const contours = [
   // height    Mark         Ken          Rakov
-  [-125, 68, 74, 75, 65, 74, 75, 56, 70, 75],
-  [-111, 61, 105, 78, 59, 97, 78, 51, 101, 78],
-  [-97, 59, 111, 80, 62, 104, 80, 51, 106, 80],
-  [-81, 60, 108, 82, 67, 102, 82, 54, 103, 82],
-  [-63, 64, 106, 85, 71, 102, 85, 58, 102, 85],
-  [-42, 68, 100, 90, 73, 99, 90, 63, 98, 90],
+  [-125, 68, 74, 75, 70, 81, 75, 56, 70, 75],
+  [-111, 61, 105, 78, 64, 96, 78, 51, 101, 78],
+  [-97, 59, 111, 80, 66, 107, 80, 51, 106, 80],
+  [-81, 60, 108, 82, 70, 104, 82, 54, 103, 82],
+  [-63, 64, 106, 85, 74, 102, 85, 58, 102, 85],
+  [-42, 68, 100, 90, 76, 100, 90, 63, 98, 90],
   [-21, 73, 101, 96, 78, 102, 96, 69, 101, 96],
   [0, 75, 98, 102, 79, 99, 102, 71, 98, 102],
   [18, 76, 105, 107, 80, 105, 107, 71, 106, 105],
-  [34, 78, 102, 109, 85, 102, 110, 71, 102, 106],
-  [54, 78, 97, 108, 86, 96, 109, 70, 95, 102],
-  [70, 76, 93, 105, 84, 90, 106, 66, 86, 94],
-  [85, 70, 85, 97, 78, 85, 98, 60, 73, 85],
-  [97, 60, 74, 86, 67, 75, 89, 52, 62, 73],
+  [34, 78, 102, 109, 81, 100, 110, 71, 102, 106],
+  [54, 78, 97, 108, 81, 94, 109, 70, 95, 102],
+  [70, 76, 93, 105, 80, 87, 106, 66, 86, 94],
+  [85, 70, 85, 97, 74, 79, 98, 60, 73, 85],
+  [97, 60, 74, 86, 63, 69, 89, 52, 62, 73],
   [110, 46, 55, 68, 53, 57, 72, 40, 44, 56],
   [119, 30, 34, 47, 35, 32, 50, 26, 25, 38],
   [124, 13, 10, 25, 14, 6, 27, 11, 5, 22],
@@ -33,7 +33,7 @@ export function likeness(role: Subject) {
     ken = role === 'stewart'
   const offset = mark ? 1 : ken ? 4 : 7
   function fit([h, w, f, b]: number[]) {
-    if (h < -125) return [h, w * (mark ? 1.1 : ken ? 1.05 : 0.91), f, b]
+    if (h < -125) return [h, w * (mark ? 1.1 : ken ? 1.13 : 0.91), f, b]
     const i = Math.max(
       1,
       contours.findIndex((row) => row[0] >= h),
@@ -72,10 +72,21 @@ export function likeness(role: Subject) {
     // Curve the lower face away from the collar before the throat widens.
     p.x *= 1 - 0.12 * smooth((-h - 90) / 42) * smooth((h + 185) / 36)
     p.z *= 1 - 0.45 * smooth((-h - 154) / 50) * front
-    p.y += mark ? -4 * beard * front : ken ? 9 * jaw : 0
+    p.y += mark ? -4 * beard * front : ken ? 2 * jaw : 0
+    if (ken) {
+      // Fuller jowls and a second fold rolling under the chin. Keep the
+      // throat recessed at the open collar when he leans over the bar.
+      p.z -=
+        front *
+        (5 * bell((h + 119) / 8) * bell(r / 40) +
+          4 * bell((h + 77) / 26) * bell((r - 43) / 18) +
+          3 * bell((h - 14) / 8) * bell((r - 25) / 24))
+      p.x *= 1 + 0.155 * bell((h + 139) / 33)
+      p.z += front * 12 * smooth((-h - 143) / 43)
+    }
     // Height and parting relative to the measured hairline.
     const cap = smooth((h - 42) / 76)
-    p.y += cap * (mark ? -5 : ken ? -8 : -9)
+    p.y += cap * (mark ? -5 : ken ? -12 : -9)
     p.y += cap * (1 - smooth((h - 100) / 25)) * Math.sin(a * 2) * (ken ? 4 : 1)
     return p
   }

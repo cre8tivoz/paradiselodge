@@ -15,6 +15,7 @@ import {
   MeshBasicMaterial,
 } from 'three'
 import { tailor, stance } from '../game/src/cid/cast.ts'
+import { expression } from '../game/src/pub/stewart.ts'
 import { chasePose } from '../game/src/prahran/victor.ts'
 import { custody } from '../game/src/prahran/custody.ts'
 import {
@@ -355,7 +356,7 @@ test('Grey Street constables hold the same line on arrival and return and leave 
   assert.deepEqual(uniform.geometry.attributes.position.array, original)
 })
 
-test('Principal rigs and likenesses retain the approved c2c29fb assets', () => {
+test('Principal rigs and likenesses stay pinned, including Ken’s daytime pub projection', () => {
   // Keep the cast independent of background and supporting role changes.
   const approved = {
     'chapter/mark.bin':
@@ -369,7 +370,7 @@ test('Principal rigs and likenesses retain the approved c2c29fb assets', () => {
     'chapter/stewart.bin':
       'acd0ba661f79daf2e2e39f268190df5b1e0ab4fcf60367e98f08903d6c47916c',
     'chapter/stewart.webp':
-      'dd866df0c93b2b7598fb245dbc4c7ad3527fbf146ebae3e60eff4c274ce48c5f',
+      'd5935e53029eb550eae7bbb19ab9d9ac44fa764f364ae3ba67d5ba7d6f3c9de2',
     'chapter/rosie-rigged.bin':
       '58c38f0f294b84a14b8c06b9ea13e7e37206668977fdad73d37ddf55824f1a6e',
     'chapter/knit.webp':
@@ -506,6 +507,28 @@ test('Joey holds the same runner down to Miller’s right and looks up without r
         const { x, y, z } = joint.project(cam)
         assert.equal(Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < 1, found)
       }
+    }
+  }
+})
+
+test('Stewart can blink while answering and keeps his jaw still during Miller’s accusation', () => {
+  const ken = actor('stewart')
+  const react = expression(ken)
+  const face = ken.children.find((o) => o.material?.name.endsWith('_face'))
+  const weights = face.morphTargetInfluences
+  assert.equal(weights.length, 3)
+  weights[0] = 0.7
+  react(0.75, 'rakov')
+  assert.equal(weights[0], 0.7)
+  assert(weights[1] > 0 && weights[2] > 0.5)
+  react(0.75, 'office')
+  assert.equal(weights[1], 0)
+  assert.equal(weights[2], 1)
+  for (const morph of face.geometry.morphAttributes.position.slice(1)) {
+    assert(morph.array.every(Number.isFinite))
+    for (let i = 0; i < morph.count; i++) {
+      if (face.geometry.attributes.position.getY(i) < 1.5)
+        assert.equal(new Vector3().fromBufferAttribute(morph, i).length(), 0)
     }
   }
 })

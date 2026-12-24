@@ -1,3 +1,4 @@
+import { expression, restHand, type Subject } from './stewart.ts'
 import { reachArm } from '../room/reach.ts'
 import * as T from 'three'
 import { rig, contact } from '../room/actors.ts'
@@ -208,6 +209,8 @@ export async function company(
   const joey = actor(uniform.scene, scene),
     men = [actor(left.scene, scene), actor(right.scene, scene)]
   const publican = actor(ken, scene),
+    rest = restHand(publican.limbs[0].hand),
+    react = expression(ken),
     watch = stance(ken, false)
   function pose(
     p: Point,
@@ -217,6 +220,8 @@ export async function company(
     help: number,
     noise: number,
     spoken: number,
+    subject?: Subject,
+    eye = 1.56,
   ) {
     const join = intervention(fight)
     men.forEach((m, i) =>
@@ -260,16 +265,22 @@ export async function company(
     }
     if (flight < 0.58) {
       publican.place(bar, -1.94)
-      watch(p.x, p.z, clock, !reduced)
-      const gesture = Math.sin(pi * ease(spoken / 1.58))
+      watch(p.x, p.z, clock, !reduced, eye)
+      const office = subject === 'office'
+      const guarded = subject === 'rakov' || office
+      if (!reduced) react(spoken, subject)
+      const gesture = reduced || office ? 0 : Math.sin(pi * ease(spoken / 1.58))
+      const recoil = guarded ? ease(spoken / 0.76) * (office ? 1 : 0.6) : 0
       const distraction = noise >= 0 ? ease(noise / 0.56) : fight >= 0 ? 1 : 0
       publican.chest.rotation.z += 0.018 * Math.sin(clock * 1.36)
       const lean = 1 - ease(flight / 0.58)
-      publican.chest.rotation.x -= (0.154 + 0.058 * gesture) * lean
-      publican.chest.rotation.z -= 0.057 * lean
-      publican.head.rotation.x += 0.11 * lean
+      publican.chest.rotation.x -=
+        (0.139 + 0.028 * gesture - 0.06 * recoil) * lean
+      publican.chest.rotation.z -= 0.012 * lean
       publican.head.rotation.x +=
-        0.045 * Math.sin(clock * 1.86) - 0.102 * gesture
+        (0.213 - (1.585 - eye) * 0.4 - 0.052 * recoil) * lean
+      publican.head.rotation.x +=
+        0.02 * Math.sin(clock * 1.86) - 0.039 * gesture
       publican.head.rotation.y =
         mix(
           publican.head.rotation.y,
@@ -277,12 +288,23 @@ export async function company(
           distraction,
         ) +
         0.54 * (1 - lean)
+      if (!reduced && fight < 0 && noise < 0) {
+        // Dismiss the lighter. At the mention of the office, check the door.
+        if (subject === 'lighter')
+          publican.head.rotation.y += 0.093 * Math.sin(9 * spoken) * gesture
+        if (office)
+          publican.head.rotation.y +=
+            0.48 *
+            ease((spoken - 1.58) / 0.5) *
+            (1 - ease((spoken - 2.67) / 0.64))
+      }
       publican.limbs[1].arm.rotateX(0.45 * gesture)
       publican.limbs[1].elbow.rotation.x +=
         0.95 * gesture + 0.125 * Math.sin(clock * 1.6)
       // Rest his forearm on the back edge of the counter. Release the
       // wrist first as he checks the fight and turns towards the office.
-      publican.reach(0, vec(-2.114, 1.157, -0.802 + 0.038 * gesture), lean)
+      publican.reach(0, vec(-2.08, 1.125, -0.754 + 0.012 * gesture), lean)
+      rest(lean)
     } else {
       const k = escape(flight)
       publican.run(k)

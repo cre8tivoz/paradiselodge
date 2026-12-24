@@ -2,7 +2,7 @@ import { bar, distance, door, type Point } from './layout.ts'
 import { confrontation, escape, escapeAt, splitAt } from './blocking.ts'
 
 export type Phase =
-  'bar' | 'refusal' | 'noise' | 'separate' | 'help' | 'warning' | 'chase'
+  'bar' | 'accusation' | 'noise' | 'separate' | 'help' | 'warning' | 'chase'
 export type Player = Point & { yaw: number; pitch: number }
 export const turnTo = (p: Player, goal: Point) => {
   const d = Math.atan2(p.x - goal.x, p.z - goal.z) - p.yaw
@@ -49,8 +49,8 @@ export class Encounter {
     if (this.flight >= 0) this.flight += dt
     const range = distance(p, confrontation)
     switch (this.phase) {
-      case 'refusal':
-        if (this.elapsed >= 2.2) this.change('noise')
+      case 'accusation':
+        if (this.elapsed >= 6.5) this.change('noise')
         break
       case 'noise':
         // The argument is already in progress. Wait for a sight line before

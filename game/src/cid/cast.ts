@@ -362,6 +362,38 @@ function principal(parts: Parts, eye: number, role: Role) {
     subject === 'stewart' ? 80 : subject === 'mark' ? 76 : 72,
   )
   if (subject === 'mark') ponytail(parts, eye)
+  if (subject === 'stewart') {
+    // Short overlapping locks swept behind the ears and over the nape.
+    // Share the face atlas and draw call. Keep the eyelid indices intact.
+    for (const sign of [-1, 1])
+      for (let i = 0; i < 12; i++) {
+        const row = i % 4,
+          band = Math.floor(i / 4)
+        parts.grid(8, 8, (a, j) => {
+          const t = j / 7
+          const angle =
+            1.3 + row * 0.31 + band * 0.36 + t * 0.56 + 0.07 * Math.sin(i * 4)
+          const r = Math.sin(pi * t) ** 0.6
+          const w = 0.076 + r * (0.005 + 0.006 * Math.cos(a)) - 0.005 * t
+          const y =
+            eye +
+            0.049 -
+            band * 0.023 -
+            t * (0.042 + 0.012 * band) +
+            0.006 * r * Math.sin(a)
+          parts.point(
+            'head',
+            [sign * w * Math.sin(angle), y, -w * 1.17 * Math.cos(angle)],
+            [
+              0.5 + sign * (0.102 + 0.018 * Math.cos(a) + t * 0.049),
+              0.026 + 0.071 * t + 0.007 * row,
+            ],
+            0xeee2d6,
+            1.06 + 0.21 * Math.cos(5 * i) + 0.08 * Math.sin(a * 3),
+          )
+        })
+      }
+  }
 }
 
 function ponytail({ loft, oval }: Pick<Parts, 'loft' | 'oval'>, eye: number) {
@@ -419,7 +451,7 @@ function upper(
   const mark = role === 'mark'
   const custom = fitted && role !== 'moretti'
   const dy = mark ? 0.033 : 0,
-    w = mark ? 1.082 : 0.98
+    w = mark ? 1.082 : role === 'stewart' ? 1.055 : 0.98
   const shirt: UV = [0.2, 0.213]
   const tint = fabric[role]
   const chest: Skin = (y) => ['hips', 'chest', smooth((y - 1) / 0.25)]
@@ -474,7 +506,7 @@ function upper(
     [1.549, 0.061, 0.064],
   ]
   const base = mark ? 1.411 : 1.45
-  const depth = mark ? 1.09 : 1
+  const depth = mark ? 1.09 : role === 'stewart' ? 1.075 : 1
   // Interpolate close cross sections for the diagonal folds at the armpit and tuck.
   const count = rows.length * 4 - 3
   const panel = (a: number, i: number, back = false) => {
@@ -523,7 +555,13 @@ function upper(
       // Front and rear are separate views. Turn the seam into the
       // armpit and ease the neck opening under the skinned throat.
       const shoulder = smooth((y - 1.435) / 0.09) * smooth((r - 0.42) / 0.48)
-      const yy = y + dy * sat((y - 1.2) / 0.28) - 0.014 * shoulder
+      const drop =
+        role === 'stewart'
+          ? 0.016 *
+            smooth((Math.abs(x) - 0.117) / 0.108) *
+            smooth((y - 1.433) / 0.075)
+          : 0
+      const yy = y + dy * sat((y - 1.2) / 0.28) - 0.014 * shoulder - drop
       const width = role === 'victor' ? 376 : mark ? 400 : 448
       const u = back ? 521 - 305 * x : 180 + width * x
       const v = Math.max(
@@ -544,6 +582,12 @@ function upper(
         : smooth((line + 0.014 - Math.abs(x)) / 0.039) *
           smooth((y - 1.365) / 0.142)
       const under = back ? 0 : smooth((y - 1.408) / 0.132) * bell(x / 0.089)
+      // Round the neckline into the base of Ken's throat. The deepest
+      // shadow sits below his jaw and falls away across the open collar.
+      const hollow =
+        role === 'stewart' && !back
+          ? smooth((y - 1.396) / 0.129) * bell(x / 0.075)
+          : 0
       const zip =
         role === 'victor' ? bell(x / 0.007) * smooth((1.363 - y) / 0.04) : 0
       const seam =
@@ -552,12 +596,23 @@ function upper(
         0.0035 * Math.sin(101 * y - 82 * r) * bell((y - 1.42) / 0.09) * r
       point(
         chest,
-        [x, yy, z - c * (pucker + 0.003 * zip + 0.012 * fold - 0.018 * notch)],
+        [
+          x,
+          yy,
+          z -
+            c *
+              (pucker +
+                0.003 * zip +
+                0.012 * fold -
+                0.018 * notch -
+                0.008 * hollow),
+        ],
         [u / 944, (672 + v) / 512],
         role === 'stewart' ? 0xe5edff : 0xffffff,
         g *
           (1 - 0.16 * seam + 20 * pucker - 0.21 * shoulder + 0.044 * fold) *
-          (1 - (mark ? 0.51 : 0.36) * under),
+          (1 - (mark ? 0.51 : 0.36) * under) *
+          (1 - 0.64 * hollow),
       )
       return
     }
@@ -912,8 +967,8 @@ function arms(
     const shoulder = 'arm_' + tag + '_0',
       elbow = 'arm_' + tag + '_1',
       hand = 'hand_' + tag
-    const top = mark ? 1.53 : 1.496
-    const x0 = mark ? 0.201 : 0.174
+    const top = mark ? 1.53 : role === 'stewart' ? 1.505 : 1.496
+    const x0 = mark ? 0.201 : role === 'stewart' ? 0.187 : 0.174
     const wrist = mark ? 0.923 : 0.938
     const bone: Skin = (y) => [elbow, shoulder, smooth((y - 1.141) / 0.126)]
     const skin: UV = [0.631, 0.32]
@@ -1167,6 +1222,7 @@ function arms(
       [0.27, 0, -s * 0.34],
     )
     if (s < 0 && role !== 'victor' && role !== 'singlet') {
+      const gold = role === 'stewart'
       const x = (0.279 + dx) * s
       loft(
         elbow,
@@ -1175,14 +1231,28 @@ function arms(
           [wrist + 0.033, 0.036, 0.044, -0.012, x],
         ],
         still(hide),
-        leather,
+        gold ? 0xc69954 : leather,
       )
+      if (gold)
+        for (let j = 0; j < 4; j++) {
+          const y = wrist + 0.013 + j * 0.006
+          loft(
+            elbow,
+            [
+              [y, 0.0355, 0.0425, -0.012, x],
+              [y + 0.0025, 0.0365, 0.0445, -0.012, x],
+            ],
+            still(metal),
+            0xffcf70,
+            22,
+          )
+        }
       box(
         elbow,
         [x + s * 0.035, wrist + 0.023, -0.012],
         [0.009, 0.036, 0.038],
         metal,
-        0x958a80,
+        gold ? 0xe9b763 : 0x958a80,
       )
       oval(
         elbow,
@@ -1472,7 +1542,7 @@ export function stance(root: T.Object3D, mark: boolean, partner = false) {
   left.rotation.z = -0.018
   right.rotation.y = -0.13
   left.rotation.y = 0.085
-  return (x: number, z: number, t: number, moving = true) => {
+  return (x: number, z: number, t: number, moving = true, targetY = 1.56) => {
     const angle =
       Math.atan2(x - root.position.x, z - root.position.z) -
       root.rotation.y +
@@ -1497,7 +1567,7 @@ export function stance(root: T.Object3D, mark: boolean, partner = false) {
       0.63 * gaze + 0.02 * Math.sin(t * 1.128),
       mark ? 0.025 : 0.028 - shift * 0.8,
     )
-    eyes?.(x, 1.56, z, moving ? blink(t * (mark ? 0.89 : 1.07)) : 0)
+    eyes?.(x, targetY, z, moving ? blink(t * (mark ? 0.89 : 1.07)) : 0)
     if (partner) facePartner(chest, head, angle)
     for (const [i, { shoulder, bind, elbow, wrist }] of arms.entries()) {
       const s = i ? 1 : -1

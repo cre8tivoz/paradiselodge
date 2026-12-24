@@ -35,6 +35,8 @@ for (const first of leads)
       const save = new Store(handoff)
       const c = finale(save)
       assert.equal(c.advance('office'), false)
+      assert(!c.advance('talk'))
+      assert(c.advance('introduce'))
       assert(c.advance('talk'))
       assert(c.advance(first))
       assert(!c.advance(first))
@@ -45,6 +47,7 @@ for (const first of leads)
         'office',
         'fight',
         'catch',
+        'challenge',
         'arrest',
         'custody',
         'steps',
@@ -67,6 +70,7 @@ for (const first of leads)
       assert.deepEqual(done.evidence.slice(0, 3), handoff.evidence)
       const replay = finale(save)
       assert.equal(replay.campaign, false)
+      assert(replay.advance('introduce'))
       assert(replay.advance('talk'))
       assert.deepEqual(save.read(), done)
     })
@@ -84,10 +88,12 @@ test('a preview, a stale tab and a visit from an earlier chapter never roll back
   const save = new Store(handoff),
     first = finale(save),
     second = finale(save)
+  first.advance('introduce')
   first.advance('talk')
   first.advance('lighter')
+  second.advance('introduce')
   second.advance('talk')
-  assert.deepEqual(finale(save).done, ['talk', 'lighter'])
+  assert.deepEqual(finale(save).done, ['introduce', 'talk', 'lighter'])
 })
 test('the doorway, stools, pool table, office and both approach routes agree', () => {
   assert(open(spawn))
@@ -196,8 +202,10 @@ test('the pub stays live until Miller looks, intervenes and closes the distance'
   const run = (seconds, moving = false) => {
     for (let i = 0; i < seconds * 30; i++) story.step(1 / 30, p, moving, 0.3)
   }
-  story.change('refusal')
-  run(9)
+  story.change('accusation')
+  run(5)
+  assert.equal(story.phase, 'accusation')
+  run(4)
   assert.equal(story.phase, 'noise')
   assert.equal(story.fight, -1)
   p.yaw = bearing
@@ -236,5 +244,40 @@ test('forward from either edge of the doorway clears the first stool', () => {
   for (let x = -1; x <= 0.6; x += 0.01) {
     if (!open({ x, z: 3.52 })) continue
     for (let z = 3.51; z >= 2.67; z -= 0.01) assert(open({ x, z }))
+  }
+})
+
+test('old bar, office and custody saves keep their place after the new lines', () => {
+  const beats = [
+    'talk',
+    'diary',
+    'rakov',
+    'lighter',
+    'office',
+    'fight',
+    'catch',
+    'arrest',
+    'custody',
+  ]
+  for (const [count, next] of [
+    [1, 'diary'],
+    [4, 'office'],
+    [7, 'challenge'],
+    [8, 'custody'],
+    [9, 'steps'],
+  ]) {
+    const original = {
+      ...handoff,
+      evidence: [
+        ...handoff.evidence,
+        ...beats.slice(0, count).map((k) => 'pub.' + k),
+      ],
+    }
+    const save = new Store(original)
+    const story = finale(save)
+    assert.equal(story.choices[0], next)
+    assert.equal(save.read(), original)
+    assert(story.advance(next))
+    assert.deepEqual(finale(save).done, story.done)
   }
 })

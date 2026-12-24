@@ -11,7 +11,7 @@ const load = (file) =>
       '-loglevel',
       'error',
       '-i',
-      dir + file,
+      file.startsWith('game/') ? file : dir + file,
       '-f',
       'rawvideo',
       '-pix_fmt',
@@ -77,6 +77,7 @@ for (const [
     448,
   ],
 ]) {
+  if (process.argv.includes('--stewart') && name !== 'sterling') continue
   const tex = Buffer.alloc(1024 * 1024 * 3)
   const detail = load(name + '-detail-sheet.jpg'),
     full = load(name + '-sheet.png')
@@ -89,6 +90,31 @@ for (const [
   }
   const ken = name === 'sterling',
     mark = name === 'mark'
+  // The daytime close-up is the expression Miller sees across the bar.
+  // Correct the camera roll and the slight turn using the eyes, alae,
+  // lip seam and chin. Keep the side views for the temples and ears.
+  const bar = ken && load('game/public/pub/05.webp')
+  function publican(x, y, k) {
+    const lips = smooth((-y - 43) / 22)
+    const nose = Math.exp(-(((y + 35) / 21) ** 2) - (x / 23) ** 2)
+    const u =
+      475 +
+      299 +
+      11 * lips -
+      2 * nose +
+      2 * smooth(y / 55) +
+      x * (1.48 - 0.065 * lips)
+    const v =
+      195 - y * (y > 0 ? 1.78 : 1.41) - 0.17 * x + 9 * smooth((-y - 73) / 33)
+    const i = (Math.floor(v) * 1672 + Math.floor(u)) * 3 + k
+    const scan = (j) => mix(bar[j], bar[j + 3], u % 1)
+    // Lift the shadow side before applying the room's directional light.
+    return (
+      mix(scan(i), scan(i + 5016), v % 1) *
+      (1.26 - 0.0033 * x) *
+      [0.94, 1.055, 1.11][k]
+    )
+  }
   const surface = likeness(ken ? 'stewart' : name)
   // Photo rows at the brow, hairline and swept crown, then nose, lip
   // and underjaw. The beard extends well below Mark's bottom lip.
@@ -211,7 +237,15 @@ for (const [
             smooth((-y - 62) / 36) * smooth((side - 0.38) / 0.55),
           ),
         )
-        tex[(v * 1024 + u) * 3 + k] = colour
+        if (ken) {
+          const face =
+            smooth((1.31 - side) / 0.54) *
+            smooth((y + 120) / 21) *
+            smooth((76 - y) / 32)
+          if (face > 0) colour = mix(colour, publican(x, y, k), face)
+          colour *= 1 - 0.23 * smooth((y - 47) / 40)
+        }
+        tex[(v * 1024 + u) * 3 + k] = clamp(colour, 0, 255)
       }
     }
   }
@@ -276,6 +310,7 @@ for (const [
     { input: tex },
   )
 }
+if (process.argv.includes('--stewart')) process.exit(0)
 // Small strip along the side view of the knitted sleeve.
 execFileSync('ffmpeg', [
   '-loglevel',
