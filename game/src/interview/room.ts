@@ -19,7 +19,11 @@ export async function interviewRoom(
   panel.setAttribute('aria-live', 'polite')
   document.getElementById('game')!.append(panel)
   const portrait = document.getElementById('room') as HTMLImageElement
-  portrait.src = '/cid/victor.webp'
+  const admission = '/cid/victor-admission.webp'
+  portrait.src =
+    log.notes.some(isPrint) && !log.choices.some(isPrint)
+      ? admission
+      : '/cid/victor.webp'
   portrait.alt = 'Victor Rakov sits across the table, arms folded.'
   const photo = document.createElement('img')
   photo.id = 'still-photo'
@@ -33,7 +37,7 @@ export async function interviewRoom(
   }
   try {
     const { evidenceTable } = await import('./table.ts')
-    table = await evidenceTable(stage, illustrated)
+    table = evidenceTable(stage, illustrated)
   } catch {
     illustrated()
   }
@@ -50,7 +54,12 @@ export async function interviewRoom(
     const [key] = log.choices
     stage.classList.toggle('presenting', isPrint(key))
     if (isPrint(key)) {
-      if (!panel.classList.contains('pile')) table?.desk()
+      if (!panel.classList.contains('pile')) {
+        // Prepare the reaction during the five photos, never on the chase route.
+        const next = new Image()
+        next.src = admission
+        table?.hide()
+      }
       photoPile(panel, log.choices.filter(isPrint), (print) => {
         if (log.ask(print)) dialogue()
       })
@@ -70,6 +79,11 @@ export async function interviewRoom(
         '”</p>' +
         btn(1, 'Well, I guess today’s a nice day for the pub after all.', 'pub')
     } else {
+      if (log.notes.some(isPrint)) {
+        portrait.src = admission
+        portrait.alt =
+          'Rakov has unfolded his arms and looks down at the evidence.'
+      }
       const line = !last
         ? 'That young bloke of yours. How’d he know I was coming over the fence?'
         : isPrint(last)
@@ -93,7 +107,16 @@ export async function interviewRoom(
     photo.src = clue.image
     photo.alt = clue.alt
     photo.hidden = !!table
-    if (table) table.show(key).catch(illustrated)
+    if (table) {
+      photo
+        .decode()
+        .then(() => {
+          if (selected === key) table?.show(photo)
+        })
+        .catch(() => {
+          if (selected === key) photo.hidden = false
+        })
+    }
     panel.innerHTML =
       '<div class="small">' +
       clue.label +

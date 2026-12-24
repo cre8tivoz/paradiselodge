@@ -16,7 +16,31 @@
   mask: none;
 }
 .questioning #stage.presenting {
-  background: url(/room/timber-dark.jpg) center/cover;
+  background: #281208 url(/cid/interview-desk.webp) center / cover;
+}
+@media (max-aspect-ratio: 1/1) {
+  .questioning #stage.presenting {
+    background-image: url(/cid/interview-desk-tall.webp);
+    background-position: center 33%;
+  }
+  .questioning #stage #still-photo {
+    top: 52%;
+  }
+}
+.questioning .presenting .shade {
+  background: linear-gradient(
+    #0c0504bc,
+    transparent 24%,
+    transparent 64%,
+    #0d0602f2
+  );
+}
+.questioning .presenting::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 13vmin #110a0475;
 }
 .questioning .presenting #room {
   display: none;
@@ -26,7 +50,7 @@
   top: 43%;
   left: 50%;
   transform: translate(-50%, -50%) rotate(-3deg);
-  max-width: 86%;
+  max-width: min(84%, 86vh);
   max-height: 45%;
   border: 8px solid #efe1cc;
   box-shadow: 0 8px 24px #000a;
@@ -170,6 +194,9 @@
   width: min(80cqw, 116cqh, 760px);
   aspect-ratio: 1.44;
   transform-style: preserve-3d;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
   color: #342821;
   text-shadow: none;
   font:
@@ -180,6 +207,9 @@
   width: min(71cqw, 81cqh, 565px);
   aspect-ratio: 0.95;
 }
+.stack .print:active {
+  opacity: 1;
+}
 .print .face,
 .print .reverse {
   position: absolute;
@@ -188,7 +218,8 @@
   display: flex;
   flex-direction: column;
   backface-visibility: hidden;
-  background: linear-gradient(160deg, #fff7e7, #ead6b8);
+  background: linear-gradient(154deg, #fff9ed, #f7e6cc 73%, #ebd4b3);
+  border-radius: 1px;
   box-shadow:
     0 2px 3px #160b0799,
     1px 9px 20px #1309028a;
@@ -210,20 +241,18 @@
   height: 100%;
   object-fit: cover;
 }
-.print[data-photo='sill'] img {
-  transform: scale(1.85);
-}
-.print[data-photo='sill'] .exhibit::after {
+.print .exhibit::after {
   content: '';
   position: absolute;
-  top: 29%;
-  left: 41%;
-  width: 17%;
-  height: 32%;
-  border: 2px solid #fff2c7da;
-  border-radius: 55% 46% 57% 43%;
-  transform: rotate(-14deg);
-  box-shadow: 1px -1px #fff5c882;
+  inset: 0;
+  background: linear-gradient(
+    151deg,
+    #ffe6bc14,
+    transparent 34%,
+    #ffdb9915 42%,
+    transparent 50%
+  );
+  box-shadow: inset 0 0 6px #441d0a42;
 }
 .print .legend {
   display: flex;
@@ -238,11 +267,25 @@
   font: clamp(18px, 2.8vh, 32px) Book;
 }
 .negatives {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, clamp(44px, min(15vw, 13vh), 135px));
   gap: clamp(6px, 1.1vw, 18px);
 }
+.negatives .turned {
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  aspect-ratio: 1.45;
+  font: 13px Type;
+  color: #795440;
+  background: linear-gradient(160deg, #ddc8a8, #b39b7b);
+  box-shadow: 1px 3px 6px #140904;
+  transform: rotate(3deg);
+}
 .negatives button {
-  width: clamp(44px, min(15vw, 13vh), 135px);
+  grid-row: 1;
+  width: 100%;
   aspect-ratio: 1.45;
   position: relative;
   border: 2px solid #ac9476;
@@ -261,7 +304,7 @@
 .negatives button:is([aria-pressed='true'], :hover) img {
   opacity: 1;
 }
-.negatives span {
+.negatives button span {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -284,7 +327,7 @@
   .turn-hint {
     font-size: 16px;
   }
-  .negatives button {
-    width: 66px;
+  .negatives {
+    grid-template-columns: repeat(5, min(15vw, 66px));
   }
 }

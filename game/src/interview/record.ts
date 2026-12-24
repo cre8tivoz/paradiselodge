@@ -53,7 +53,13 @@ export type Print = (typeof prints)[number]
 export type Topic = keyof typeof questions | Print
 export const isPrint = (key: Topic): key is Print =>
   prints.some((t) => t === key)
-export const exhibit = (key: Topic) => getEvidence(key)
+// Interview prints are close-ups. Keep the wider scene views in the case file.
+export function exhibit(key: Topic) {
+  const clue = getEvidence(key)
+  if (clue && (key === 'sill' || key === 'hammer'))
+    return { ...clue, image: '/cid/' + key + '-detail.webp' }
+  return clue
+}
 const sequence: Topic[] = [
   'hammer',
   'temple',
