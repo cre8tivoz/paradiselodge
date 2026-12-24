@@ -1,4 +1,5 @@
-import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
+import { smooth } from '../cid/moretti.ts'
+import { PerspectiveCamera, Vector3, WebGLRenderer, PCFShadowMap } from 'three'
 import { buildStreet } from './set.ts'
 import {
   distance,
@@ -49,6 +50,9 @@ export async function chaseView(
     turning = false,
     noticed = false,
     reaction = 0,
+    closeUp = false,
+    elapsed = 0,
+    baseFov = 58,
     lean = 0
   const spotted = () => inSight(p.yaw, p.pitch, cam.aspect)
   world.victor(0, 0, 0)
@@ -63,30 +67,58 @@ export async function chaseView(
   const keys = new Set<string>(),
     taps = new Set<string>()
 
+  // Keep Miller at the fence. A change in focal length brings Joey closer
+  // without moving the camera through the rail or either actor.
+  const closeDuration = 3.45
+  const joey = new Vector3(0.6, 0.945, -18.404)
+  const eye = new Vector3(gate.x, 1.76, -16.842)
+  const centre = joey.clone().sub(eye)
+  const closeYaw = Math.atan2(-centre.x, -centre.z)
+  const closePitch = Math.atan2(centre.y, Math.hypot(centre.x, centre.z))
   function draw() {
     const bob = reduced ? 0 : Math.sin(stride * 5) * 0.022
     // Lift from the kerb beside the car. Any steering input takes priority.
     const rise = 1 - entry * entry * (3 - 2 * entry)
     cam.position.set(p.x, 1.61 + bob - rise * 0.37, p.z + rise * 0.58)
     // Lean over the low rail, without moving the player's feet through it.
-    cam.position.lerp({ x: gate.x, y: 1.76, z: -16.842 }, lean)
+    cam.position.lerp(eye, lean)
     cam.rotation.set(p.pitch - 0.26 * rise, p.yaw + rise * 2.25, 0, 'YXZ')
+    if (closeUp) {
+      const turn = smooth(elapsed / 0.64)
+      const zoom = smooth((elapsed - 0.56) / 2.28)
+      const aim = smooth((elapsed - 0.4) / 1.96)
+      const startYaw = p.yaw + (custodyView.yaw - p.yaw) * turn
+      const startPitch = p.pitch + (custodyView.pitch - p.pitch) * turn
+      cam.rotation.set(
+        startPitch + (closePitch - startPitch) * aim,
+        startYaw + (closeYaw - startYaw) * aim,
+        0,
+        'YXZ',
+      )
+      const target = Math.max(11.6, 9.0 / cam.aspect)
+      cam.fov = baseFov * Math.pow(target / baseFov, zoom)
+      cam.updateProjectionMatrix()
+    }
     renderer.render(world.scene, cam)
     canvas.dataset.position = [p.x, p.z].map((v) => v.toFixed(3)).join(',')
     canvas.dataset.moving = String(!!guide || turning)
     canvas.dataset.draws = String(renderer.info.render.calls)
-    const where = searching
-      ? spotted() && !turning
-        ? 'custody'
-        : 'search'
-      : ready
-        ? 'lane'
-        : phase(p)
+    const where = closeUp
+      ? elapsed >= closeDuration
+        ? 'smile'
+        : 'close-up'
+      : searching
+        ? spotted() && !turning && reaction >= 0.65
+          ? 'custody'
+          : 'search'
+        : ready
+          ? 'lane'
+          : phase(p)
     focus(where, !!guide || turning)
   }
   function resize() {
     cam.aspect = innerWidth / innerHeight
-    cam.fov = cam.aspect < 0.8 ? 67 : cam.aspect > 2 ? 52 : 58
+    baseFov = cam.fov = cam.aspect < 0.8 ? 67 : cam.aspect > 2 ? 52 : 58
     cam.updateProjectionMatrix()
     renderer.setDrawingBufferSize(
       innerWidth,
@@ -150,6 +182,17 @@ export async function chaseView(
     if (paused) return
     const dt = Math.min(0.085, Math.max(0.009, (time - last) / 1000))
     last = time
+    if (closeUp) {
+      elapsed = reduced ? closeDuration : Math.min(closeDuration, elapsed + dt)
+      world.hold(
+        1,
+        reduced ? 0 : reaction + elapsed,
+        smooth((elapsed - 1.72) / 0.92),
+      )
+      draw()
+      if (elapsed < closeDuration) request = requestAnimationFrame(tick)
+      return
+    }
     if (searching) return survey(dt)
     if (ready) return
     entry = Math.min(1, entry + dt / 1.32)
@@ -377,7 +420,7 @@ export async function chaseView(
     follow()
   }
   function follow() {
-    if (paused) return
+    if (paused || closeUp) return
     if (searching) {
       const stop = turning
       release()
@@ -424,6 +467,24 @@ export async function chaseView(
     },
 
     seen: () => noticed,
+    onJoey(x: number, y: number) {
+      const spot = joey.clone().project(cam)
+      return (
+        Math.hypot(
+          x - ((1 + spot.x) * innerWidth) / 2,
+          y - ((1 - spot.y) * innerHeight) / 2,
+        ) < Math.max(40, innerHeight * 0.135)
+      )
+    },
+    praise() {
+      release()
+      searching = false
+      closeUp = true
+      if (reduced) elapsed = closeDuration
+      world.hold(1, reduced ? 0 : reaction, reduced ? 1 : 0)
+      draw()
+      wake()
+    },
     search() {
       searching = true
       draw()

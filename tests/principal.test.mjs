@@ -416,10 +416,35 @@ test('Joey holds the same runner down to Miller’s right and looks up without r
     assert(at(joey, 'hand_r').distanceTo(at(rakov, 'hand_l')) < 0.09)
   }
   assert(gaze() > 0.9 && gaze() > down + 0.3)
+  // The head should settle back between the shoulders as he straightens.
+  assert(head.position.z > 0 && head.position.y < 0.68)
+  assert(at(joey, 'leg_r_1').distanceTo(at(joey, 'hand_r')) > 0.25)
+  const face = joey.children.find((m) => m.material?.name === 'moretti_face')
+  const smile = face.morphTargetDictionary.smile
+  assert.equal(face.morphTargetInfluences[smile], 0)
+  pair.hold(1, 1.94, 1)
+  assert(face.morphTargetInfluences[0] > 0.9)
+  assert.equal(face.morphTargetInfluences[smile], 1)
+  const delta = face.geometry.morphAttributes.position[smile]
+  const p = face.geometry.attributes.position
+  const corners = [0, 0]
+  for (let i = 0; i < p.count; i++) {
+    if (
+      Math.abs(p.getY(i) - 1.595) < 0.01 &&
+      Math.abs(Math.abs(p.getX(i)) - 0.028) < 0.006
+    ) {
+      const side = Number(p.getX(i) > 0)
+      corners[side] = Math.max(corners[side], delta.getY(i))
+    }
+    if (p.getY(i) < 1.55 || p.getY(i) > 1.68) assert.equal(delta.getY(i), 0)
+  }
+  for (const rise of corners) assert(rise > 0.004 && rise < 0.009)
+  assert(at(joey, 'hand_r').distanceTo(at(rakov, 'hand_l')) < 0.09)
   assert(at(joey, 'leg_l_1').y < 0.09)
   for (const man of [joey, rakov]) {
     man.updateMatrixWorld(true)
     const foot = { foot_l: Infinity, foot_r: Infinity }
+    if (man === rakov) foot.head = Infinity
     const v = new Vector3()
     man.traverse((mesh) => {
       if (!mesh.isSkinnedMesh) return

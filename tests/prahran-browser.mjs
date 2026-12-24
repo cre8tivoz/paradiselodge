@@ -107,12 +107,10 @@ try {
       assert.match(await page.textContent('#modal'), /Paused/)
       await press('#modal [data-action=dismiss]')
     }
-    await page.waitForSelector('#modal.conversation')
+    await page.waitForSelector('#lane-radio:visible')
+    assert.match(await page.textContent('#lane-radio'), /stop looking/)
+    assert.equal(await page.isVisible('#modal'), false)
     await shot('radio')
-    assert.match(await page.textContent('#modal'), /stop running/)
-    await page.keyboard.press('Escape')
-    await press('#modal [data-action=caught]')
-    await page.waitForSelector('body.survey')
     assert.match(await page.textContent('#focusname'), /down and right/)
     if (!touch) {
       await press('#pause')
@@ -124,20 +122,36 @@ try {
     } else {
       await act()
     }
-    await page.waitForFunction(
-      () =>
-        document.getElementById('focusname').textContent ===
-        'Moretti’s got him.',
+    await page.waitForSelector('#modal.custody-call:visible')
+    assert.match(await page.textContent('#modal'), /landed at my feet/)
+    assert.match(
+      await page.textContent('[data-action=praise]'),
+      /Good work, Joey/,
     )
+    assert.equal(await page.isVisible('#lane-radio'), false)
     if (fallback) await page.locator('#room').evaluate((el) => el.decode())
     await shot('custody')
+    if (!touch) {
+      // Click Joey himself above the card. Pause mid-zoom, then resume.
+      await page.mouse.click(550, 192)
+      await page.waitForSelector('body.push-in')
+      await page.keyboard.press('Escape')
+      assert.match(await page.textContent('#modal'), /Paused/)
+      await press('#modal [data-action=dismiss]')
+    } else if (id === 'Landscape') await page.keyboard.press('1')
+    else await press('[data-action=praise]')
+    await page.waitForSelector('body.joey-close:not(.push-in)')
+    if (fallback) {
+      await page.locator('#room').evaluate((el) => el.decode())
+      assert.match(await page.getAttribute('#room', 'src'), /smile.webp/)
+    }
+    await shot('smile')
     await press('#tools [data-action=casefile]')
     assert.match(await page.textContent('.case'), /Moretti caught Rakov/)
     await press('#modal [data-action=dismiss]')
     if (!touch) assert.equal((await save()).current, 'scene3')
-    await act()
-    assert.match(await page.textContent('#modal'), /got him/)
-    await press('#modal [data-action=finish]')
+    if (touch) await press('#touchwords')
+    else await act()
     await page.waitForURL('**/?chapter=3&scene=interview')
     const choose = (action) => press('#exchange [data-action="' + action + '"]')
     await page.waitForSelector('#exchange')

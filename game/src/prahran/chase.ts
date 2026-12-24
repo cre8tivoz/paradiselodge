@@ -49,10 +49,14 @@ const captions: Record<string, string> = {
   fence: 'The back fence',
   lane: 'He’s gone.',
   search: 'Look down and right',
-  custody: 'Moretti’s got him.',
+  custody: 'Joey Moretti',
+  'close-up': '',
+  smile: '',
 }
 function focus(where: string, moving: boolean) {
+  const changed = stage !== where
   stage = where
+  const close = where === 'close-up' || where === 'smile'
   const looking = where === 'search' || where === 'custody'
   const key = where + moving
   if (el('focusbar').dataset.actionKey === key) return
@@ -60,25 +64,32 @@ function focus(where: string, moving: boolean) {
   el('loc').querySelector('h2')!.textContent =
     where === 'street'
       ? '14 Regent St'
-      : where === 'lane' || looking
+      : where === 'lane' || looking || close
         ? 'Rear lane'
         : 'Rakov’s place'
   el('focusname').textContent = captions[where]
   const action = moving
     ? 'Stop'
-    : where === 'custody'
-      ? 'Answer'
-      : where === 'search'
-        ? 'Look'
-        : where === 'street'
-          ? 'Approach'
-          : where === 'fence'
-            ? 'Look'
-            : 'Follow'
+    : close
+      ? 'Bring him in.'
+      : where === 'custody'
+        ? 'Joey'
+        : where === 'search'
+          ? 'Look'
+          : where === 'street'
+            ? 'Approach'
+            : where === 'fence'
+              ? 'Look'
+              : 'Follow'
   el('touchwords').textContent = moving ? 'Stop ›' : action + ' ›'
   el('touchverb').textContent = el('verb').textContent = action
   el('glass').setAttribute('href', moving ? '#cross' : '#right')
   document.body.classList.toggle('survey', looking)
+  document.body.classList.toggle('found-joey', where === 'custody')
+  document.body.classList.toggle('joey-close', close)
+  document.body.classList.toggle('push-in', where === 'close-up')
+  el('lane-radio').hidden = where !== 'search'
+  if (changed && (looking || close)) scheduleCall()
   if (looking)
     el('tips').innerHTML = !live
       ? 'F · Continue'
@@ -89,9 +100,11 @@ function still(where: string) {
   const image = el('room') as HTMLImageElement
   image.src = '/prahran/' + (where === 'search' ? 'lane' : where) + '.webp'
   image.alt =
-    where === 'custody'
-      ? 'Joey Moretti kneels beside Rakov, holding him on the ground in the lane.'
-      : captions[where]
+    where === 'smile'
+      ? 'Joey looks up at Graham with a small smile.'
+      : where === 'custody'
+        ? 'Joey Moretti kneels beside Rakov, holding him on the ground in the lane.'
+        : captions[where]
   focus(where, false)
   if (where === 'lane') arrived()
 }
@@ -99,34 +112,37 @@ function fallback() {
   live = undefined
   document.body.classList.add('static-cid')
   el('tips').textContent = 'F · Continue'
-  still(stage)
+  still(stage === 'close-up' ? 'smile' : stage)
 }
 function follow() {
   if (waiting || !modal.hidden) return
+  if (stage === 'smile') return finish()
+  if (stage === 'close-up') return
   if (stage === 'custody') return acknowledge()
   if (live) live.follow()
   else if (stage === 'search') still('custody')
   else still(stops[stops.indexOf(stage) + 1])
 }
+// The radio cue leaves the view free. Only open the portrait after
+// Miller has actually held both men in sight, not as he sweeps past.
+function scheduleCall() {
+  clearTimeout(radioTimer)
+  if (!modal.hidden || document.hidden) return
+  if (waiting) {
+    radioTimer = window.setTimeout(() => {
+      waiting = false
+      if (live) live.search()
+      else still('search')
+    }, 1300)
+  } else if (stage === 'custody') {
+    radioTimer = window.setTimeout(acknowledge, 850)
+  }
+}
 function arrived() {
   waiting = true
-  clearTimeout(radioTimer)
-  if (modal.hidden && !document.hidden)
-    radioTimer = window.setTimeout(() => {
-      if (modal.hidden && !document.hidden) radio()
-    }, 1850)
+  scheduleCall()
 }
-function radio() {
-  waiting = false
-  say(
-    'Constable Joey Moretti  ·  Radio',
-    'You can stop running now, sir.',
-    btn(1, 'Where are you, Joey?', 'caught'),
-  )
-}
-document.addEventListener('visibilitychange', () => {
-  if (waiting) arrived()
-})
+document.addEventListener('visibilitychange', scheduleCall)
 function dismiss() {
   modal.hidden = true
   modal.replaceChildren()
@@ -136,7 +152,7 @@ function dismiss() {
     ? previous
     : el('game').querySelector<HTMLElement>('#exchange button:not([inert])')
   target?.focus({ preventScroll: true })
-  if (waiting) arrived()
+  scheduleCall()
 }
 const say = (person: string, line: string, choices: string, kind = '') =>
   panel(
@@ -170,6 +186,7 @@ const card = (
       '</div>',
   )
 function panel(kind: string, html: string) {
+  clearTimeout(radioTimer)
   if (modal.hidden) previous = document.activeElement as HTMLElement
   game.inert = true
   live?.pause(true)
@@ -203,7 +220,11 @@ function casefile() {
         : '') +
       entry(
         '14 Regent Street',
-        atCID || stage === 'custody' || live?.seen()
+        atCID ||
+          stage === 'custody' ||
+          stage === 'smile' ||
+          stage === 'close-up' ||
+          live?.seen()
           ? 'Moretti caught Rakov on the other side of the fence.'
           : stage === 'street'
             ? 'Victor Rakov. His prints are on the hammer. I want a word with him.'
@@ -269,9 +290,9 @@ function endChapter() {
 }
 function acknowledge() {
   say(
-    'Constable Joey Moretti  ·  Radio',
-    'Other side of the fence, sir. Came straight over and landed at my feet. I’ve got him.',
-    btn(1, 'Nice work, Joey. Bring him in.', 'finish'),
+    'Constable Joey Moretti',
+    'Came straight over and landed at my feet, sir.',
+    btn(1, 'Good work, Joey.', 'praise'),
     'custody-call',
   )
 }
@@ -287,26 +308,34 @@ const actions: Record<string, () => void> = {
       atCID
         ? 'Choose a question or a photo by number or touch. Tap the top print or press F to turn it over. N opens the case file.'
         : stage === 'search' || stage === 'custody'
-          ? 'Look down and right with the arrows or by dragging. Use Look for a guided turn, then Answer Joey.'
-          : live
-            ? 'Follow Rakov round the back. Use WASD or the stick to move. Drag or use the arrows to look. F follows or stops. Take your time.'
-            : 'Use Follow or F to go round the back.',
+          ? 'Look down and right with the arrows or by dragging. Use Look for a guided turn. When Joey speaks, choose “Good work, Joey.”'
+          : stage === 'close-up' || stage === 'smile'
+            ? 'When you’re ready, choose “Bring him in” to return to CID.'
+            : live
+              ? 'Follow Rakov round the back. Use WASD or the stick to move. Drag or use the arrows to look. F follows or stops. Take your time.'
+              : 'Use Follow or F to go round the back.',
       btn(1, 'Resume', 'dismiss') +
         btn(2, 'Case file', 'casefile') +
         btn(3, 'Return to title', 'title'),
     ),
-  caught: () => {
+  praise: () => {
     dismiss()
-    if (live) live.search()
-    else still('search')
+    if (live) live.praise()
+    else still('smile')
   },
-  finish,
   mahoneys: () => location.assign('?chapter=4'),
   title: () => location.assign(location.pathname),
 }
 document.addEventListener('click', (e) => {
   const action = (e.target as Element).closest('button')?.dataset.action
   if (action) actions[action]?.()
+  else if (
+    !modal.hidden &&
+    modal.classList.contains('custody-call') &&
+    ((e.target as Element).closest('.interview') ||
+      live?.onJoey(e.clientX, e.clientY))
+  )
+    actions.praise()
 })
 window.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return
@@ -322,6 +351,15 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (!modal.hidden) {
+    if (
+      modal.classList.contains('custody-call') &&
+      !e.repeat &&
+      /^[ef]$/i.test(e.key)
+    ) {
+      e.preventDefault()
+      actions.praise()
+      return
+    }
     if (e.key === 'Escape' || e.code === 'KeyN') {
       if (!modal.matches('.ending,.conversation')) dismiss()
       return
@@ -381,6 +419,13 @@ async function load() {
     return
   }
   document.body.classList.add('cid', 'walking', 'prahran')
+  const cue = document.createElement('div')
+  cue.id = 'lane-radio'
+  cue.hidden = true
+  cue.setAttribute('role', 'status')
+  cue.innerHTML =
+    '<span class="small">Moretti · Radio</span>“You can stop looking now, sir.”'
+  game.append(cue)
   el('loc').querySelector('.small')!.textContent = 'Chapter Three  /  Prahran'
   el('tips').innerHTML =
     '<kbd>WASD</kbd> Run <span>· Drag to look</span><button data-action="next"><kbd>E</kbd> Follow</button>'
