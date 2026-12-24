@@ -156,6 +156,7 @@ try {
     const choose = (action) => press('#exchange [data-action="' + action + '"]')
     await page.waitForSelector('#exchange')
     assert.match(await page.textContent('#exchange'), /young bloke/)
+    assert.equal(await page.getAttribute('#room', 'src'), '/cid/victor.webp')
     await shot('interview')
     if (!touch) assert.equal((await save()).current, 'scene4')
     else assert.equal(await save(), null)
@@ -185,7 +186,41 @@ try {
       assert.equal(await page.locator('[data-pick]').count(), 4)
     } else {
       await press('[data-pick=frame]')
-      await press('[data-photo=frame]:not([inert])')
+      const frame = '[data-photo=frame]:not([inert])'
+      if (id === 'Phone' || id === 'Landscape') {
+        const { x, y, width, height } = await page.locator(frame).boundingBox()
+        const cd = await page.context().newCDPSession(page)
+        async function swipe(fraction, cancel = false) {
+          for (const [type, dx] of [
+            ['touchStart', 0],
+            ['touchMove', fraction * 0.4],
+            ['touchMove', fraction * 0.85],
+            ['touchMove', fraction],
+            [cancel ? 'touchCancel' : 'touchEnd', null],
+          ]) {
+            // Release at rest. A one-frame fling can suppress the next tap
+            // in Chromium even when the print has already turned.
+            if (type === 'touchEnd') await page.waitForTimeout(160)
+            await cd.send('Input.dispatchTouchEvent', {
+              type,
+              touchPoints:
+                dx === null
+                  ? []
+                  : [{ x: x + width * (0.5 + dx), y: y + height * 0.5 }],
+            })
+          }
+        }
+        await swipe(0.3, true)
+        await swipe(0.09)
+        assert.equal(await page.locator('[data-pick]').count(), 5)
+        const diary = page.locator('[data-pick=diary]')
+        const before = await diary.boundingBox()
+        await swipe(id === 'Phone' ? -0.32 : 0.32)
+        await page.waitForSelector('[data-photo=frame]', { state: 'detached' })
+        assert.equal(await page.locator('[data-pick]').count(), 4)
+        assert.equal((await diary.boundingBox()).x, before.x)
+        await cd.detach()
+      } else await press(frame)
     }
     await press('#tools [data-action=casefile]')
     assert.doesNotMatch(await page.textContent('.case'), /Stewart/)
@@ -201,6 +236,10 @@ try {
     }
     await page.waitForSelector('[data-action=ask-name]')
     assert.match(await page.textContent('#exchange'), /snitched/)
+    assert.equal(
+      await page.getAttribute('#room', 'src'),
+      '/cid/victor-admission.webp',
+    )
     await choose('ask-name')
     assert.match(await page.textContent('#exchange'), /Ken Stewart/)
     await shot('stewart')

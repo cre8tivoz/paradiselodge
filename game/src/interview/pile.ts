@@ -8,11 +8,18 @@ export function photoPile(
   turned: (key: Print) => void,
 ) {
   panel.classList.add('pile')
+  const hint = matchMedia('(pointer: coarse)').matches
+    ? 'Tap or swipe to turn a photo'
+    : 'Click, drag or press F to turn a photo'
   panel.innerHTML =
-    '<div class="stack"></div><div class="turn-hint">Turn over the top photo</div><div class="negatives" role="group" aria-label="Choose a photograph"></div>'
+    '<div class="stack"></div><div class="turn-hint">' +
+    hint +
+    '</div><div class="negatives" role="group" aria-label="Choose a photograph"></div>'
   const stack = panel.querySelector<HTMLElement>('.stack')!
   const strip = panel.querySelector<HTMLElement>('.negatives')!
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let turning = false
+  let held: number | undefined
 
   const cards = remaining.map((key, i) => {
     const clue = exhibit(key)!
@@ -37,36 +44,75 @@ export function photoPile(
       '"><span>' +
       Number(number) +
       '</span>'
+    tab.style.gridColumn = String(Number(number))
     strip.append(tab)
     tab.onclick = () => {
-      if (!turning) select(i)
+      if (!turning && held === undefined) select(i)
     }
-    card.onclick = async () => {
-      if (turning || card.inert) return
+    let startX = 0,
+      startY = 0,
+      moved = false
+    const rest = 'rotate(-2deg)'
+    card.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0 || turning || held !== undefined)
+        return
+      held = e.pointerId
+      startX = e.clientX
+      startY = e.clientY
+      moved = false
+      card.setPointerCapture(held)
+    }
+    card.onpointermove = (e) => {
+      if (held !== e.pointerId) return
+      const x = e.clientX - startX
+      moved ||= Math.hypot(x, e.clientY - startY) > 8
+      if (!moved || reduced.matches) return
+      const drag = Math.max(-1, Math.min(1, x / card.offsetWidth))
+      card.style.transform = `translate3d(${drag * 62}%, -2%, 22px) rotateY(${-drag * 72}deg) rotate(${drag * 8 - 2}deg)`
+    }
+    card.onpointercancel = card.onlostpointercapture = (e) => {
+      if (held !== e.pointerId) return
+      held = undefined
+      moved = true
+      card.style.transform = rest
+    }
+    card.onpointerup = (e) => {
+      if (held !== e.pointerId) return
+      held = undefined
+      const x = e.clientX - startX,
+        y = e.clientY - startY
+      moved ||= Math.hypot(x, y) > 8
+      if (Math.abs(x) > Math.max(0.18 * card.offsetWidth, Math.abs(y)))
+        void turn(Math.sign(x))
+      else card.style.transform = rest
+    }
+    card.onclick = (e) => {
+      // A completed drag also dispatches click. Keep native keyboard activation.
+      if (!moved || e.detail === 0) void turn(1)
+    }
+    async function turn(side: number) {
+      if (turning || held !== undefined || card.inert) return
       turning = true
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!reduced.matches) {
         await card
           .animate(
             [
-              { transform: 'rotate(-2deg)' },
+              { transform: card.style.transform },
               {
-                transform:
-                  'translate3d(8%, -4%, 58px) rotateY(-36deg) rotate(3deg)',
-                offset: 0.35,
+                transform: `translate3d(${side * 42}%, -5%, 55px) rotateY(${-side * 96}deg) rotate(2deg)`,
+                offset: 0.42,
               },
               {
-                transform:
-                  'translate3d(60%, -5%, 42px) rotateY(-158deg) rotate(-9deg)',
-                offset: 0.66,
+                transform: `translate3d(${side * 79}%, -2%, 30px) rotateY(${-side * 168}deg) rotate(-7deg)`,
+                offset: 0.74,
               },
               {
-                transform:
-                  'translate3d(calc(55vw + 55%), 6%, 0) rotateY(-180deg) rotate(-10deg)',
+                transform: `translateX(calc(${side * 55}vw + ${side * 60}%)) rotateY(${-side * 180}deg) rotate(-9deg)`,
               },
             ],
             {
-              duration: 650,
-              easing: 'cubic-bezier(.32,0,.66,1)',
+              duration: 540,
+              easing: 'cubic-bezier(.31,.08,.56,.96)',
               fill: 'forwards',
             },
           )
@@ -88,6 +134,16 @@ export function photoPile(
         : 'rotate(' + [5, -7, 9, -10][depth++] + 'deg)'
     })
     cards[index].card.focus({ preventScroll: true })
+  }
+  // Keep the surviving numbers under the same finger after a turn or reload.
+  for (const [i, key] of prints.entries()) {
+    if (remaining.includes(key)) continue
+    const back = document.createElement('span')
+    back.className = 'turned'
+    back.style.gridColumn = String(i + 1)
+    back.setAttribute('aria-hidden', 'true')
+    back.textContent = '0' + (i + 1)
+    strip.append(back)
   }
   select(0)
 }
