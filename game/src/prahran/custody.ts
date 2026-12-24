@@ -5,11 +5,11 @@ import { smooth, focus, blink } from '../cid/moretti.ts'
 const down = new Vector3(0, -1, 0)
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 function joints(root: Object3D) {
-  const bone = (id: string) => root.getObjectByName(id)!
   const body = root
     .getObjectsByProperty('isSkinnedMesh', true)
     .find((m) => m instanceof SkinnedMesh && m.material.name.endsWith('_body'))
   if (!(body instanceof SkinnedMesh)) throw new Error('Missing arrest rig')
+  const bone = (id: string) => body.skeleton.getBoneByName(id)!
   const anchor = (name: string, point: Vector3) =>
     point
       .applyMatrix4(body.bindMatrix)
