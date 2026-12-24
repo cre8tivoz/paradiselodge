@@ -1,11 +1,21 @@
 import { expression } from './expression.ts'
-import { Euler, Quaternion, Vector3, type Object3D } from 'three'
+import { Euler, Quaternion, Vector3, SkinnedMesh, type Object3D } from 'three'
 import { smooth, focus, blink } from '../cid/moretti.ts'
 
 const down = new Vector3(0, -1, 0)
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 function joints(root: Object3D) {
   const bone = (id: string) => root.getObjectByName(id)!
+  const body = root
+    .getObjectsByProperty('isSkinnedMesh', true)
+    .find((m) => m instanceof SkinnedMesh && m.material.name.endsWith('_body'))
+  if (!(body instanceof SkinnedMesh)) throw new Error('Missing arrest rig')
+  const anchor = (name: string, point: Vector3) =>
+    point
+      .applyMatrix4(body.bindMatrix)
+      .applyMatrix4(
+        body.skeleton.boneInverses[body.skeleton.bones.indexOf(bone(name))],
+      )
   return {
     root,
     hips: bone('hips'),
@@ -18,6 +28,14 @@ function joints(root: Object3D) {
       arm: bone('arm_' + id + '_0'),
       elbow: bone('arm_' + id + '_1'),
       hand: bone('hand_' + id),
+      rest: bone('hand_' + id).position.clone(),
+      // Cast.ts builds the flesh off the centreline of the source rig.
+      // Solve for the cuff, then join the heel of the palm at that point.
+      wrist: anchor(
+        'arm_' + id + '_1',
+        v(id === 'l' ? -0.28 : 0.28, 0.938, -0.014),
+      ),
+      heel: anchor('hand_' + id, v(id === 'l' ? -0.283 : 0.283, 0.938, -0.022)),
     })),
   }
 }
@@ -26,7 +44,7 @@ type Side = ReturnType<typeof joints>['sides'][number]
 // Locate the wrist in the lane. Use each rig's bone lengths and an elbow
 // direction so the bend stays outside the other man's body.
 function grip(
-  { arm, elbow, hand }: Side,
+  { arm, elbow, hand, wrist, heel }: Side,
   target: Vector3,
   pole: Vector3,
   fingers: Vector3,
@@ -35,7 +53,7 @@ function grip(
   const inv = arm.parent!.getWorldQuaternion(new Quaternion()).invert()
   const aim = target.clone().sub(from).applyQuaternion(inv)
   const a = elbow.position.length(),
-    b = hand.position.length()
+    b = wrist.length()
   const d = Math.min(aim.length(), a + b - 0.0001)
   aim.normalize()
   pole.applyQuaternion(inv)
@@ -48,7 +66,10 @@ function grip(
   const lower = aim.multiplyScalar(d).sub(upper)
   arm.quaternion.setFromUnitVectors(down, upper.normalize())
   lower.applyQuaternion(arm.quaternion.clone().invert())
-  elbow.quaternion.setFromUnitVectors(down, lower.normalize())
+  elbow.quaternion.setFromUnitVectors(
+    wrist.clone().normalize(),
+    lower.normalize(),
+  )
   // Roll the palm onto the fabric rather than driving the fingertips into it.
   const inverse = elbow.getWorldQuaternion(new Quaternion()).invert()
   hand.quaternion.setFromUnitVectors(down, fingers.normalize())
@@ -58,6 +79,7 @@ function grip(
   const turn = Math.atan2(fingers.dot(palm.clone().cross(down)), palm.dot(down))
   hand.rotateY(-turn)
   hand.quaternion.premultiply(inverse)
+  hand.position.copy(wrist).sub(heel.clone().applyQuaternion(hand.quaternion))
 }
 
 export function custody(victor: Object3D, joey: Object3D) {
@@ -75,11 +97,18 @@ export function custody(victor: Object3D, joey: Object3D) {
     man.hips,
     man.chest,
     man.head,
-    ...man.sides.flatMap((s) => Object.values(s)),
+    ...man.sides.flatMap(({ leg, knee, foot, arm, elbow, hand }) => [
+      leg,
+      knee,
+      foot,
+      arm,
+      elbow,
+      hand,
+    ]),
   ].map((b) => ({ b, q: new Quaternion() }))
   const plantedLeg = new Quaternion().setFromAxisAngle(down, 0.52)
   const start = new Vector3()
-  const pinned = v(0.668, 0.26, -18.39)
+  const pinned = v(0.668, 0.283, -18.39)
   function hold(lookUp: number, clock: number, amused = 0) {
     const lift = smooth(lookUp)
     const breath = Math.sin(clock * 2.19)
@@ -108,15 +137,15 @@ export function custody(victor: Object3D, joey: Object3D) {
     smile(amused)
     grip(
       officer.sides[0],
-      v(0.878, 0.274, -18.283),
+      v(0.86, 0.288, -18.283),
       v(0.55, 0, -0.3),
-      v(0.118, -0.046, 0.071),
+      v(0.118, -0.012, 0.046),
     )
     grip(
       officer.sides[1],
-      v(0.652, 0.304, -18.369),
+      v(0.639, 0.345, -18.356),
       v(-0.75, 0.08, -0.06),
-      v(0.074, -0.072, -0.122),
+      v(0.083, -0.009, -0.09),
     )
     look?.(-1.48, 1.76, -16.842, blink(clock))
   }
@@ -158,11 +187,12 @@ export function custody(victor: Object3D, joey: Object3D) {
     grip(man.sides[0], pinned, v(-0.1, 0.1, -1), v(-1, -0.12, 0.36))
     grip(
       man.sides[1],
-      v(1.03, -0.027, -17.625),
+      v(1.03, 0.023, -17.655),
       v(-0.85, -0.4, 0.43),
-      v(1, 0, 0.16),
+      v(1, 0.09, 0.16),
     )
     man.head.position.lerp(rest, 1 - t)
+    for (const side of man.sides) side.hand.position.lerp(side.rest, 1 - t)
     victor.position.lerp(start, 1 - t)
     for (const { b, q } of saved) b.quaternion.slerp(q, 1 - t)
   }

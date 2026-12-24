@@ -410,9 +410,36 @@ test('Joey holds the same runner down to Miller’s right and looks up without r
     -head
       .getWorldDirection(new Vector3())
       .dot(eye.clone().sub(at(joey, 'head')).normalize())
+  // The cast geometry is offset from its original bones. Check the actual
+  // bind-space centres at the cuff as the palm rotates onto the jacket.
+  function checkWrists(man) {
+    const body = man.children.find((m) => m.material?.name.endsWith('_body'))
+    man.updateMatrixWorld(true)
+    const skin = (name, point) => {
+      const bone = man.getObjectByName(name)
+      const i = body.skeleton.bones.indexOf(bone)
+      return point
+        .applyMatrix4(body.bindMatrix)
+        .applyMatrix4(body.skeleton.boneInverses[i])
+        .applyMatrix4(bone.matrixWorld)
+    }
+    for (const [id, sign] of [
+      ['l', -1],
+      ['r', 1],
+    ]) {
+      const cuff = skin(
+        'arm_' + id + '_1',
+        new Vector3(sign * 0.28, 0.938, -0.014),
+      )
+      const palm = skin('hand_' + id, new Vector3(sign * 0.283, 0.938, -0.022))
+      assert(cuff.distanceTo(palm) < 0.005)
+    }
+  }
+  checkWrists(rakov)
   const down = gaze()
   for (const t of [0, 0.4, 0.7, 1, 2.6]) {
     pair.hold(t / 0.65, t)
+    checkWrists(joey)
     assert(at(joey, 'hand_r').distanceTo(at(rakov, 'hand_l')) < 0.09)
   }
   assert(gaze() > 0.9 && gaze() > down + 0.3)
