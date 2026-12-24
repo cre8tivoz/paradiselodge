@@ -1,6 +1,6 @@
 import { PerspectiveCamera, WebGLRenderer, Vector3 } from 'three'
 import { open, route, spawn, bar, distance, type Point } from './layout.ts'
-import { seat, intervention, escapeAt, escape } from './blocking.ts'
+import { seat, intervention, escapeAt, escape, stepLength } from './blocking.ts'
 import { Encounter, turnTo, type Phase } from './encounter.ts'
 import { buildPub } from './set.ts'
 
@@ -71,8 +71,8 @@ export async function walk(
     lastBoot = boot
     const joe = intervention(event.fight),
       ken = escape(event.flight)
-    const j = Math.floor(joe.metres / 1.06),
-      k = Math.floor(ken.metres / 1.06)
+    const j = Math.floor(joe.metres / stepLength),
+      k = Math.floor(ken.metres / stepLength)
     if (j > lastJoe) stepSound(-0.7 * Math.sin(turnTo(p, joe)), 0.9)
     if (k > lastKen) stepSound(-0.7 * Math.sin(turnTo(p, ken)), 0.84)
     lastJoe = j

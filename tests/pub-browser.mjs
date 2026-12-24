@@ -27,7 +27,10 @@ try {
         touch && id !== 'Phone' && id !== 'NoGL' ? 'reduce' : 'no-preference',
       deviceScaleFactor: Number(process.env.TEST_DPR ?? 1),
     })
-    page.setDefaultTimeout(150000)
+    page.setDefaultTimeout(Number(process.env.TEST_TIMEOUT_MS ?? 150000))
+    page.on('console', (m) => {
+      if (!fallback && m.type() === 'error') errors.push(m.text().slice(0, 160))
+    })
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('response', (r) => {
       if (r.status() >= 400) errors.push(r.url())
@@ -168,7 +171,7 @@ try {
               document.querySelector('#walk').dataset.position.split(',')[1],
             ) < 2.9,
           null,
-          { timeout: 30000 },
+          { timeout: Number(process.env.TEST_TIMEOUT_MS ?? 30000) },
         ),
       )
       await shot('inside')

@@ -129,8 +129,30 @@ import {
   seat,
   splitAt,
   escapeAt,
+  footfall,
+  stepLength,
   latch,
 } from '../game/src/pub/blocking.ts'
+
+test('the pub run plants the stance foot and alternates the recovery leg', () => {
+  const cycle = stepLength * 2
+  for (const leg of [0, 1]) {
+    const start = stepLength * leg
+    const anchor = footfall(start, leg).forward
+    for (let i = 0; i < 34; i++) {
+      const delta = (i * cycle) / 100
+      const planted = footfall(start + delta, leg)
+      assert.equal(planted.rise, 0)
+      assert(Math.abs(planted.forward + delta - anchor) < 1e-6)
+    }
+    for (let i = 0; i <= 100; i++) {
+      const step = footfall(start + (i * cycle) / 100, leg)
+      assert(step.rise >= 0 && step.rise < 0.21)
+      assert(Math.abs(step.forward) < 0.48)
+    }
+    assert(footfall(start + 0.67 * cycle, leg).rise > 0.16)
+  }
+})
 
 test('Moretti runs round the pool table, braces and gets between the two men', () => {
   let last = intervention(0)

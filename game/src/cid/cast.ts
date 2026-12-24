@@ -820,7 +820,7 @@ function upper(
         )
     }
   }
-  if (!fitted) {
+  if (!fitted && role !== 'singlet') {
     const placket: Ring[] = [
       [1.003, 0.128],
       [1.077, 0.126],
@@ -999,7 +999,28 @@ function arms(
         )
       })
     }
-    if (!fitted)
+    if (role === 'singlet') {
+      // Bare upper arm. Taper the deltoid into the biceps without a cuff.
+      loft(
+        shoulder,
+        [
+          [1.306, 0.053, 0.058, 0.002, s * 0.222],
+          [1.346, 0.058, 0.064, -0.001, s * 0.216],
+          [1.393, 0.063, 0.069, -0.003, s * 0.207],
+          [1.431, 0.071, 0.075, 0, s * 0.194],
+          [1.466, 0.077, 0.081, 0.002, s * 0.18],
+          [1.497, 0.071, 0.074, 0.002, s * 0.17],
+          [1.522, 0.048, 0.055, 0, s * 0.161],
+          [1.536, 0.012, 0.014, 0, s * 0.16],
+        ],
+        (a, i) => [
+          0.48 + 0.21 * Math.sin(a),
+          0.74 + 0.019 * i,
+          0.85 + 0.09 * Math.cos(a * 3),
+        ],
+        flesh,
+      )
+    } else if (!fitted)
       loft(
         shoulder,
         sleeve.map(([h, w, d]) => [
@@ -1014,7 +1035,7 @@ function arms(
           (0.9 - i * 0.07) * (role === 'checks' ? 0.58 : 1),
           [0.53, 0.77, 0.92, 0.65, 0.94, 0.99, 1, 0.95, 0.97, 1, 0.96, 0.9][i],
         ],
-        role === 'singlet' ? flesh : fabric[role],
+        fabric[role],
       )
     if (role === 'moretti' && !fitted) {
       // Navy sleeve patch, gold edging and centre.
@@ -1145,7 +1166,7 @@ function arms(
       flesh,
       [0.27, 0, -s * 0.34],
     )
-    if (s < 0 && role !== 'victor') {
+    if (s < 0 && role !== 'victor' && role !== 'singlet') {
       const x = (0.279 + dx) * s
       loft(
         elbow,

@@ -42,6 +42,8 @@ Walk with WASD or the stick. Drag or use the arrows to look. Tap the floor to mo
 
 Turn towards the noise. Move towards Joey to help, then turn back and run down the aisle after Stewart. Getting within reach at the office triggers the arrest. There’s no countdown. **F** or the on-screen action can assist with the turn, offer to help or guide the chase. Looking overrides the camera. Pause to switch off automatic turns. Reduced motion starts with manual camera control.
 
+The two regulars in the back booth react to the fight. They have no evidence to give. The room loads its material and character textures on entry to Mahoney’s.
+
 New visits start at the street door. Older fight preview links also start at the entrance and leave saves untouched. The interview and pursuit run in the same 3D set. If WebGL is unavailable, retry or choose illustrated mode, which uses short captures and stills. The arrest and epilogue dialogue keep the approved stills. The watchhouse scene slides a steel gate over Stewart’s portrait, with a synchronised slam and deadbolt. It fills the upper 68% on portrait phones and uses a still with a manual return to the Lodge for reduced motion or loading failure. Choosing “To Crystal” saves the case and plays the approved six-second toast inline with the clink and pullback. The credits follow playback. Reduced motion or unavailable video keeps the final wide shot on screen until the player advances. Voices are deferred. The old publican model can be repacked with `node game/tools/pack-cast.mjs stewart`.
 
 ## Run locally

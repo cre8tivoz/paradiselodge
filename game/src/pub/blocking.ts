@@ -69,3 +69,19 @@ export function intervention(t: number) {
   }
 }
 export const latch = { x: door.x - 0.34, z: -5.07 }
+
+// Both runners take 1.06 m steps. Each ankle travels backwards relative
+// to the hip at ground speed during stance, then folds under for recovery.
+export const stepLength = 1.06
+export function footfall(metres: number, leg: number) {
+  const cycle = stepLength * 2
+  const phase = (metres / cycle + leg * 0.5) % 1
+  const contact = 0.34
+  const u = Math.max(0, (phase - contact) / (1 - contact))
+  const lift = Math.sin(Math.PI * u)
+  return {
+    forward: cycle * (contact / 2 - phase + ease(u)),
+    rise: 0.19 * lift * lift * (1 + 0.35 * Math.cos(Math.PI * u)),
+    toe: -0.34 * lift * (1 + 0.72 * Math.cos(Math.PI * u)),
+  }
+}
