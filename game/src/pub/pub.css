@@ -353,6 +353,9 @@
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
+  /* Keep the subtitle gradient above the scene even when a side layout
+     removes the centring transform and its stacking context. */
+  isolation: isolate;
   text-shadow:
     0 1px 4px black,
     0 1px 18px #120700;
@@ -564,7 +567,13 @@
     transform: none;
   }
   .pub #exchange:before {
-    bottom: -4vh;
+    inset: -3rem -16% -3rem;
+    background: radial-gradient(
+      ellipse closest-side,
+      #0c0603f5 20%,
+      #0c0603d9 65%,
+      transparent
+    );
   }
   .pub .subjects {
     flex-direction: column;
@@ -577,7 +586,8 @@
     flex: auto;
   }
 }
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 500px) and (orientation: landscape),
+  (pointer: coarse) and (orientation: landscape) {
   .pub #pub-cue[data-phase='accusation'] {
     width: min(46%, 420px);
     transform: none;
