@@ -193,9 +193,14 @@ try {
         async function swipe(fraction, cancel = false) {
           for (const [type, dx] of [
             ['touchStart', 0],
+            ['touchMove', fraction * 0.4],
+            ['touchMove', fraction * 0.85],
             ['touchMove', fraction],
             [cancel ? 'touchCancel' : 'touchEnd', null],
           ]) {
+            // Release at rest. A one-frame fling can suppress the next tap
+            // in Chromium even when the print has already turned.
+            if (type === 'touchEnd') await page.waitForTimeout(160)
             await cd.send('Input.dispatchTouchEvent', {
               type,
               touchPoints:
@@ -215,8 +220,6 @@ try {
         assert.equal(await page.locator('[data-pick]').count(), 4)
         assert.equal((await diary.boundingBox()).x, before.x)
         await cd.detach()
-        // Chromium suppresses taps immediately after a synthetic touch fling.
-        await page.waitForTimeout(350)
       } else await press(frame)
     }
     await press('#tools [data-action=casefile]')
