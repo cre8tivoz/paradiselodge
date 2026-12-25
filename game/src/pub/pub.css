@@ -196,14 +196,73 @@
     mask-image: linear-gradient(90deg, black 82%, transparent);
   }
 }
+.pub #modal.scene.final {
+  display: flex;
+  overflow-y: auto;
+  padding: max(12px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at 50% 35%, #21170e, #080605 68%);
+}
 .scene.final .sheet {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 1;
-  text-align: center;
-  width: min(90%, 470px);
+  width: min(100%, 32em);
+  padding: 0;
+}
+.scene.final h2 {
+  font-size: clamp(42px, 8vh, 92px);
+  margin: 0.12em 0;
+}
+.scene.final p {
+  margin: 0;
+  font:
+    italic clamp(18px, 2.7vh, 32px) Book,
+    serif;
+}
+.scene.final dl {
+  margin: 0 0 4vh;
+}
+.scene.final dl:before {
+  content: '';
+  display: block;
+  width: 5em;
+  height: 1px;
+  background: #d8b48287;
+  margin: 3vh auto;
+}
+.scene.final dd {
+  margin: 0.15em 0 0;
+  font:
+    clamp(20px, min(3.55vh, 6vw), 38px)/1.08 Book,
+    serif;
+}
+.scene.final dd + dt {
+  margin-top: 2.5vh;
+}
+.scene.final .option {
+  width: min(100%, 18em);
+  margin: auto;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .scene.final .sheet {
+    width: min(100%, 62em);
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    align-items: center;
+    gap: 4vh 3vw;
+  }
+  .scene.final header {
+    align-self: end;
+  }
+  .scene.final dl {
+    grid-area: 1 / 2 / 3;
+    margin: 0;
+  }
+  .scene.final dl:before {
+    display: none;
+  }
+  .scene.final .option {
+    margin-top: 0;
+  }
 }
 .pub .scene.closing .backdrop {
   object-fit: contain;

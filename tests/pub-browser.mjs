@@ -105,6 +105,7 @@ try {
       )
     await page.waitForSelector('#enter')
     assert.equal(await page.locator('#walk').count(), fallback ? 0 : 1)
+    assert(await page.isHidden('#prologue'))
     await shot('title')
     await press('#enter')
     console.log(
@@ -416,6 +417,22 @@ try {
     }
     await page.waitForSelector('.final', { timeout: 12000 })
     assert.match(await page.textContent('.final'), /For Crystal Beckham/)
+    assert.deepEqual(await page.locator('.final dl > *').allInnerTexts(), [
+      'DESIGNED BY',
+      'Slopicelli Andronis & Claudia\nat Rude Llama Co',
+      'STORY BY',
+      'Billy Haddad',
+      'IMAGE & 3D BY',
+      'GPTImage, Blender & Three.js',
+      'ORIGINAL SOUNDTRACK BY',
+      'Rude Llama Co',
+    ])
+    assert(
+      await page
+        .locator('.final button')
+        .evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight),
+    )
+    await shot('credits')
     assert.equal(await page.locator('video').count(), 0)
     if (!touch) {
       await page.waitForSelector('.final button:enabled')
@@ -425,6 +442,7 @@ try {
       assert(data.evidence.includes('interview.name'))
       await choose('title')
       await page.waitForSelector('#mahoneys')
+      assert(await page.isHidden('#prologue'))
       await shot('replay')
       await page.focus('#mahoneys')
       await page.keyboard.press('Enter')

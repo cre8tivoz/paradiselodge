@@ -648,9 +648,24 @@ function ending() {
 function credits() {
   overlay(
     'scene final',
-    '<div class="sheet"><div class="small">The Paradise Lodge</div><h2>The End</h2><p>For Crystal Beckham</p>' +
-      btn(1, 'Return to title', 'title') +
-      '</div>',
+    `<div class="sheet">
+      <header>
+        <div class="small">The Paradise Lodge</div>
+        <h2>The End</h2>
+        <p>For Crystal Beckham</p>
+      </header>
+      <dl>
+        <dt class="small">Designed by</dt>
+        <dd>Slopicelli Andronis &amp; Claudia<br>at Rude Llama Co</dd>
+        <dt class="small">Story by</dt>
+        <dd>Billy Haddad</dd>
+        <dt class="small">Image &amp; 3D by</dt>
+        <dd>GPTImage, Blender &amp; Three.js</dd>
+        <dt class="small">Original soundtrack by</dt>
+        <dd>Rude Llama Co</dd>
+      </dl>
+      ${btn(1, 'Return to title', 'title')}
+    </div>`,
   )
 }
 function start() {

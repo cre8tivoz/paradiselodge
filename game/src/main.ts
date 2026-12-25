@@ -53,6 +53,7 @@ const file = new CaseFile(),
 const replay = new Save('paradise-lodge.v2.replay')
 const replaying = () => save.read()?.completed.includes('scene1') ?? false
 if (!replaying()) {
+  el('title').classList.add('opening')
   for (const id of save.read()?.evidence ?? []) file.file(id, 'prior_save')
 }
 const bedImage = '/room/bed-wide.webp'
@@ -682,6 +683,7 @@ function finalWord() {
   )
 }
 function unlockStation() {
+  el('title').classList.remove('opening')
   el('enter').firstChild!.textContent = 'Replay Chapter One '
   el('station').hidden = false
   const completed = save.read()?.completed
