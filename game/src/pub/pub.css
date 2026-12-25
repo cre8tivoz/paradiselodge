@@ -353,6 +353,9 @@
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
+  /* Keep the subtitle gradient above the scene even when a side layout
+     removes the centring transform and its stacking context. */
+  isolation: isolate;
   text-shadow:
     0 1px 4px black,
     0 1px 18px #120700;
@@ -507,4 +510,89 @@
   font: 14px Type;
   color: var(--ochre);
   padding: 0 1rem;
+}
+
+/* Miller's questions are spoken lines. Let them wrap without shrinking
+   the number and chevron, including the longer demand to see the office. */
+.pub :is(.subjects, .ken, .arrest) .option {
+  align-items: center;
+  gap: 0.68em;
+  line-height: 1.27;
+}
+.pub :is(.subjects, .ken, .arrest) .option svg {
+  flex: 0 0 1.1em;
+}
+.pub .subjects .option:only-child {
+  max-width: 610px;
+}
+.pub #exchange .asked .small,
+.pub .context .small {
+  display: block;
+  margin-bottom: 0.25em;
+}
+.pub #exchange .asked {
+  text-wrap: balance;
+}
+.pub #pub-cue[data-phase='accusation'] {
+  bottom: max(7%, 72px);
+}
+@media (max-width: 800px) and (orientation: portrait),
+  (pointer: coarse) and (orientation: portrait) {
+  .pub #exchange {
+    bottom: calc(
+      clamp(98px, 13vw, 135px) + max(5vh, env(safe-area-inset-bottom)) + 12px
+    );
+    max-height: calc(100% - 190px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    pointer-events: auto;
+    padding: 12px 5px 4px;
+    background: linear-gradient(transparent, #0b0601bd 23%, #0b06015c);
+  }
+  .pub #pub-cue[data-phase='accusation'] {
+    bottom: calc(
+      clamp(98px, 13vw, 135px) + max(5vh, env(safe-area-inset-bottom)) + 12px
+    );
+  }
+}
+
+.pub #exchange:before {
+  bottom: 0;
+}
+@media (pointer: coarse) and (orientation: landscape) and (min-height: 501px) {
+  .pub #exchange {
+    width: min(46%, 510px);
+    bottom: 9%;
+    right: 3%;
+    left: auto;
+    transform: none;
+  }
+  .pub #exchange:before {
+    inset: -3rem -16% -3rem;
+    background: radial-gradient(
+      ellipse closest-side,
+      #0c0603f5 20%,
+      #0c0603d9 65%,
+      transparent
+    );
+  }
+  .pub .subjects {
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+  }
+  .pub .subjects .option {
+    width: 100%;
+    max-width: none;
+    flex: auto;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape),
+  (pointer: coarse) and (orientation: landscape) {
+  .pub #pub-cue[data-phase='accusation'] {
+    width: min(46%, 420px);
+    transform: none;
+    left: auto;
+    right: 3%;
+    bottom: 8%;
+  }
 }

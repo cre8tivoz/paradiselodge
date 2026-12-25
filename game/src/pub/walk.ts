@@ -1,13 +1,15 @@
+import type { Exhibit } from './case.ts'
+import type { Subject } from './stewart.ts'
 import { PerspectiveCamera, WebGLRenderer, Vector3 } from 'three'
 import { open, route, spawn, bar, distance, type Point } from './layout.ts'
-import { seat, intervention, escapeAt, escape } from './blocking.ts'
+import { seat, intervention, escapeAt, escape, stepLength } from './blocking.ts'
 import { Encounter, turnTo, type Phase } from './encounter.ts'
 import { buildPub } from './set.ts'
 
 const limit = (v: number, n: number) => Math.max(-n, Math.min(v, n))
 export async function walk(
   chase: boolean,
-  atBar: boolean,
+  atBar: false | 'seated' | 'standing',
   focus: (
     moving: boolean,
     near: boolean,
@@ -41,7 +43,7 @@ export async function walk(
   if (chase || atBar) Object.assign(p, seat, { yaw: chase ? 0.12 : 1.19 })
   let autoTurn = !reduced
   const event = new Encounter(chase)
-  if (atBar && !chase) event.standing = false
+  if (atBar === 'seated' && !chase) event.standing = false
   const keys = new Set<string>(),
     taps = new Set<string>()
   let paused = true,
@@ -55,13 +57,49 @@ export async function walk(
     assist = false,
     stride = 0,
     clock = 0,
-    height = 1.585,
+    height = event.standing ? 1.585 : 1.32,
     bob = 0
   let lastLook = -10,
     lastStep = -10
   let caught = false,
     talking = false,
     spoken = -10
+  let subject: Subject | undefined
+  let close = 0
+  function frameBar(dt: number) {
+    // Keep the player's position and heading. Back off the lens as soon as
+    // they move or look away, before Joey crosses the aisle.
+    const active =
+      talking &&
+      near() &&
+      Math.abs(turnTo(p, bar)) < 0.32 &&
+      (event.phase === 'bar' || event.phase === 'accusation')
+    if (!active && !close && dt) return
+    const amount = active ? 1 : 0
+    close += (amount - close) * (reduced ? 1 : 1 - Math.exp(-dt * 6))
+    if (Math.abs(amount - close) < 0.001) close = amount
+    const compact =
+      innerWidth > innerHeight &&
+      (innerHeight <= 500 || matchMedia('(pointer:coarse)').matches)
+    const range = Math.min(1, distance(p, bar) / 2.3)
+    const seated = (1.585 - height) / 0.265
+    const zoom = Math.max(1, (1.72 + 0.19 * seated) * range)
+    cam.zoom = 1 + (zoom - 1) * close
+    // Ease the framing with Miller's eye height as he sits. Keep Ken
+    // clear of the title and beside the choices on a landscape phone.
+    const side = compact ? 0.246 : 0
+    const top = compact ? -0.016 : 0.128
+    const bottom = compact ? -0.302 : cam.aspect < 0.8 ? -0.061 : -0.129
+    const up = top + (bottom - top) * seated
+    cam.setViewOffset(
+      innerWidth,
+      innerHeight,
+      innerWidth * side * close,
+      innerHeight * up * close,
+      innerWidth,
+      innerHeight,
+    )
+  }
   let lastBoot = 0,
     lastJoe = 0,
     lastKen = chase ? 6 : 0
@@ -71,8 +109,8 @@ export async function walk(
     lastBoot = boot
     const joe = intervention(event.fight),
       ken = escape(event.flight)
-    const j = Math.floor(joe.metres / 1.06),
-      k = Math.floor(ken.metres / 1.06)
+    const j = Math.floor(joe.metres / stepLength),
+      k = Math.floor(ken.metres / stepLength)
     if (j > lastJoe) stepSound(-0.7 * Math.sin(turnTo(p, joe)), 0.9)
     if (k > lastKen) stepSound(-0.7 * Math.sin(turnTo(p, ken)), 0.84)
     lastJoe = j
@@ -95,6 +133,8 @@ export async function walk(
       event.help,
       event.phase === 'noise' ? event.elapsed : -1,
       clock - spoken,
+      subject,
+      height,
     )
     renderer.render(world.scene, cam)
     canvas.dataset.position = [p.x, p.z].map((v) => v.toFixed(3)).join(',')
@@ -115,7 +155,7 @@ export async function walk(
   function resize() {
     cam.aspect = innerWidth / innerHeight
     cam.fov = cam.aspect < 0.8 ? 73 : cam.aspect > 2 ? 52 : 58
-    cam.updateProjectionMatrix()
+    frameBar(0)
     renderer.setDrawingBufferSize(
       innerWidth,
       innerHeight,
@@ -221,6 +261,7 @@ export async function walk(
     }
     const delta = distance(before, p)
     if (delta > 0.001) {
+      talking = false
       event.standing = true
       lastStep = clock
       stride += delta
@@ -292,6 +333,7 @@ export async function walk(
     if (talking && !near()) talking = false
     const targetHeight = event.standing ? 1.585 : 1.32
     height += (targetHeight - height) * (reduced ? 1 : 1 - Math.exp(-dt * 7))
+    frameBar(dt)
     footsteps()
     if (event.canCatch(p) && !caught) {
       caught = true
@@ -490,21 +532,27 @@ export async function walk(
       draw()
       wake()
     },
-    talk() {
-      if (!talking) {
+    talk(standing: boolean, topic?: Exhibit) {
+      subject = topic
+      if (!talking || event.standing !== standing) {
         assist = autoTurn
-        event.standing = false
+        event.standing = standing
         guide = undefined
       }
       talking = true
+      if (reduced) {
+        height = standing ? 1.585 : 1.32
+        frameBar(0)
+      }
       spoken = clock
     },
-    refusal() {
+    accusation() {
       if (event.phase === 'bar') {
-        event.change('refusal')
+        talking = true
+        event.change('accusation')
         spoken = clock
-        talking = false
-        changed('refusal')
+        subject = 'office'
+        changed('accusation')
       }
     },
     intervene() {

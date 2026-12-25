@@ -16,7 +16,7 @@ const legacyPreview =
 const log = finale(undefined, legacyPreview)
 const has = (id: Beat) => log.done.includes(id)
 const next = () => log.choices[0]
-const wantsWalk = () => next() === 'talk' || next() === 'catch'
+const wantsWalk = () => next() === 'introduce' || next() === 'catch'
 const pursuit = () => has('fight')
 const pub = (id: string) => '/pub/' + id + '.webp'
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -36,13 +36,15 @@ cue.id = 'pub-cue'
 cue.setAttribute('role', 'status')
 game.append(cue)
 
+const introduction = 'I am here to talk about the death of Crystal Beckham.'
+const acknowledgement = 'Yeah, I knew Crystal. She was in here that night.'
+const accusation =
+  'I have reason to believe Crystal Beckham was blackmailing you for selling gear at the bar, so let’s go have a look in your office.'
+const threat = 'I’ll ruin you now or ruin you later. Your choice.'
 function hint(phase: Phase) {
   switch (phase) {
-    case 'refusal':
-      return [
-        'Ken Stewart',
-        '“You got a warrant? Then you’re not going in there.”',
-      ]
+    case 'accusation':
+      return ['Detective Miller', line(accusation)]
     case 'noise':
       return ['Mahoney’s', 'A loud fight has broken out behind you.']
     case 'separate':
@@ -85,7 +87,7 @@ function focus(
 ) {
   if (phase === 'chase' && !warning && cue.dataset.phase !== 'chase')
     cueFor('chase')
-  const inTalk = !!live && phase === 'bar' && near && has('talk')
+  const inTalk = !!live && phase === 'bar' && near && has('introduce')
   if (speech.hidden === inTalk) {
     speech.hidden = !inTalk
     game.classList.toggle('in-talk', inTalk)
@@ -114,7 +116,7 @@ function focus(
         : 'Ken Stewart'
   const label =
     arrow === '←' ? '← ' + target : arrow === '→' ? target + ' →' : target
-  game.classList.toggle('responding', phase === 'refusal')
+  game.classList.toggle('responding', phase === 'accusation')
   if (el('verb').textContent === verb && el('focusname').textContent === label)
     return
   el('focusname').textContent = label
@@ -123,32 +125,6 @@ function focus(
   el('touchwords').textContent = verb + ' ›'
   el('glass').setAttribute('href', moving ? '#cross' : '#right')
 }
-function liveInterview() {
-  const prior = log.done.at(-1) as Exhibit
-  const [question, answer] = leads.includes(prior)
-    ? [exhibits[prior][1], exhibits[prior][2]]
-    : [
-        'Where were you on Friday night, Ken?',
-        'Friday night? I was here till close. Ask anyone who was on. They’ll tell you.',
-      ]
-  const choices =
-    next() === 'office'
-      ? reply('office', 'Let’s have a look in your office, Ken.')
-      : log.choices
-          .map((key, i) => btn(i + 1, exhibits[key as Exhibit][0], 'do-' + key))
-          .join('')
-  speech.innerHTML =
-    '<div class="asked">' +
-    question +
-    '</div><span class="small">Kenneth Stewart</span><p>' +
-    line(answer) +
-    '</p><div class="subjects">' +
-    choices +
-    '</div>'
-  resume()
-  if (live?.near()) live.talk()
-}
-
 function still() {
   live = undefined
   speech.hidden = true
@@ -181,7 +157,7 @@ function act() {
     live.intervene()
     return
   }
-  if (live && live.phase() === 'bar' && live.near() && has('talk')) {
+  if (live && live.phase() === 'bar' && live.near() && has('introduce')) {
     speech.querySelector<HTMLButtonElement>('button')?.click()
     return
   }
@@ -237,7 +213,7 @@ function casefile() {
       (pursuit()
         ? item(
             'Office door',
-            'Stewart wants a warrant. Joey’s got the two at the pool table.',
+            'Stewart bolted when I asked to see his office. Joey’s got the two at the pool table.',
           )
         : item(
             'Ken Stewart',
@@ -340,65 +316,90 @@ function question(k: Exhibit) {
   )
 }
 function interview() {
-  if (live) {
-    liveInterview()
-    return
-  }
-  const prev = log.done.at(-1) as Exhibit
-  const response = leads.includes(prev)
-    ? exhibits[prev][2]
-    : 'Friday night? I was here till close. Ask anyone who was on. They’ll tell you.'
-  const buttons =
-    next() === 'office'
-      ? reply('office', 'Let’s have a look in your office, Ken.')
+  const standing = next() === 'talk'
+  const last = log.done.at(-1) as Exhibit
+  const [question, answer] = standing
+    ? [introduction, acknowledgement]
+    : leads.includes(last)
+      ? [exhibits[last][1], exhibits[last][2]]
+      : ['', 'What do you want to know?']
+  const buttons = standing
+    ? reply('talk', 'Sit down with Ken')
+    : next() === 'office'
+      ? reply('office', accusation)
       : log.choices
           .map((key, i) =>
-            btn(i + 1, exhibits[key as Exhibit][0], 'show-' + key),
+            btn(
+              i + 1,
+              exhibits[key as Exhibit][1],
+              (live ? 'do-' : 'show-') + key,
+            ),
           )
           .join('')
-  frame(
-    pub('05'),
-    'Kenneth Stewart',
-    line(response),
-    buttons,
-    'ken',
-    log.done.at(-1) === 'talk' ? 'Where were you on Friday night, Ken?' : '',
-  )
+  const asked = question
+    ? '<span class="small">Detective Miller</span>' + line(question)
+    : ''
+  if (!live) {
+    frame(pub('05'), 'Kenneth Stewart', line(answer), buttons, 'ken', asked)
+    return
+  }
+  speech.innerHTML =
+    (asked ? '<div class="asked">' + asked + '</div>' : '') +
+    '<span class="small">Kenneth Stewart</span><p>' +
+    line(answer) +
+    '</p><div class="subjects">' +
+    buttons +
+    '</div>'
+  speech.scrollTop = 0
+  live.talk(standing, leads.includes(last) ? last : undefined)
+  resume()
 }
+
 function render() {
   const key = next()
   if (wantsWalk()) {
     resume()
     return
   }
-  if (leads.includes(key as Exhibit) || key === 'office') {
+  if (key === 'talk' || leads.includes(key as Exhibit) || key === 'office') {
     interview()
     return
   }
   if (key === 'fight') {
     if (live) {
-      live.refusal()
+      live.accusation()
       resume()
       return
     }
     frame(
       pub('05'),
-      'Kenneth Stewart',
-      line('You got a warrant? Then you’re not going in there.'),
-      btn(1, 'What are you hiding, Ken?', 'noise'),
+      'Detective Miller',
+      line(accusation),
+      btn(1, 'Wait for Ken’s answer', 'noise'),
       'ken',
     )
     return
   }
   if ((key === 'arrest' || key === 'custody') && !reduced.matches)
     prepared ??= prepareCell()
+  if (key === 'challenge') {
+    frame(
+      pub('07'),
+      'Kenneth Stewart',
+      line('Get your fuckin hands off me copper, I didn’t do shit.'),
+      reply('challenge', threat),
+      'arrest',
+    )
+    return
+  }
   if (key === 'arrest') {
     frame(
       pub('07'),
-      'Detective Miller',
-      line('I’ll ruin you now or ruin you later. Your choice.'),
+      'Kenneth Stewart',
+      line('That bitch was fleecing me for a grand a month! She had to go!'),
       reply('arrest', 'Place Stewart under arrest'),
       'arrest',
+      '<span class="small">Detective Miller</span>' + line(threat),
     )
     return
   }
@@ -956,7 +957,7 @@ async function init() {
       const { walk } = await import('./walk.ts')
       live = await walk(
         pursuit(),
-        has('talk'),
+        has('talk') ? 'seated' : has('introduce') ? 'standing' : false,
         focus,
         changed,
         () => advance('catch'),
@@ -980,7 +981,9 @@ async function init() {
     (live
       ? 'Walkable 3D'
       : has('catch')
-        ? 'Epilogue'
+        ? has('custody')
+          ? 'Epilogue'
+          : 'Office'
         : '3D unavailable on this browser') +
     (log.campaign
       ? ''

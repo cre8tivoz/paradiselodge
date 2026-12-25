@@ -3,19 +3,19 @@ import { Save, type SaveData } from '../core/save.ts'
 export const exhibits = {
   diary: [
     'Crystal’s diary',
-    'Tuesday, three o’clock. Mark says he left at seven and Crystal stayed on.',
+    'Crystal’s diary puts her here Tuesday. Did she stay after Mark left?',
     'She stopped for another drink. What of it?',
     'Stewart confirms Crystal stayed for another drink after Mark left.',
   ],
   lighter: [
     'The lighter',
-    'We found your lighter in her room.',
+    'How did a Mahoney’s lighter end up in Crystal’s room?',
     'Used to give ’em out by the box. You want one?',
     'Stewart says the pub gave the lighters away.',
   ],
   rakov: [
     'Rakov’s statement',
-    'Victor Rakov reckons Crystal was blackmailing you.',
+    'Rakov says Crystal was blackmailing you. Was she?',
     'He’d sell his own mother to get out of a cell.',
     'Stewart knows Victor Rakov.',
   ],
@@ -23,10 +23,12 @@ export const exhibits = {
 export type Exhibit = keyof typeof exhibits
 export const leads = Object.keys(exhibits) as Exhibit[]
 export const captions = {
-  talk: 'Question Stewart',
+  introduce: 'Talk to Ken Stewart',
+  talk: 'Sit down with Ken',
   office: 'Ask about the office',
   fight: 'Stand up to help Moretti',
   catch: 'Catch Stewart at the office',
+  challenge: 'Answer Stewart',
   arrest: 'Arrest Kenneth Stewart',
   custody: 'Take Stewart into custody',
   steps: 'Return to Grey Street',
@@ -41,11 +43,13 @@ export const captions = {
 }
 export type Beat = keyof typeof captions | Exhibit
 const sequence: Beat[] = [
+  'introduce',
   'talk',
   ...leads,
   'office',
   'fight',
   'catch',
+  'challenge',
   'arrest',
   'custody',
   'steps',
@@ -81,12 +85,12 @@ export function finale(save = new Save(), rehearsal = false) {
   if (campaign)
     for (const id of source!.evidence) {
       const key = id.slice(prefix.length) as Beat
-      if (
-        id.startsWith(prefix) &&
-        options(done).includes(key) &&
-        key !== 'last'
-      )
-        done.push(key)
+      if (!id.startsWith(prefix) || key === 'last') continue
+      // Earlier saves went straight to the stool and straight to the arrest.
+      const next = options(done)[0]
+      if (key === 'talk' && next === 'introduce') done.push('introduce')
+      if (key === 'arrest' && next === 'challenge') done.push('challenge')
+      if (options(done).includes(key)) done.push(key)
     }
   return {
     campaign,

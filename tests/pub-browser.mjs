@@ -27,7 +27,10 @@ try {
         touch && id !== 'Phone' && id !== 'NoGL' ? 'reduce' : 'no-preference',
       deviceScaleFactor: Number(process.env.TEST_DPR ?? 1),
     })
-    page.setDefaultTimeout(150000)
+    page.setDefaultTimeout(Number(process.env.TEST_TIMEOUT_MS ?? 150000))
+    page.on('console', (m) => {
+      if (!fallback && m.type() === 'error') errors.push(m.text().slice(0, 160))
+    })
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('response', (r) => {
       if (r.status() >= 400) errors.push(r.url())
@@ -168,7 +171,7 @@ try {
               document.querySelector('#walk').dataset.position.split(',')[1],
             ) < 2.9,
           null,
-          { timeout: 30000 },
+          { timeout: Number(process.env.TEST_TIMEOUT_MS ?? 30000) },
         ),
       )
       await shot('inside')
@@ -196,16 +199,42 @@ try {
     await shot('ken')
     await act()
     await page.waitForSelector(fallback ? '.ken' : '#exchange:visible')
-    if (!fallback)
-      assert.equal(await page.locator('#exchange button').count(), 3)
+    const dialogue = fallback ? '.ken .dialogue' : '#exchange'
+    const current = () => page.innerText(dialogue)
+    assert.match(
+      await current(),
+      /I am here to talk about the death of Crystal Beckham/,
+    )
+    assert.match(await current(), /I knew Crystal.*in here that night/)
+    assert.equal(await page.locator(dialogue + ' button').count(), 1)
+    await shot('introduction')
+    await choose('do-talk')
+    assert.equal(await page.locator(dialogue + ' button').count(), 3)
     await shot('talk')
     if (fallback) {
       await choose('show-lighter')
       await choose('back')
     }
     for (const key of ['rakov', 'diary', 'lighter']) {
+      const button = page.locator(
+        '[data-action="' + (fallback ? 'show-' : 'do-') + key + '"]:visible',
+      )
+      const question = (await button.textContent())
+        .replace(/^0[123]/, '')
+        .trim()
+      assert.match(question, /\?$/)
       if (fallback) await choose('show-' + key)
       await choose('do-' + key)
+      const exchange = await page.textContent(dialogue)
+      assert(exchange.includes(question))
+      assert.match(
+        exchange,
+        {
+          rakov: /sell his own mother/,
+          diary: /another drink/,
+          lighter: /out by the box/,
+        }[key],
+      )
       await shot(key)
       if (!touch && key === 'rakov') {
         await page.reload()
@@ -237,7 +266,15 @@ try {
           attributeFilter: ['data-take'],
         })
       })
+    assert.match(
+      await current(),
+      /blackmailing you for selling gear at the bar/,
+    )
     await choose('do-office')
+    assert.match(
+      await page.textContent(fallback ? dialogue : '#pub-cue'),
+      /let’s go have a look in your office/,
+    )
     if (fallback) {
       await choose('noise')
       await choose('turn')
@@ -301,8 +338,31 @@ try {
       assert.notEqual(await position(), before)
     }
     await page.waitForSelector('.arrest')
-    await shot('arrest')
+    assert.match(
+      await page.textContent('.arrest p'),
+      /Get your fuckin hands off me copper, I didn’t do shit/,
+    )
+    assert.match(
+      await page.textContent('.arrest button'),
+      /I’ll ruin you now or ruin you later/,
+    )
+    await shot('protest')
+    await choose('do-challenge')
+    assert.match(
+      await page.textContent('.arrest .context'),
+      /I’ll ruin you now or ruin you later/,
+    )
+    assert.match(
+      await page.textContent('.arrest p'),
+      /That bitch was fleecing me for a grand a month! She had to go!/,
+    )
+    await shot('confession')
     await choose('do-arrest')
+    assert.match(
+      await page.textContent('.arrest p'),
+      /under arrest for the murder of Crystal Beckham/,
+    )
+    await shot('arrest')
     await choose('do-custody')
     const view = page.locator('.custody .cell-view')
     await view.waitFor()
