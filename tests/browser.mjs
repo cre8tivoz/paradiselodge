@@ -57,6 +57,16 @@ try {
       await p.locator('#mode').textContent(),
       id === 'NoGL' ? 'Illustrated mode · 3D unavailable' : 'Walkable 3D',
     )
+    assert(await p.isVisible('#prologue'))
+    assert.match(
+      await p.innerText('#prologue'),
+      /Detective Graham Miller & his protégé, Constable Joey Moretti/,
+    )
+    assert(
+      await p
+        .locator('#enter')
+        .evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight),
+    )
     await shot('title')
     await click('#enter')
     if (id !== 'NoGL') {
