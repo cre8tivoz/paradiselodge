@@ -128,7 +128,8 @@ export const viewpoints: Record<number, Pose> = {
   13: view(13, -1.4, -2.23),
   14: view(14, -3.8, 5.99, 'upper', -0.54),
   15: view(15, -11.25, 3.64, 'ground', -0.48),
-  16: view(16, -9.21, 1, 'ground'),
+  // The direct line from the gate clears the shed and meets the kitchen aisle.
+  [kitchen]: view(kitchen, -8.27, 1, 'ground'),
   17: view(17, -6.86, 1, 'ground', -0.07),
   18: view(18, -1.05, 1, 'ground', -0.09),
   19: view(19, -0.04, 2.63, 'ground', -0.11),
@@ -136,7 +137,8 @@ export const viewpoints: Record<number, Pose> = {
   21: view(21, 0.85, 1.43),
   22: view(22, 0.96, 1.48),
   24: view(24, 4.46, 1, 'ground', -0.34),
-  25: view(25, 13.49, -1.74, 'ground', -0.137),
+  // Stay on the centreline of the steps, between the two constables.
+  [car]: view(car, 12.6, 1, 'ground'),
   23: view(23, -10.45, 5.99, 'ground', -0.19),
 }
 export function onDeck(p: Position) {

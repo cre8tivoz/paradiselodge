@@ -265,9 +265,14 @@ function fallback() {
   moving = false
   aim()
 }
+// The illustrated route has a separate still for the front steps.
+function departureTarget() {
+  return live || zone === 'Grey Street' || zone === 'Front steps'
+    ? car
+    : exitSteps
+}
 function suggest() {
-  if (departing)
-    return zone === 'Grey Street' || zone === 'Front steps' ? car : exitSteps
+  if (departing) return departureTarget()
   switch (zone) {
     case 'Grey Street':
       return tape
@@ -305,7 +310,6 @@ function track(
 ) {
   if (zone !== area) {
     zone = area
-    if (el('title').hidden && area === 'Room 1A') score.stop(2)
     el('loc').querySelector('h2')!.textContent = area
   }
   if (greeted && (zone === 'First floor' || zone === 'Room 1A')) upstairs = true
@@ -578,7 +582,7 @@ function change(d: number): void {
   if (departing && d > 0)
     return active === car && markerVisible && near
       ? act()
-      : go(zone === 'Grey Street' || zone === 'Front steps' ? car : exitSteps)
+      : go(departureTarget())
   if (!markerVisible) return go(active)
   if (active === diary && d > 0) return act()
   if (active === returnDoor || active === 0) return go(bedTarget)
@@ -713,7 +717,11 @@ function finalWord() {
   panel(
     'conversation rosie farewell',
     '<div class="interview"><div class="small">Rosie Lodge · Parlour</div><p>“Crystal was one of my favourite girls. I hope you find whoever did this to her. She definitely didn’t OD.”</p>' +
-      btn(1, 'Walk to the front steps', 'go-' + exitSteps) +
+      btn(
+        1,
+        live ? 'Walk to the car' : 'Walk to the front steps',
+        'go-' + departureTarget(),
+      ) +
       btn(2, 'Open case file', 'casefile') +
       '</div>',
   )

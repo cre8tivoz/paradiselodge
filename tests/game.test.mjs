@@ -141,7 +141,16 @@ test('walk through both leaves, round the verandah and back without crossing the
   assert(p.x < 0)
 })
 
-import { viewpoints } from '../game/src/room/layout.ts'
+import {
+  car,
+  diary,
+  exitSteps,
+  gate,
+  kitchen,
+  pathTo,
+  targets,
+  viewpoints,
+} from '../game/src/room/layout.ts'
 test('each guided stop sees its target and the lane unlocks a question for Moretti', () => {
   for (const [id, p] of Object.entries(viewpoints))
     assert(hasSightLine(p, Number(id)), id)
@@ -293,4 +302,32 @@ test('guided walks can resume from behind the coop, verandah windows and open do
       level + ' ' + x + ',' + z,
     )
   }
+})
+
+test('the lane gate has a direct walk to the back door, clear of the shed', () => {
+  const start = viewpoints[gate]
+  const end = viewpoints[kitchen]
+  assert.deepEqual(pathTo(start, end), [end])
+  assert(inReach(end, kitchen))
+  assert.equal(end.z, targets[kitchen][2])
+  let previous = start
+  for (const point of stepsTo(start, end)) {
+    assert(point.x > previous.x && point.z < previous.z)
+    previous = point
+  }
+})
+
+test('the walk from the diary goes straight down the steps to the car', () => {
+  const end = viewpoints[car]
+  const path = stepsTo(viewpoints[diary], end)
+  assert(path.length > 0 && inReach(end, car))
+  assert.deepEqual(pathTo(viewpoints[exitSteps], end), [end])
+  let previous = viewpoints[diary]
+  for (const point of path) {
+    assert(point.x > previous.x)
+    if (point.x >= viewpoints[exitSteps].x)
+      assert.equal(point.z, viewpoints[exitSteps].z)
+    previous = point
+  }
+  assert(Math.abs(viewpoints[exitSteps].yaw - end.yaw) < Math.PI / 24)
 })

@@ -1,6 +1,6 @@
 import { audioButton, musicLevel, onMixChange } from './audio.ts'
 
-// Only the prologue repeats while the player reads.
+// The story and Chapter One run to player-controlled transitions.
 const cues = {
   'paradise-lodge': 0.135,
   'st-kilda-precinct': 0.12,
@@ -108,7 +108,7 @@ async function load(cue: Cue, reveal?: Promise<unknown>) {
       gain.disconnect()
       if (playing === track) playing = undefined
     }
-    source.loop = cue === 'prologue'
+    source.loop = cue === 'prologue' || cue === 'paradise-lodge'
     gain.gain.setTargetAtTime(
       cues[cue],
       ctx.currentTime,
