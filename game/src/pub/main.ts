@@ -1,3 +1,4 @@
+import { audioButton, effectsLevel, effectsOutput } from '../audio.ts'
 import { score } from '../score.ts'
 import type { Phase } from './encounter.ts'
 import '../cid/station.css'
@@ -300,7 +301,8 @@ function frame(
       line +
       '</p>' +
       actions +
-      '</div>',
+      '</div>' +
+      (style === 'evening' || style.startsWith('toast') ? audioButton : ''),
   )
 }
 const line = (text: string) => '“' + text + '”'
@@ -368,7 +370,7 @@ function render() {
   if (key === 'custody') score.stop()
   if (key && ['graham', 'joe', 'toast', 'last'].includes(key)) {
     score.evening()
-    score.volume(key === 'graham' ? 1 : key === 'last' ? 0.16 : 0.46)
+    score.volume(key === 'graham' ? 1 : key === 'last' ? 0.12 : 0.22)
   }
   if (wantsWalk()) {
     resume()
@@ -605,7 +607,7 @@ function cell() {
         if (offset >= buffer.duration) return
         const source = ctx.createBufferSource()
         source.buffer = buffer
-        source.connect(ctx.destination)
+        source.connect(effectsOutput(ctx))
         source.start(0, offset)
       })
       window.setTimeout(() => {
@@ -626,8 +628,27 @@ function cell() {
 function stillToast() {
   frame(pub('10'), 'Mahoney’s', '', btn(1, 'Finish', 'finish'), 'toast')
 }
+function mixClink(video: HTMLVideoElement) {
+  const level = effectsLevel()
+  video.muted = level === 0
+  if (!level) return
+  try {
+    video.volume = level
+    if (Math.abs(video.volume - level) < 0.001) return
+  } catch {
+    // Some mobile browsers reserve media volume for the hardware buttons.
+  }
+  enableSound()
+  if (audio) {
+    try {
+      audio.createMediaElementSource(video).connect(effectsOutput(audio))
+    } catch {
+      // Leave native playback available if Web Audio routing is unavailable.
+    }
+  }
+}
 function ending() {
-  score.volume(0.08)
+  score.volume(0.06)
   if (reduced.matches) return stillToast()
 
   // The last reply has saved the case. Keep the clip inside that user gesture.
@@ -636,6 +657,7 @@ function ending() {
     '<video class="backdrop" playsinline poster="/pub/09.webp" src="/pub/to-crystal.mp4" aria-label="Graham and Joey clink glasses in memory of Crystal as the view pulls back."></video>',
   )
   const video = modal.querySelector('video')!
+  mixClink(video)
   const finish = (show: () => void) => {
     if (!video.isConnected) return
     window.clearTimeout(timer)
@@ -660,7 +682,7 @@ function ending() {
   })
 }
 function credits() {
-  score.volume(1)
+  score.volume(1, 0.65)
   overlay(
     'scene final',
     `<div class="sheet">
@@ -680,7 +702,7 @@ function credits() {
         <dd>Rude Llama Co</dd>
       </dl>
       ${btn(1, 'Return to title', 'title')}
-    </div>`,
+    </div>${audioButton}`,
   )
 }
 function start() {
@@ -705,7 +727,7 @@ function stepSound(pan: number, volume: number) {
   const out = ctx.createStereoPanner?.()
   if (out) {
     out.pan.value = pan
-    out.connect(ctx.destination)
+    out.connect(effectsOutput(ctx))
   }
   const start = ctx.currentTime
   for (const [offset, hz, level] of [
@@ -721,7 +743,7 @@ function stepSound(pan: number, volume: number) {
     env.gain.setValueAtTime(0.001, time)
     env.gain.exponentialRampToValueAtTime(level * volume, time + 0.006)
     env.gain.exponentialRampToValueAtTime(0.0001, time + 0.103)
-    tone.connect(env).connect(out ?? ctx.destination)
+    tone.connect(env).connect(out ?? effectsOutput(ctx))
     tone.start(time)
     tone.stop(time + 0.11)
   }
@@ -761,7 +783,7 @@ function disturbance() {
       )
       gain.gain.setValueAtTime(volume, when)
       gain.gain.exponentialRampToValueAtTime(0.001, when + decay)
-      source.connect(filter).connect(gain).connect(ctx.destination)
+      source.connect(filter).connect(gain).connect(effectsOutput(ctx))
       source.start(when)
       source.stop(when + decay)
     }

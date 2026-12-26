@@ -12,6 +12,9 @@
           d="M5 3h13a2 2 0 0 1 2 2v16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v18m4-14h5m-5 4h3M3 18h17"
         />
       </symbol>
+      <symbol id="speaker" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14" />
+      </symbol>
       <symbol id="ps" viewBox="0 0 24 24">
         <path d="M8 5v14m8-14v14" stroke-width="3" />
       </symbol>
@@ -135,6 +138,19 @@
       aria-label="Investigation"
       hidden
     ></div>
+    <dialog id="audio-settings" aria-labelledby="audio-heading">
+      <form method="dialog">
+        <h2 id="audio-heading">Audio</h2>
+        <label for="music-volume">Music</label>
+        <output for="music-volume"></output>
+        <input id="music-volume" type="range" value="60" />
+        <label for="effects-volume">Sound effects</label>
+        <output for="effects-volume"></output>
+        <input id="effects-volume" type="range" value="75" />
+        <label class="mute"><input type="checkbox" id="mute-all" />Mute all</label>
+        <button>Done</button>
+      </form>
+    </dialog>
     <script type="module" src="/src/start.ts"></script>
   </body>
 </html>

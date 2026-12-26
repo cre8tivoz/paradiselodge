@@ -1,3 +1,5 @@
+import { audioButton, musicLevel, onMixChange } from './audio.ts'
+
 // Each cue plays once. Waiting over evidence never restarts a piece.
 const cues = {
   'paradise-lodge': 0.135,
@@ -9,13 +11,7 @@ const cues = {
   'last-orders': 0.26,
 }
 type Cue = keyof typeof cues
-const preference = 'paradise-lodge.music'
-let muted = false
-try {
-  muted = localStorage.getItem(preference) === 'off'
-} catch {
-  // Storage may be disabled.
-}
+let deferred = false
 const opening = 'last-orders-opening'
 
 let context: AudioContext | undefined
@@ -28,12 +24,12 @@ let level = 1
 
 // Prime from the player's gesture, including after navigation to Interview Room 1.
 function unlock() {
-  if (muted || !window.AudioContext) return
+  if (!musicLevel() || !window.AudioContext) return
   try {
     if (!context) {
       context = new AudioContext()
       output = context.createGain()
-      output.gain.value = level
+      output.gain.value = level * musicLevel()
       output.connect(context.destination)
     }
     if (!paused && !document.hidden && context.state !== 'running')
@@ -44,7 +40,8 @@ function unlock() {
 }
 function sync() {
   if (!context) return
-  if (paused || document.hidden || muted) void context.suspend().catch(() => {})
+  if (paused || document.hidden || !musicLevel())
+    void context.suspend().catch(() => {})
   else unlock()
 }
 document.addEventListener('visibilitychange', sync)
@@ -63,10 +60,14 @@ for (const event of ['click', 'keydown']) {
   )
 }
 
-function volume(value: number) {
+function volume(value: number, smoothing = 0.1) {
   level = value
   if (output && context)
-    output.gain.setTargetAtTime(value, context.currentTime, 0.1)
+    output.gain.setTargetAtTime(
+      value * musicLevel(),
+      context.currentTime,
+      smoothing,
+    )
 }
 
 function fade(seconds: number) {
@@ -84,7 +85,7 @@ async function load(cue: Cue) {
   unlock()
   const ctx = context
   const bus = output
-  if (!ctx || !bus || muted) return
+  if (!ctx || !bus || !musicLevel()) return
   const request = new AbortController()
   pending = request
   try {
@@ -123,35 +124,25 @@ function play(cue: Cue) {
   if (cue === current) return
   fade(1.6)
   current = cue
-  if (!muted) void load(cue)
+  deferred = !musicLevel()
+  if (!deferred) void load(cue)
 }
 function stop(seconds = 0.7) {
   current = undefined
+  deferred = false
   fade(seconds)
 }
 function pauseControl() {
   paused = true
   sync()
-  return (
-    '<button class="music" aria-pressed="' +
-    !muted +
-    '">Music ' +
-    (muted ? 'off' : 'on') +
-    '</button>'
-  )
+  return audioButton
 }
-document.addEventListener('click', (e) => {
-  const button = (e.target as Element).closest('button.music')
-  if (!button) return
-  muted = !muted
-  button.setAttribute('aria-pressed', String(!muted))
-  button.textContent = muted ? 'Music off' : 'Music on'
-  try {
-    localStorage.setItem(preference, muted ? 'off' : 'on')
-  } catch {
-    /* session only */
+onMixChange(() => {
+  volume(level, 0.025)
+  if (musicLevel() && current && deferred) {
+    deferred = false
+    void load(current)
   }
-  if (!muted && current && !playing && !pending) void load(current)
   sync()
 })
 

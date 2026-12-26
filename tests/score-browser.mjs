@@ -26,10 +26,17 @@ try {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null
     window.cues = []
+    window.links = new WeakMap()
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (to, ...args) {
+      window.links.set(this, to)
+      return connect.call(this, to, ...args)
+    }
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args)
       if (this.buffer?.duration > 10) window.cues.push(this)
+      else window.effect = this
     }
   })
   const enter = async (query = '') => {
@@ -55,21 +62,49 @@ try {
   const pause = () => page.keyboard.press('Escape')
   const waitPaused = () =>
     page.waitForFunction(() => window.cues[0].context.state === 'suspended')
+  const gain = (value) =>
+    page.waitForFunction((target) => {
+      const cue = window.links.get(window.cues.at(-1))
+      return Math.abs(window.links.get(cue).gain.value - target) < 0.002
+    }, value)
+  const openMix = () => page.tap('#modal [data-audio-settings]')
+  const done = () => page.tap('#audio-settings button')
+  const setVolume = (channel, value) =>
+    page.fill('#' + channel + '-volume', String(value))
+  // Enter must open settings without beginning a chapter or fetching audio.
+  await page.goto(server.resolvedUrls.local[0] + '?theme=grey-street')
+  await page.focus('#title [data-audio-settings]')
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#audio-settings[open]')
+  assert.equal(await page.inputValue('#music-volume'), '60')
+  assert.equal(await page.inputValue('#effects-volume'), '75')
+  await setVolume('effects', 40)
+  await done()
+  assert.deepEqual(files, [])
   // Old audition links must still play the approved theme.
-  await enter('?theme=grey-street')
+  await page.tap('#enter')
   await expectMusic('last-orders-opening')
+  await gain(0.6)
   await pause()
   await waitPaused()
-  await page.tap('button.music')
+  await openMix()
+  await page.tap('#mute-all')
+  await pause()
+  await page.waitForSelector('#audio-settings', { state: 'hidden' })
+  assert.ok(await page.isVisible('#modal'))
   await pause()
   await waitPaused()
   await enter()
   assert.deepEqual(files, [])
   await pause()
-  assert.equal(await page.getAttribute('button.music', 'aria-pressed'), 'false')
-  await page.tap('button.music')
+  await openMix()
+  assert.ok(await page.isChecked('#mute-all'))
+  assert.equal(await page.inputValue('#effects-volume'), '40')
+  await page.tap('#mute-all')
+  await done()
   await pause()
   await expectMusic('last-orders-opening')
+  await gain(0.6)
   await act()
   await expectMusic('last-orders-opening', 'paradise-lodge')
   await enter('?chapter=2')
@@ -107,22 +142,60 @@ try {
   const bar = 'introduce talk diary lighter rakov office'
   await resume(bar)
   await expectMusic('mahoneys-end')
+  await page.tap('[data-action=noise]')
+  // A pool-ball impact passes through its filter and envelope before the effects mix.
+  assert.equal(
+    await page.evaluate(() => {
+      const filter = window.links.get(window.effect)
+      const envelope = window.links.get(filter)
+      return window.links.get(envelope).gain.value.toFixed(2)
+    }),
+    '0.40',
+  )
   await resume(
     bar +
       ' fight catch challenge arrest custody steps thanks room leave evening',
   )
   await expectMusic('last-orders')
-  for (const action of ['do-graham', 'do-joe', 'do-toast', 'do-last', 'finish'])
-    await page.tap('[data-action=' + action + ']')
+  await gain(0.6)
+  await page.tap('[data-action=do-graham]')
+  await gain(0.6 * 0.22)
+  await openMix()
+  await setVolume('music', 35)
+  await page.focus('#music-volume')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.textContent('output[for=music-volume]'), '36%')
+  await gain(0.36 * 0.22)
+  await setVolume('effects', 15)
+  await done()
+  await page.tap('[data-action=do-joe]')
+  await gain(0.36 * 0.22)
+  await page.tap('[data-action=do-toast]')
+  await gain(0.36 * 0.12)
+  await page.tap('[data-action=do-last]')
+  await gain(0.36 * 0.06)
+  await page.tap('[data-action=finish]')
   await page.waitForSelector('.final')
+  await gain(0.36)
   await expectMusic('last-orders')
   await enter()
   await expectMusic('last-orders-opening')
+  await gain(0.36)
   await page.route('**/score/**', (route) => route.abort())
   await act()
   await page.waitForSelector('#focusname:text("Front steps")')
   await act()
   await page.waitForSelector('#focusname:text("Rosie")')
+  await page.evaluate(() => {
+    localStorage.removeItem('paradise-lodge.audio')
+    localStorage.setItem('paradise-lodge.music', 'off')
+  })
+  await enter()
+  await pause()
+  await openMix()
+  assert.equal(await page.inputValue('#music-volume'), '0')
+  assert.equal(await page.inputValue('#effects-volume'), '75')
+  assert.deepEqual(files, [])
   assert.deepEqual(errors, [])
   console.log(
     'Score playback, transitions, preference, replay and missing audio passed',
