@@ -1,10 +1,9 @@
 import { audioButton, musicLevel, onMixChange } from './audio.ts'
 
-// The story and Chapter One run to player-controlled transitions.
 const cues = {
   'paradise-lodge': 0.135,
   'st-kilda-precinct': 0.12,
-  'prahran-laneway': 0.22,
+  'prahran-laneway': 0.22 * 10 ** (-30 / 20), // 30 dB below the original chase mix.
   'interview-tape': 0.105,
   'mahoneys-end': 0.18,
   prologue: 0.26,
@@ -92,7 +91,7 @@ async function load(cue: Cue, reveal?: Promise<unknown>) {
     })
     if (!response.ok) throw Error('Score unavailable')
     const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
-    // Decode during the date card, then bring up the score with the street.
+    // Decode during a scene change, then bring up the score on the reveal.
     if (reveal) await reveal
     if (request.signal.aborted) return
     const source = ctx.createBufferSource()
@@ -108,13 +107,15 @@ async function load(cue: Cue, reveal?: Promise<unknown>) {
       gain.disconnect()
       if (playing === track) playing = undefined
     }
-    source.loop = cue === 'prologue' || cue === 'paradise-lodge'
-    gain.gain.setTargetAtTime(
-      cues[cue],
-      ctx.currentTime,
-      cue === 'prahran-laneway' ? 0.045 : 0.32,
-    )
-    source.start()
+    // Only the final toast and credits play out once.
+    source.loop = cue !== 'last-orders'
+    if (cue === 'mahoneys-end') {
+      // Skip the quiet lead-in and tail but keep the final note's decay.
+      source.loopStart = 2.85
+      source.loopEnd = 87.7
+    }
+    gain.gain.setTargetAtTime(cues[cue], ctx.currentTime, 0.32)
+    source.start(0, source.loopStart)
   } catch {
     // A failed chapter download must not leave the sax looping in the game.
     if (reveal && !request.signal.aborted) fade(1.2)

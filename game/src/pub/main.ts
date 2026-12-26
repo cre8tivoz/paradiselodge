@@ -363,11 +363,10 @@ function interview() {
 
 function render() {
   const key = next()
-  // Start on the office accusation, including a resumed pursuit. Leave the
-  // steel gate, the return to Rosie and the clink their own acoustic space.
-  if (key === 'fight' || key === 'catch') score.play('mahoneys-end')
-  if (key === 'challenge' || key === 'arrest') score.volume(0.42)
-  if (key === 'custody') score.stop()
+  // Leave the cell gate and Rosie's epilogue clear of the daytime pub score.
+  if (key === 'challenge' || key === 'arrest' || key === 'custody')
+    score.volume(0.42)
+  if (key === 'steps') score.stop()
   if (key && ['graham', 'joe', 'toast', 'last'].includes(key)) {
     score.evening()
     score.volume(key === 'graham' ? 1 : key === 'last' ? 0.12 : 0.22)
@@ -708,6 +707,7 @@ function credits() {
 function start() {
   if (title.hidden) return
   title.hidden = true
+  if (!has('custody')) score.play('mahoneys-end')
   if (live || (next() === 'steps' && !reduced.matches)) enableSound()
   render()
 }

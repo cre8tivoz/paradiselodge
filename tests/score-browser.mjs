@@ -22,7 +22,7 @@ try {
       files.push(request.url().split('/').pop())
   })
   // Keep actual Web Audio decoding and playback. Use illustrated navigation
-  // to exercise all five cues without depending on a GPU or walking speed.
+  // to exercise every cue without depending on a GPU or walking speed.
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null
     window.cues = []
@@ -35,8 +35,13 @@ try {
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args)
-      if (this.buffer?.duration > 10) window.cues.push(this)
-      else window.effect = this
+      if (this.buffer?.duration > 10) {
+        this.startOffset = args[1] ?? 0
+        window.cues.push(this)
+        this.addEventListener('ended', () => {
+          this.finished = true
+        })
+      } else window.effect = this
     }
   })
   const enter = async (query = '') => {
@@ -169,23 +174,59 @@ try {
   await expectMusic('last-orders', 'paradise-lodge')
   await cueGain(0.135)
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  const looping = async () =>
+    assert(
+      await page.evaluate(() => {
+        const track = window.cues.at(-1)
+        return track.loop && !track.finished
+      }),
+    )
   await enter('?chapter=2')
   await expectMusic('st-kilda-precinct')
-  assert.equal(await page.evaluate(() => window.cues[0].loop), false)
+  await looping()
   await enter('?chapter=3')
-  await act()
   await expectMusic('prahran-laneway')
-  await page.evaluate(() => {
-    window.cues[0].addEventListener('ended', () => {
-      window.faded = true
-    })
-  })
-  for (let i = 0; i < 3; i++) await act()
-  await page.waitForFunction(() => window.faded)
+  await cueGain(0.22 * 10 ** (-30 / 20))
+  await gain(0.6)
+  for (let i = 0; i < 4; i++) await act()
+  await page.waitForSelector('#lane-radio:visible')
+  await act()
+  await page.waitForSelector('#modal.custody-call:visible')
+  await expectMusic('prahran-laneway')
+  await looping()
+  await page.tap('[data-action=praise]')
+  await page.waitForSelector('body.joey-close')
+  await page.waitForFunction(() => window.cues[0].finished)
+  await page.tap('#touchwords')
+  await page.waitForURL('**/?chapter=3&scene=interview')
+  await expectMusic('prahran-laneway', 'interview-tape')
+  assert(
+    await page.evaluate(() => window.cues[0].context === window.cues[1].context),
+  )
+  await looping()
+  await cueGain(0.105)
+  await page.tap('[data-action=show-hammer]')
+  await expectMusic('prahran-laneway', 'interview-tape')
+  // A saved interview can also be opened directly in a new document.
   files.length = 0
   await page.goto(server.resolvedUrls.local[0] + '?chapter=3&scene=interview')
   await page.tap('[data-action=show-hammer]')
   await expectMusic('interview-tape')
+  await looping()
+  await enter('?chapter=4')
+  await expectMusic('mahoneys-end')
+  await looping()
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const cue = window.cues[0]
+      return [cue.startOffset, cue.loopStart, cue.loopEnd]
+    }),
+    [2.85, 2.85, 87.7],
+  )
+  await act()
+  await page.waitForSelector('.ken')
+  await expectMusic('mahoneys-end')
+  await looping()
   const resume = async (beats) => {
     await page.evaluate(
       (done) =>
@@ -205,6 +246,7 @@ try {
   const bar = 'introduce talk diary lighter rakov office'
   await resume(bar)
   await expectMusic('mahoneys-end')
+  await looping()
   await page.tap('[data-action=noise]')
   // A pool-ball impact passes through its filter and envelope before the effects mix.
   assert.equal(
@@ -215,11 +257,17 @@ try {
     }),
     '0.40',
   )
+  await resume(bar + ' fight catch challenge arrest')
+  await expectMusic('mahoneys-end')
+  await looping()
+  await page.tap('[data-action=do-custody]')
+  await page.waitForFunction(() => window.cues[0].finished)
   await resume(
     bar +
       ' fight catch challenge arrest custody steps thanks room leave evening',
   )
   await expectMusic('last-orders')
+  assert.equal(await page.evaluate(() => window.cues[0].loop), false)
   await gain(0.6)
   await page.tap('[data-action=do-graham]')
   await gain(0.6 * 0.22)
