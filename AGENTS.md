@@ -12,6 +12,10 @@ Miller gets out of the car on Grey Street and looks up at the Lodge. Two uniform
 
 The ground-floor back door opens into the kitchen. Keep the route through it clear and optional to explore. Facing the front entrance from the kitchen, the stairs to 1A are on the left, then reception on the left and the parlour on the right. Rosie waits in the parlour and points Miller to the diary, the only parlour clue. After filing it, hear Rosie’s final line, walk back down the front steps and confirm the drive to the station at the car. Fade to black, end Chapter One and save the handoff to Chapter Two. Keep clue inspection separate from interruptible walking. Never jump the live camera to a marker.
 
+### Chapter One voices
+
+The author approved the V2 recordings for all 68 cues, including the four-line reception exchange. Keep Graham unseen until the epilogue. Give his questions and instructions the same measured delivery as his thoughts. Joey answers only when prompted or at a checkpoint. Keep the diary and flight note in Crystal’s handwriting, with Graham voicing only his reactions. Preserve text and player control when a recording is muted, skipped or unavailable.
+
 ## Chapter Two · St Kilda CID
 
 Chapter Two is approved and locked at [#13](https://github.com/cre8tivoz/paradiselodge/pull/13). Leave character polish across all chapters until the full game is built.

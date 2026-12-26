@@ -283,7 +283,7 @@ try {
         'Room 1A',
       )
     } else await use()
-    await p.getByText(/Have we found all of the clues, sir/).waitFor()
+    await p.getByText(/You finished in here, sir/).waitFor()
     await p.getByText(/6 of 7 filed/).waitFor()
     await shot('Missing')
     await option('go-22')
@@ -295,6 +295,7 @@ try {
     await settle('Shared verandah')
     if (sillPosition) assert.equal(await position(), sillPosition)
     await use()
+    await p.getByText(/After you, sir. Mind the sill/).waitFor()
     await p.getByText(/7 of 7 filed/).waitFor()
     const profileYard = id !== 'NoGL' && process.env.PROFILE_YARD
     if (profileYard)

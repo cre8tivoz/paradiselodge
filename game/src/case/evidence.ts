@@ -39,7 +39,7 @@ export const bedsideEvidence: readonly EvidenceDef[] = [
     id: 'sling',
     label: 'Rubber tie',
     examine:
-      'Still tight. The end’s tucked under. I’d like to see someone do that with one hand.',
+      'Still tight. The end’s tucked under.',
     entry: 'Rubber tie fastened neatly above the elbow. Who tied it?',
     image: '/room/bed-tie.webp',
     alt: 'A narrow rubber tie above her elbow.',
