@@ -45,6 +45,7 @@ try {
     await page.waitForSelector('#enter')
     assert.deepEqual(files, [])
     await page.tap('#enter')
+    if (await page.isVisible('#prologue')) await page.tap('#enter')
   }
   const expectMusic = async (...names) => {
     await page.waitForFunction(
@@ -67,6 +68,12 @@ try {
       const cue = window.links.get(window.cues.at(-1))
       return Math.abs(window.links.get(cue).gain.value - target) < 0.002
     }, value)
+  const cueGain = (value) =>
+    page.waitForFunction((target) => {
+      const cue = window.links.get(window.cues.at(-1))
+      return Math.abs(cue.gain.value - target) < 0.0001
+    }, value)
+  const streetGain = 0.26 * 10 ** (-30 / 20)
   const openMix = () => page.tap('#modal [data-audio-settings]')
   const done = () => page.tap('#audio-settings button')
   const setVolume = (channel, value) =>
@@ -83,8 +90,21 @@ try {
   assert.deepEqual(files, [])
   // Old audition links must still play the approved theme.
   await page.tap('#enter')
-  await expectMusic('last-orders-opening')
+  await expectMusic('last-orders')
   await gain(0.6)
+  assert(await page.isVisible('#prologue'))
+  await cueGain(0.26)
+  assert(await page.evaluate(() => window.cues[0].loop))
+  await page.keyboard.press('Enter')
+  assert(await page.isHidden('#title'))
+  assert(!(await page.evaluate(() => window.cues[0].loop)))
+  // Sample the fade, then verify the same source settles 30 dB lower.
+  await page.waitForFunction(() => {
+    const value = window.links.get(window.cues[0]).gain.value
+    return value > 0.012 && value < 0.22
+  })
+  await cueGain(streetGain)
+  await expectMusic('last-orders')
   await pause()
   await waitPaused()
   await openMix()
@@ -103,10 +123,21 @@ try {
   await page.tap('#mute-all')
   await done()
   await pause()
-  await expectMusic('last-orders-opening')
+  await expectMusic('last-orders')
   await gain(0.6)
+  await cueGain(streetGain)
+  // Hold the incoming cue longer than the old fade to catch a silent gap.
+  const lodge = '**/score/paradise-lodge.mp3'
+  const pending = new Promise((resolve) => {
+    page.route(lodge, (route) => resolve(route), { times: 1 })
+  })
   await act()
-  await expectMusic('last-orders-opening', 'paradise-lodge')
+  const request = await pending
+  await page.waitForTimeout(1800)
+  await cueGain(streetGain)
+  await request.continue()
+  await expectMusic('last-orders', 'paradise-lodge')
+  await cueGain(0.135)
   await enter('?chapter=2')
   await expectMusic('st-kilda-precinct')
   await enter('?chapter=3')
@@ -179,8 +210,9 @@ try {
   await gain(0.36)
   await expectMusic('last-orders')
   await enter()
-  await expectMusic('last-orders-opening')
+  await expectMusic('last-orders')
   await gain(0.36)
+  await cueGain(streetGain)
   await page.route('**/score/**', (route) => route.abort())
   await act()
   await page.waitForSelector('#focusname:text("Front steps")')

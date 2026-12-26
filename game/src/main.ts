@@ -414,8 +414,15 @@ async function load() {
 }
 void load()
 function start() {
+  if (!replaying() && el('prologue').hidden) {
+    score.prologue()
+    el('prologue').hidden = false
+    el('enter').firstChild!.textContent = 'Enter Grey Street '
+    el('prologue').focus({ preventScroll: true })
+    return
+  }
   score.resume()
-  score.opening()
+  score.enterStreet()
   el('title').hidden = true
   game.inert = false
   greeted = upstairs = cleared = interviewed = departing = false
@@ -990,6 +997,10 @@ const actions: Record<string, () => void> = {
     game.inert = true
     live?.pause(true)
     el('title').hidden = false
+    if (!replaying()) {
+      el('prologue').hidden = true
+      el('enter').firstChild!.textContent = 'Begin Chapter One '
+    }
     el('enter').focus()
   },
 }
@@ -1017,7 +1028,7 @@ window.onkeydown = (e) => {
       document.activeElement !== el('mahoneys')
     ) {
       e.preventDefault()
-      start()
+      if (!e.repeat) start()
     }
     return
   }

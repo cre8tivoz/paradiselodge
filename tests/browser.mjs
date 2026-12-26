@@ -57,7 +57,11 @@ try {
       await p.locator('#mode').textContent(),
       id === 'NoGL' ? 'Illustrated mode · 3D unavailable' : 'Walkable 3D',
     )
+    assert(await p.isHidden('#prologue'))
+    if (mobile) await click('#enter')
+    else await p.keyboard.press('Enter')
     assert(await p.isVisible('#prologue'))
+    assert.equal(await p.innerText('#enter'), 'Enter Grey Street')
     assert.match(
       await p.innerText('#prologue'),
       /Detective Graham Miller & his protégé, Constable Joey Moretti/,

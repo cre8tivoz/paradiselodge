@@ -19,7 +19,6 @@ import {
   SphereGeometry,
   Vector2,
   Vector3,
-  TextureLoader,
   RepeatWrapping,
   Scene,
   Texture,
@@ -88,7 +87,16 @@ function crop(g: BufferGeometry, [x, y, w, h, skew = 0, slope = 0]: Patch) {
 export async function createSet(renderer: WebGLRenderer) {
   const scene = new Scene()
   scene.background = new Color(0xadc2d0)
-  const loader = new TextureLoader()
+  // Match the title and evidence images' same-origin requests so the
+  // browser can reuse those downloads for 3D while the score loads.
+  async function texture(src: string) {
+    const image = new Image()
+    image.src = src
+    await image.decode()
+    const map = new Texture(image)
+    map.needsUpdate = true
+    return map
+  }
   const sheets = new Map<Sheet, Texture>()
   const [light, actors] = await Promise.all([
     fetch('/room/crystal-light.bin')
@@ -97,8 +105,7 @@ export async function createSet(renderer: WebGLRenderer) {
     loadActors(scene),
     Promise.all(
       (Object.keys(files) as Sheet[]).map(async (key) => {
-        const t =
-          key === 'signs' ? lettering() : await loader.loadAsync(files[key])
+        const t = key === 'signs' ? lettering() : await texture(files[key])
         t.wrapS = t.wrapT = RepeatWrapping
         t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
         sheets.set(key, t)

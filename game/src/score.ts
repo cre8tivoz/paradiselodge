@@ -1,18 +1,19 @@
 import { audioButton, musicLevel, onMixChange } from './audio.ts'
 
-// Each cue plays once. Waiting over evidence never restarts a piece.
+// Only the prologue repeats while the player reads.
 const cues = {
   'paradise-lodge': 0.135,
   'st-kilda-precinct': 0.12,
   'prahran-laneway': 0.22,
   'interview-tape': 0.105,
   'mahoneys-end': 0.18,
-  'last-orders-opening': 0.26,
+  prologue: 0.26,
   'last-orders': 0.26,
 }
 type Cue = keyof typeof cues
 let deferred = false
-const opening = 'last-orders-opening'
+const streetRatio = 10 ** (-30 / 20)
+let onStreet = false
 
 let context: AudioContext | undefined
 let output: GainNode | undefined
@@ -71,8 +72,6 @@ function volume(value: number, smoothing = 0.1) {
 }
 
 function fade(seconds: number) {
-  pending?.abort()
-  pending = undefined
   if (!playing) return
   const { source, gain } = playing
   playing = undefined
@@ -89,7 +88,8 @@ async function load(cue: Cue) {
   const request = new AbortController()
   pending = request
   try {
-    const response = await fetch('/score/' + cue + '.mp3', {
+    const file = cue === 'prologue' ? 'last-orders' : cue
+    const response = await fetch('/score/' + file + '.mp3', {
       signal: request.signal,
     })
     if (!response.ok) return
@@ -100,6 +100,8 @@ async function load(cue: Cue) {
     const gain = ctx.createGain()
     gain.gain.setValueAtTime(0, ctx.currentTime)
     source.connect(gain).connect(bus)
+    // Let the street music carry through the download of the Lodge cue.
+    fade(1.6)
     const track = { source, gain }
     playing = track
     source.onended = () => {
@@ -107,8 +109,10 @@ async function load(cue: Cue) {
       gain.disconnect()
       if (playing === track) playing = undefined
     }
+    // A slow download or unmuting on Grey Street must start at street level.
+    source.loop = cue === 'prologue' && !onStreet
     gain.gain.setTargetAtTime(
-      cues[cue],
+      onStreet ? cues.prologue * streetRatio : cues[cue],
       ctx.currentTime,
       cue === 'prahran-laneway' ? 0.045 : 0.32,
     )
@@ -122,13 +126,17 @@ async function load(cue: Cue) {
 
 function play(cue: Cue) {
   if (cue === current) return
-  fade(1.6)
+  pending?.abort()
+  if (!onStreet) fade(1.6)
   current = cue
+  onStreet = false
   deferred = !musicLevel()
   if (!deferred) void load(cue)
 }
 function stop(seconds = 0.7) {
   current = undefined
+  onStreet = false
+  pending?.abort()
   deferred = false
   fade(seconds)
 }
@@ -152,14 +160,28 @@ export const score = {
   unlock,
   volume,
   pauseControl,
-  opening() {
-    play(opening)
+  prologue() {
+    play('prologue')
+  },
+  enterStreet() {
+    // Replays skip the story. Keep the fade on the cue, independent of
+    // the player's slider, pause/resume and dialogue on the master bus.
+    play('prologue')
+    onStreet = true
+    if (!playing) return
+    const { source, gain } = playing
+    source.loop = false
+    gain.gain.setTargetAtTime(
+      cues.prologue * streetRatio,
+      gain.context.currentTime,
+      0.3,
+    )
   },
   evening() {
     play('last-orders')
   },
   enterLodge() {
-    if (current === opening) play('paradise-lodge')
+    if (current === 'prologue') play('paradise-lodge')
   },
   resume() {
     paused = false
