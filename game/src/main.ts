@@ -1,3 +1,4 @@
+import { score } from './score.ts'
 import { btn } from './options.ts'
 import { CaseFile } from './case/casefile.ts'
 import {
@@ -304,6 +305,10 @@ function track(
 ) {
   if (zone !== area) {
     zone = area
+    if (el('title').hidden) {
+      if (area === 'Front steps') score.enterLodge()
+      if (area === 'Room 1A') score.stop(2)
+    }
     el('loc').querySelector('h2')!.textContent = area
   }
   if (greeted && (zone === 'First floor' || zone === 'Room 1A')) upstairs = true
@@ -379,27 +384,24 @@ async function prepare() {
   }
 }
 async function load() {
-  const images = [
-    ...[dresserImage, '/art/lodge.webp', frame.image, note.image, bedImage].map(
+  let count = 0
+  try {
+    const images = [dresserImage, '/art/lodge.webp', frame.image, note.image].map(
       (src) => {
         const img = new Image()
         img.src = src
-        return img
+        return img.decode()
       },
-    ),
-  ]
-  let count = 0
-  try {
+    )
+    const tasks = [...images, document.fonts.ready, prepare()]
     await Promise.all(
-      [...images.map((i) => i.decode()), document.fonts.ready, prepare()].map(
-        (p) =>
-          p.then(() => {
-            el('load').firstElementChild?.setAttribute(
-              'style',
-              'width:' + ++count * (100 / 7) + '%',
-            )
-          }),
-      ),
+      tasks.map(async (task) => {
+        await task
+        el('load').firstElementChild?.setAttribute(
+          'style',
+          'width:' + ++count * (100 / tasks.length) + '%',
+        )
+      }),
     )
     el('loading').hidden = true
     el('mode').hidden = false
@@ -412,6 +414,8 @@ async function load() {
 }
 void load()
 function start() {
+  score.resume()
+  score.opening()
   el('title').hidden = true
   game.inert = false
   greeted = upstairs = cleared = interviewed = departing = false
@@ -586,6 +590,7 @@ function clearModel() {
   inspection = undefined
 }
 function dismiss() {
+  score.resume()
   currentClue = undefined
   clearModel()
   dialogue.cancel()
@@ -596,6 +601,7 @@ function dismiss() {
   backFocus?.focus({ preventScroll: true })
 }
 function panel(type: string, html: string) {
+  score.volume(0.45)
   clearModel()
   if (modal.hidden) backFocus = document.activeElement as HTMLElement
   game.inert = true
@@ -653,8 +659,11 @@ function examineBed(detail?: EvidenceDef) {
   )
 }
 function speakToRosie(atDesk: boolean) {
-  if (atDesk) greeted = true
-  else interviewed = true
+  if (atDesk) {
+    // Give the bedroom still a head start without downloading it on Grey Street.
+    if (!greeted) new Image().src = bedImage
+    greeted = true
+  } else interviewed = true
   const line = atDesk
     ? 'I went up to 1A and there she was, lying on the bed. First floor, Detective. I’ll wait for you in the parlour.'
     : 'Her diary’s on the coffee table, Detective. Have a look at what she wrote for Tuesday.'
@@ -702,6 +711,7 @@ function unlockStation() {
 function finish() {
   if (!departing || active !== car || !near) return
   if (!replaying()) save.completeScene('scene1', file.listIds())
+  score.stop()
   replay.clear()
   unlockStation()
   panel(
@@ -927,6 +937,7 @@ function pauseGame() {
       btn(1, 'Resume', 'dismiss') +
       btn(2, 'Case file', 'casefile') +
       btn(3, 'Return to opening', 'title') +
+      score.pauseControl() +
       '</div>',
   )
 }
@@ -974,6 +985,7 @@ const actions: Record<string, () => void> = {
   right: () => inspection?.turn(0.35),
   reload: () => location.reload(),
   title() {
+    score.stop()
     dismiss()
     game.inert = true
     live?.pause(true)
