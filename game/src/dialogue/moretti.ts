@@ -1,3 +1,4 @@
+import { script } from './script.ts'
 import type { CaseFile } from '../case/casefile.ts'
 import type { DialogueGraph } from './graph.ts'
 
@@ -33,82 +34,72 @@ export function atDresser(
         id: 'ask',
         speaker,
         line: arrival
-          ? 'Rosie’s at reception, sir. Straight through the front door and on your right.'
+          ? script['01-joey-reception']
           : outside
-            ? 'What have you got, sir?'
+            ? script['51-joey-outside']
             : hasFrame
-              ? 'You reckon someone stood it up, sir?'
-              : 'Where do you want me, Detective?',
+              ? script['50-joey-upright']
+              : script['49-joey-doorway'],
         choices: [
           ...(file.has('hammer')
             ? [
                 {
                   id: 'hammer',
-                  label: 'What about the hammer?',
+                  label: script['36-graham-hammer'],
                   next: 'hammer',
                 },
               ]
             : []),
           arrival
-            ? { id: 'desk', label: 'Who’s inside?', next: 'desk' }
+            ? {
+                id: 'desk',
+                label: script['02-graham-who-inside'],
+                next: 'desk',
+              }
             : hasFrame
               ? {
                   id: 'angle',
-                  label: 'Who could see it from there?',
+                  label: script['54-graham-who-could-see'],
                   next: 'angle',
                 }
               : {
                   id: 'dust',
-                  label: 'Have a look at the dresser.',
+                  label: script['52-graham-dresser'],
                   next: 'dust',
                 },
           hasNote
             ? {
                 id: 'flight',
-                label: 'Find out where she was going.',
+                label: script['58-graham-destination'],
                 next: 'flight',
               }
-            : { id: 'rosie', label: 'What did Rosie tell you?', next: 'rosie' },
+            : {
+                id: 'rosie',
+                label: script['04-graham-rosie-report'],
+                next: 'rosie',
+              },
           ...(atBed
-            ? [{ id: 'bed', label: 'Has anyone moved Crystal?', next: 'bed' }]
+            ? [{ id: 'bed', label: script['55-graham-moved'], next: 'bed' }]
             : []),
           ...(file.has('lane')
-            ? [{ id: 'lane', label: 'Who uses the back gate?', next: 'lane' }]
+            ? [{ id: 'lane', label: script['39-graham-gate'], next: 'lane' }]
             : []),
-          { id: 'leave', label: 'Give me a minute.', next: 'leave' },
+          { id: 'leave', label: script['06-graham-minute'], next: 'leave' },
         ],
       },
-      desk: response(
-        'desk',
-        'Rosie Lodge. She manages the place. I’ll come up to 1A with you.',
-      ),
-      hammer: response(
-        'hammer',
-        'I’ll get a photo showing exactly where it was, sir. Then I’ll bag it separately and have the lab check the stain.',
-      ),
-      lane: response(
-        'lane',
-        'I’ll ask Rosie. And I’ll get someone round to the lane before the bins go out.',
-      ),
+      desk: response('desk', script['03-joey-manager']),
+      hammer: response('hammer', script['37-joey-check-stain']),
+      lane: response('lane', script['40-joey-bins']),
       bed: response(
         'bed',
         file.has('temple')
-          ? 'I haven’t touched her, sir. I’ll get the photographer to start with her temple.'
-          : 'I haven’t touched her. I’ll check who came in before us.',
+          ? script['57-joey-temple']
+          : script['56-joey-untouched'],
       ),
-      angle: response(
-        'angle',
-        'From here, I can see the side of it. You’d have to be on the bed to see their faces.',
-      ),
-      dust: response('dust', 'See the dust, sir? Just in front of the photo.'),
-      flight: response(
-        'flight',
-        'I’ll ask Rosie. If Crystal booked through an agent, there might be a receipt.',
-      ),
-      rosie: response(
-        'rosie',
-        'She found Crystal on the bed, sir. She can tell you the rest herself.',
-      ),
+      angle: response('angle', script['23-joey-sightline']),
+      dust: response('dust', script['53-joey-dust']),
+      flight: response('flight', script['59-joey-agent']),
+      rosie: response('rosie', script['05-joey-found-crystal']),
       leave: { id: 'leave', speaker, line: '' },
     },
   }
@@ -116,21 +107,14 @@ export function atDresser(
 
 // Observations available before filing as well as afterwards.
 export const observations: Record<string, string> = {
-  needle:
-    'Just the one mark, sir. I’ll ask the pathologist about it before we put anything down as an overdose.',
-  sling:
-    'If she did that herself, how’d she tuck the end in? Try it with one hand.',
-  temple:
-    'Under her fringe? I see it. I’ll get the photographer up here before they move her.',
-  frame:
-    'From here, I can see the side of it. You’d have to be on the bed to see their faces.',
-  note: 'Six weeks away. I’ll ask Rosie if Crystal left a ticket or a receipt downstairs.',
-  lighter:
-    'Mahoney’s is just up the road. Someone behind the bar might remember who she drank with.',
-  sill: 'Mind where you step, sir. We’ll need a scale beside that heel before we photograph it.',
-  hammer:
-    'I’ll get a photo showing exactly where it was, sir. Then I’ll bag it separately and have the lab check the stain.',
-  lane: 'I’ll ask Rosie. And I’ll get someone round to the lane before the bins go out.',
-  diary:
-    'Mahoney’s again. I’ll find out who was working Tuesday afternoon. Someone might remember M.',
+  needle: script['16-joey-pathologist'],
+  sling: script['18-joey-one-hand'],
+  temple: script['21-joey-photographer'],
+  frame: script['23-joey-sightline'],
+  note: script['25-joey-ticket'],
+  lighter: script['27-joey-bar'],
+  sill: script['30-joey-scale'],
+  hammer: script['37-joey-check-stain'],
+  lane: script['40-joey-bins'],
+  diary: script['46-joey-mahoney'],
 }

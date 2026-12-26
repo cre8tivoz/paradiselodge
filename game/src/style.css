@@ -1460,3 +1460,18 @@ kbd {
 @media (max-height: 530px) and (orientation: landscape) {
   .scene > [data-audio-settings] {left: max(12px, env(safe-area-inset-left)); right: auto}
 }
+
+#modal.reception .interview p {
+  font-size: clamp(17px, 1.6vw, 26px);
+  margin: .42em auto;
+}
+#modal.reception strong {
+  font: 0.72em Type, monospace;
+  text-transform: uppercase;
+  color: var(--ochre);
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #modal.reception .interview p {
+    font: 15px/1.25 Sans, sans-serif;
+  }
+}

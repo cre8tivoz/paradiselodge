@@ -2,6 +2,7 @@
 const settings = document.querySelector<HTMLDialogElement>('#audio-settings')!
 const music = settings.querySelector<HTMLInputElement>('#music-volume')!
 const effects = settings.querySelector<HTMLInputElement>('#effects-volume')!
+const voices = settings.querySelector<HTMLInputElement>('#voice-volume')!
 const mute = settings.querySelector<HTMLInputElement>('#mute-all')!
 const key = 'paradise-lodge.audio'
 try {
@@ -10,6 +11,7 @@ try {
   else if (localStorage.getItem('paradise-lodge.music') === 'off')
     music.value = '0'
   if (Number.isFinite(saved?.effects)) effects.valueAsNumber = saved.effects
+  if (Number.isFinite(saved?.voices)) voices.valueAsNumber = saved.voices
   mute.checked = saved?.muted === true
 } catch {
   // Keep the controls usable when storage is unavailable.
@@ -29,7 +31,7 @@ document
   .addEventListener('keydown', (e) => e.stopPropagation())
 
 function display() {
-  for (const input of [music, effects]) {
+  for (const input of [music, effects, voices]) {
     settings.querySelector<HTMLOutputElement>(
       'output[for="' + input.id + '"]',
     )!.value = input.value + '%'
@@ -38,6 +40,9 @@ function display() {
 display()
 export function musicLevel() {
   return mute.checked ? 0 : music.valueAsNumber / 100
+}
+export function voiceLevel() {
+  return mute.checked ? 0 : voices.valueAsNumber / 100
 }
 export function effectsLevel() {
   return mute.checked ? 0 : effects.valueAsNumber / 100
@@ -65,6 +70,7 @@ export function onMixChange(updateMusic: () => void) {
         JSON.stringify({
           music: music.valueAsNumber,
           effects: effects.valueAsNumber,
+          voices: voices.valueAsNumber,
           muted: mute.checked,
         }),
       )

@@ -1,3 +1,5 @@
+import { script, clueLines } from './dialogue/script.ts'
+import { speak, stopVoices, unlockVoices } from './dialogue/voices.ts'
 import { score } from './score.ts'
 import { btn } from './options.ts'
 import { CaseFile } from './case/casefile.ts'
@@ -387,13 +389,16 @@ async function prepare() {
 async function load() {
   let count = 0
   try {
-    const images = [dresserImage, '/art/lodge.webp', frame.image, note.image].map(
-      (src) => {
-        const img = new Image()
-        img.src = src
-        return img.decode()
-      },
-    )
+    const images = [
+      dresserImage,
+      '/art/lodge.webp',
+      frame.image,
+      note.image,
+    ].map((src) => {
+      const img = new Image()
+      img.src = src
+      return img.decode()
+    })
     const tasks = [...images, document.fonts.ready, prepare()]
     await Promise.all(
       tasks.map(async (task) => {
@@ -429,11 +434,11 @@ async function start() {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   score.resume()
   score.unlock()
+  unlockVoices()
   title.inert = true
   date.hidden = true
   dateline.hidden = false
-  if (!reduced)
-    await dateline.animate({ opacity: [0, 1] }, 600).finished
+  if (!reduced) await dateline.animate({ opacity: [0, 1] }, 600).finished
 
   title.hidden = true
   date.hidden = false
@@ -455,8 +460,7 @@ async function start() {
   active = tape
   live?.begin()
   aim()
-  if (!reduced)
-    await dateline.animate({ opacity: [1, 0] }, 900).finished
+  if (!reduced) await dateline.animate({ opacity: [1, 0] }, 900).finished
   dateline.hidden = true
   title.inert = false
   game.inert = false
@@ -500,6 +504,7 @@ function promptJoey(line: string, buttons: string) {
       '”</p>' +
       buttons +
       '</div>',
+    [line],
   )
 }
 function checkpoint() {
@@ -510,7 +515,7 @@ function checkpoint() {
     ? bedTarget
     : items.findIndex((item) => item.evidence === clue)
   promptJoey(
-    'Have we found all of the clues, sir?',
+    clue ? script['31-joey-unfinished'] : script['32-joey-clear'],
     '<div class="small">Room 1A · ' +
       (roomClues.length - missing.length) +
       ' of ' +
@@ -535,14 +540,12 @@ function blocked(from: string, to: string) {
     checkpoint()
   } else if (!greeted && to === 'Main stairs') {
     promptJoey(
-      'Best speak to Rosie at reception first, sir.',
+      script['60-joey-desk-first'],
       btn(1, 'Go to reception', 'go-' + reception),
     )
   } else if (!cleared && ['Kitchen', 'Parlour', 'Backyard'].includes(to)) {
     promptJoey(
-      greeted
-        ? 'We’ve still got 1A to look at, sir.'
-        : 'Rosie’s at reception, sir.',
+      greeted ? script['62-joey-room-first'] : script['61-joey-find-rosie'],
       btn(
         1,
         greeted ? 'Go upstairs' : 'Find Rosie',
@@ -556,9 +559,7 @@ function blocked(from: string, to: string) {
   ) {
     const found = file.has('hammer')
     promptJoey(
-      found
-        ? 'We haven’t checked the lane gate, sir.'
-        : 'There’s something by the chook run, sir.',
+      found ? script['68-joey-lane-gate'] : script['67-joey-chook-run'],
       btn(
         1,
         found ? 'Check the lane gate' : 'Look beside the shed',
@@ -621,6 +622,7 @@ function clearModel() {
   inspection = undefined
 }
 function dismiss() {
+  stopVoices()
   score.resume()
   currentClue = undefined
   clearModel()
@@ -631,7 +633,13 @@ function dismiss() {
   live?.pause(false)
   backFocus?.focus({ preventScroll: true })
 }
-function panel(type: string, html: string) {
+function panel(
+  type: string,
+  html: string,
+  lines: readonly string[] | null = [],
+) {
+  // Filing updates the controls on the same clue while its line plays out.
+  if (lines !== null) void speak(...lines)
   score.volume(0.45)
   clearModel()
   if (modal.hidden) backFocus = document.activeElement as HTMLElement
@@ -656,14 +664,18 @@ function record(e: EvidenceDef) {
   })
 }
 
-function examineBed(detail?: EvidenceDef) {
+type ClueView = 'open' | 'file' | 'review'
+function narration(id: string, mode: ClueView) {
+  return mode === 'file' ? null : mode === 'review' ? [] : clueLines[id]
+}
+function examineBed(detail?: EvidenceDef, mode: ClueView = 'open') {
   currentClue = detail
   const count = bedsideEvidence.filter((e) => file.has(e.id)).length
   const view = detail ?? {
     image: bedImage,
     alt: bedAlt,
     label: 'Crystal Beckham',
-    examine: 'Still in her shoes. On top of the bedspread.',
+    examine: script['13-graham-thought-shoes'],
   }
   const options = detail
     ? clueOptions(detail, btn(1, 'Examine another detail', 'bed'))
@@ -687,6 +699,7 @@ function examineBed(detail?: EvidenceDef) {
       '</p>' +
       options +
       '</div></section>',
+    narration(detail?.id ?? 'bed', mode),
   )
 }
 function speakToRosie(atDesk: boolean) {
@@ -695,28 +708,47 @@ function speakToRosie(atDesk: boolean) {
     if (!greeted) new Image().src = bedImage
     greeted = true
   } else interviewed = true
-  const line = atDesk
-    ? 'I went up to 1A and there she was, lying on the bed. First floor, Detective. I’ll wait for you in the parlour.'
-    : 'Her diary’s on the coffee table, Detective. Have a look at what she wrote for Tuesday.'
+  const lines = atDesk
+    ? [
+        script['07-graham-introduce'],
+        script['08-rosie-discovery'],
+        script['09-graham-which-floor'],
+        script['10-rosie-first-floor'],
+      ]
+    : [script['44-rosie-tuesday']]
+  const text = atDesk
+    ? lines
+        .map(
+          (line, i) =>
+            '<p><strong>' +
+            (i % 2 ? 'Rosie' : 'Miller') +
+            '</strong> “' +
+            line +
+            '”</p>',
+        )
+        .join('')
+    : '<p>“' + lines[0] + '”</p>'
   panel(
-    'conversation rosie',
+    'conversation rosie' + (atDesk ? ' reception' : ''),
     '<div class="interview"><div class="small">Rosie Lodge · ' +
       zone +
-      '</div><p>“' +
-      line +
-      '”</p>' +
+      '</div>' +
+      text +
       (atDesk
         ? btn(1, 'Walk to the main stairs', 'go-' + stairs)
         : btn(1, 'Look at the diary', 'go-' + diary)) +
       btn(2, 'Keep looking', 'dismiss') +
       '</div>',
+    lines,
   )
 }
 function finalWord() {
   departing = true
   panel(
     'conversation rosie farewell',
-    '<div class="interview"><div class="small">Rosie Lodge · Parlour</div><p>“Crystal was one of my favourite girls. I hope you find whoever did this to her. She definitely didn’t OD.”</p>' +
+    '<div class="interview"><div class="small">Rosie Lodge · Parlour</div><p>“' +
+      script['47-rosie-farewell'] +
+      '”</p>' +
       btn(
         1,
         live ? 'Walk to the car' : 'Walk to the front steps',
@@ -724,6 +756,7 @@ function finalWord() {
       ) +
       btn(2, 'Open case file', 'casefile') +
       '</div>',
+    [script['47-rosie-farewell']],
   )
 }
 function unlockStation() {
@@ -800,8 +833,8 @@ function clueOptions(e: EvidenceDef, next: string) {
     btn(4, 'Keep looking', 'dismiss')
   )
 }
-function showClue(e: EvidenceDef) {
-  if (bedsideEvidence.includes(e)) return examineBed(e)
+function showClue(e: EvidenceDef, mode: ClueView = 'open') {
+  if (bedsideEvidence.includes(e)) return examineBed(e, mode)
   currentClue = e
   const id = items.findIndex((item) => item.evidence === e)
   const next = route[route.indexOf(id) + 1]
@@ -841,6 +874,7 @@ function showClue(e: EvidenceDef) {
   panel(
     e === frame ? 'inspect' : 'inspect bedside',
     '<div class="sheet">' + (e === frame ? viewer : photo) + desc + '</div>',
+    narration(e.id, mode),
   )
   if (e === frame) {
     const token = pending
@@ -877,27 +911,26 @@ function talk() {
         btn(1, 'Back to the clue', 'review') +
         btn(2, 'Keep looking', 'dismiss') +
         '</div></section>',
+      [observations[e.id]],
     )
     return
   }
   const guidance: Record<number, string> = {
-    [bedTarget]:
-      'I haven’t touched her, sir. Have a look at her arm and just under her fringe.',
-    [doors]: 'There’s a mark on the sill, sir. Mind your feet.',
-    [corner]: 'The boards run all the way round to the back stairs.',
-    [landing]: 'You can see the shed from up here, sir.',
-    [descend]: 'I’ll come down with you. Watch that last step.',
-    [coop]: 'By the wire, sir. Against the shed.',
-    [kitchen]:
-      'Straight through the kitchen, sir. Rosie’s waiting in the parlour.',
-    [hall]: 'Parlour’s on your right, just past the stairs.',
-    [rosie]: 'She’s kept the diary for us. There, on the coffee table.',
-    [roomDoor]: 'This is 1A, sir. I’ll stay by the door.',
-    [stairs]: 'First floor, sir. Round to the right.',
+    [bedTarget]: script['14-joey-look-closely'],
+    [doors]: script['63-joey-sill'],
+    [corner]: script['64-joey-boards'],
+    [landing]: script['65-joey-shed'],
+    [descend]: script['66-joey-last-step'],
+    [coop]: script['33-joey-wire'],
+    [kitchen]: script['41-joey-kitchen'],
+    [hall]: script['42-joey-hall'],
+    [rosie]: script['43-joey-coffee-table'],
+    [roomDoor]: script['12-joey-door'],
+    [stairs]: script['11-joey-stairs'],
   }
   if (departing || guidance[active])
     return promptJoey(
-      departing ? 'I’ll meet you at the station, sir.' : guidance[active],
+      departing ? script['48-joey-station'] : guidance[active],
       btn(1, 'Keep looking', 'dismiss'),
     )
   dialogue.start(
@@ -909,9 +942,17 @@ function talk() {
     ),
   )
 }
+// A selected question and its answer share a single interruptible turn.
+let question: string | undefined
 dialogue.onNode = (node) => {
+  const asked = question
+  question = undefined
   if (!node) return
-  if (node.id === 'leave') return dismiss()
+  if (node.id === 'leave') {
+    dismiss()
+    if (asked) void speak(asked)
+    return
+  }
   const options =
     node.choices
       ?.map((c, i) => btn(i + 1, c.label, 'choose-' + c.id))
@@ -925,6 +966,7 @@ dialogue.onNode = (node) => {
       '”</p>' +
       options +
       '</div>',
+    asked ? [asked, node.line] : [node.line],
   )
 }
 function casefile() {
@@ -995,13 +1037,13 @@ const actions: Record<string, () => void> = {
     go(corner)
   },
   review() {
-    if (currentClue) showClue(currentClue)
+    if (currentClue) showClue(currentClue, 'review')
   },
   file() {
     if (!currentClue) return
     record(currentClue)
     if (currentClue === diaryClue) return finalWord()
-    showClue(currentClue)
+    showClue(currentClue, 'file')
   },
   casefile,
   marker,
@@ -1009,7 +1051,7 @@ const actions: Record<string, () => void> = {
   act,
   pauseGame,
   dismiss,
-  bed: () => examineBed(),
+  bed: () => examineBed(undefined, 'review'),
   dresser() {
     dismiss()
     go(1)
@@ -1041,8 +1083,15 @@ document.addEventListener('click', (event) => {
     go(Number(action.slice(3)))
   } else if (action.startsWith('bed-'))
     examineBed(bedsideEvidence.find((e) => 'bed-' + e.id === action))
-  else if (action.startsWith('choose-')) dialogue.choose(action.slice(7))
-  else actions[action]?.()
+  else if (action.startsWith('choose-')) {
+    const id = action.slice(7)
+    const current = dialogue.current
+    question =
+      current?.id === 'ask'
+        ? current.choices?.find((choice) => choice.id === id)?.label
+        : undefined
+    dialogue.choose(id)
+  } else actions[action]?.()
 })
 window.onresize = aim
 window.onkeydown = (e) => {
