@@ -115,7 +115,8 @@ export const viewpoints: Record<number, Pose> = {
   1: startPose,
   2: view(2, 0.26, 1.77),
   3: bedside,
-  4: view(4, -0.33, 1.48),
+  // Lift Miller's gaze from the print without turning to walk back into 1A.
+  [doors]: view(doors, 0.96, 1.48),
   5: view(5, 3.28, 2.65),
   6: view(6, 3.21, 6),
   7: view(7, -12.41, 5.99, 'ground'),

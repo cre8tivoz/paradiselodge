@@ -89,14 +89,16 @@ export async function createSet(renderer: WebGLRenderer) {
   scene.background = new Color(0xadc2d0)
   // Match the title and evidence images' same-origin requests so the
   // browser can reuse those downloads for 3D while the score loads.
-  async function texture(src: string) {
+  async function fill(map: Texture, src: string) {
     const image = new Image()
     image.src = src
     await image.decode()
-    const map = new Texture(image)
+    map.image = image
     map.needsUpdate = true
-    return map
   }
+  // Leave bandwidth for the chapter score. Neither is visible on Grey Street.
+  const later = new Set<Sheet>(['yard', 'diary'])
+  const retry = new Set<Sheet>()
   const sheets = new Map<Sheet, Texture>()
   const [light, actors] = await Promise.all([
     fetch('/room/crystal-light.bin')
@@ -105,7 +107,8 @@ export async function createSet(renderer: WebGLRenderer) {
     loadActors(scene),
     Promise.all(
       (Object.keys(files) as Sheet[]).map(async (key) => {
-        const t = key === 'signs' ? lettering() : await texture(files[key])
+        const t = key === 'signs' ? lettering() : new Texture()
+        if (key !== 'signs' && !later.has(key)) await fill(t, files[key])
         t.wrapS = t.wrapT = RepeatWrapping
         t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
         sheets.set(key, t)
@@ -815,6 +818,16 @@ export async function createSet(renderer: WebGLRenderer) {
       departing = false,
       animate = true,
     ) {
+      if (later.size && p.x < 14) {
+        for (const key of later)
+          void fill(sheets.get(key)!, files[key]).catch(() => retry.add(key))
+        later.clear()
+      }
+      if (retry.size && p.x < 2) {
+        for (const key of retry)
+          void fill(sheets.get(key)!, files[key]).catch(() => {})
+        retry.clear()
+      }
       const upper = !p.level || p.level === 'upper',
         front = p.level === 'ground' && p.x > 1.94
       const yard = p.level === 'rear' || (p.level === 'ground' && p.x < -4.4)

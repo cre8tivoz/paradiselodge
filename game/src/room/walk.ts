@@ -8,6 +8,7 @@ import {
 import { createSet } from './build.ts'
 import {
   bedTarget,
+  doors,
   hammer,
   car,
   exitSteps,
@@ -167,7 +168,11 @@ export async function walk(
           ? 1.65
           : 2.08)
     const next = path[Math.min(path.length - 1, guided.index + 14)]
-    const final = guided.index >= path.length - 14
+    // A player can also inspect the sill from closer to the threshold.
+    // Keep looking out even if a small lateral or backwards step is needed.
+    const final =
+      guided.index >= path.length - 14 ||
+      (id === doors && location(pose) === 'Room 1A')
     const yaw = final
       ? id === bedTarget
         ? bedYaw()
@@ -308,6 +313,7 @@ export async function walk(
     'keydown',
     (e) => {
       if (e.altKey || e.metaKey || e.ctrlKey || stopped) return
+      if (host.closest('[inert]')) return
       if (bindings.includes(e.code)) {
         e.preventDefault()
         if (!e.repeat) taps.add(e.code)

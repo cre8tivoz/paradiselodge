@@ -1257,6 +1257,23 @@ kbd {
  #title:has(#mahoneys:not([hidden])) article {width:41%;left:3%;top:25%}
 }
 
+#dateline {
+  z-index: 12;
+  background: #000;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  touch-action: none;
+}
+#dateline .small {
+  color: var(--ochre);
+  letter-spacing: 0.28em;
+  margin-bottom: 1.2em;
+}
+#dateline time {
+  font: clamp(32px, min(9vw, 10vh), 88px)/1.1 Book, serif;
+  letter-spacing: -0.025em;
+}
 /* Use the first visit to Grey Street for the prologue. Keep the chapter menu clear. */
 #title:not(.opening) #prologue {
   display: none;

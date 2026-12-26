@@ -46,6 +46,7 @@ try {
     assert.deepEqual(files, [])
     await page.tap('#enter')
     if (await page.isVisible('#prologue')) await page.tap('#enter')
+    await page.waitForSelector('#dateline', { state: 'hidden' })
   }
   const expectMusic = async (...names) => {
     await page.waitForFunction(
@@ -73,7 +74,6 @@ try {
       const cue = window.links.get(window.cues.at(-1))
       return Math.abs(cue.gain.value - target) < 0.0001
     }, value)
-  const streetGain = 0.26 * 10 ** (-30 / 20)
   const openMix = () => page.tap('#modal [data-audio-settings]')
   const done = () => page.tap('#audio-settings button')
   const setVolume = (channel, value) =>
@@ -95,16 +95,31 @@ try {
   assert(await page.isVisible('#prologue'))
   await cueGain(0.26)
   assert(await page.evaluate(() => window.cues[0].loop))
-  await page.keyboard.press('Enter')
-  assert(await page.isHidden('#title'))
-  assert(!(await page.evaluate(() => window.cues[0].loop)))
-  // Sample the fade, then verify the same source settles 30 dB lower.
-  await page.waitForFunction(() => {
-    const value = window.links.get(window.cues[0]).gain.value
-    return value > 0.012 && value < 0.22
+  await page.evaluate(() => {
+    window.cues[0].addEventListener('ended', () => {
+      window.saxEnded = true
+    })
   })
-  await cueGain(streetGain)
-  await expectMusic('last-orders')
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#dateline time')
+  assert.equal(await page.innerText('#dateline time'), '26 February 1994')
+  assert(await page.isHidden('#title'))
+  assert(await page.locator('#game').evaluate((game) => game.inert))
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(
+    () =>
+      window.cues.length === 1 &&
+      window.links.get(window.cues[0]).gain.value < 0.2,
+  )
+  await page.waitForSelector('#dateline', { state: 'hidden' })
+  await expectMusic('last-orders', 'paradise-lodge')
+  await page.waitForFunction(() => window.saxEnded)
+  await cueGain(0.135)
+  assert(await page.isHidden('#modal'))
+  await act()
+  await page.waitForSelector('#focusname:text("Front steps")')
+  await expectMusic('last-orders', 'paradise-lodge')
   await pause()
   await waitPaused()
   await openMix()
@@ -123,21 +138,36 @@ try {
   await page.tap('#mute-all')
   await done()
   await pause()
-  await expectMusic('last-orders')
+  await expectMusic('paradise-lodge')
   await gain(0.6)
-  await cueGain(streetGain)
-  // Hold the incoming cue longer than the old fade to catch a silent gap.
-  const lodge = '**/score/paradise-lodge.mp3'
-  const pending = new Promise((resolve) => {
-    page.route(lodge, (route) => resolve(route), { times: 1 })
+  await cueGain(0.135)
+  // Keep the tail audible if the score hasn't arrived by the street reveal.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  files.length = 0
+  await page.goto(server.resolvedUrls.local[0])
+  await page.tap('#enter')
+  await expectMusic('last-orders')
+  await cueGain(0.26)
+  let release
+  const gate = new Promise((resolve) => {
+    release = resolve
   })
-  await act()
-  const request = await pending
-  await page.waitForTimeout(1800)
-  await cueGain(streetGain)
-  await request.continue()
+  await page.route(
+    '**/score/paradise-lodge.mp3',
+    async (route) => {
+      await gate
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  await page.tap('#enter')
+  await page.waitForSelector('#dateline', { state: 'hidden' })
+  assert.equal(await page.evaluate(() => window.cues.length), 1)
+  await cueGain(0.026)
+  release()
   await expectMusic('last-orders', 'paradise-lodge')
   await cueGain(0.135)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await enter('?chapter=2')
   await expectMusic('st-kilda-precinct')
   await enter('?chapter=3')
@@ -210,10 +240,11 @@ try {
   await gain(0.36)
   await expectMusic('last-orders')
   await enter()
-  await expectMusic('last-orders')
+  await expectMusic('paradise-lodge')
   await gain(0.36)
-  await cueGain(streetGain)
+  await cueGain(0.135)
   await page.route('**/score/**', (route) => route.abort())
+  await enter()
   await act()
   await page.waitForSelector('#focusname:text("Front steps")')
   await act()

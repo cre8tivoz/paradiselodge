@@ -73,6 +73,9 @@ try {
     )
     await shot('title')
     await click('#enter')
+    await p.waitForSelector('#dateline time')
+    await shot('Date')
+    await p.waitForSelector('#dateline', { state: 'hidden' })
     if (id !== 'NoGL') {
       assert(requests.some((path) => path.endsWith('/room/grey-street.webp')))
       for (const asset of [
@@ -266,8 +269,10 @@ try {
     await settle('Partial print')
     await use()
     await option('file')
+    const sillPosition = id !== 'NoGL' && await position()
     await option('go-4')
     await settle('Shared verandah')
+    if (sillPosition) assert.equal(await position(), sillPosition)
     await use()
     await p.getByText(/7 of 7 filed/).waitFor()
     const profileYard = id !== 'NoGL' && process.env.PROFILE_YARD
@@ -485,6 +490,7 @@ try {
     }
     await p.reload()
     await click('#enter')
+    await p.waitForSelector('#dateline', { state: 'hidden' })
     await click('#tools [data-action="casefile"]')
     assert.equal(await p.locator('.case article').count(), 1)
     await p.close()

@@ -305,10 +305,7 @@ function track(
 ) {
   if (zone !== area) {
     zone = area
-    if (el('title').hidden) {
-      if (area === 'Front steps') score.enterLodge()
-      if (area === 'Room 1A') score.stop(2)
-    }
+    if (el('title').hidden && area === 'Room 1A') score.stop(2)
     el('loc').querySelector('h2')!.textContent = area
   }
   if (greeted && (zone === 'First floor' || zone === 'Room 1A')) upstairs = true
@@ -413,7 +410,9 @@ async function load() {
   }
 }
 void load()
-function start() {
+const dateline = el('dateline')
+async function start() {
+  if (!dateline.hidden || el('title').hidden) return
   if (!replaying() && el('prologue').hidden) {
     score.prologue()
     el('prologue').hidden = false
@@ -421,10 +420,26 @@ function start() {
     el('prologue').focus({ preventScroll: true })
     return
   }
+  const title = el('title')
+  const date = dateline.firstElementChild as HTMLElement
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   score.resume()
-  score.enterStreet()
-  el('title').hidden = true
-  game.inert = false
+  score.unlock()
+  title.inert = true
+  date.hidden = true
+  dateline.hidden = false
+  if (!reduced)
+    await dateline.animate({ opacity: [0, 1] }, 600).finished
+
+  title.hidden = true
+  date.hidden = false
+  const card = date.animate(
+    { opacity: [0, 1, 1, 0], offset: [0, 0.22, 0.78, 1] },
+    reduced ? 1500 : 2400,
+  )
+  score.enterStreet(card.finished)
+  await card.finished
+  date.hidden = true
   greeted = upstairs = cleared = interviewed = departing = false
   if (replaying()) {
     file.clear()
@@ -436,6 +451,11 @@ function start() {
   active = tape
   live?.begin()
   aim()
+  if (!reduced)
+    await dateline.animate({ opacity: [1, 0] }, 900).finished
+  dateline.hidden = true
+  title.inert = false
+  game.inert = false
   el('aim').focus({ preventScroll: true })
 }
 // Preserve the illustrated investigation when WebGL is unavailable.
@@ -1018,6 +1038,7 @@ document.addEventListener('click', (event) => {
 })
 window.onresize = aim
 window.onkeydown = (e) => {
+  if (!dateline.hidden) return
   if (e.altKey || e.ctrlKey || e.metaKey) return
   if (!el('title').hidden) {
     if (

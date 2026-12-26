@@ -12,8 +12,6 @@ const cues = {
 }
 type Cue = keyof typeof cues
 let deferred = false
-const streetRatio = 10 ** (-30 / 20)
-let onStreet = false
 
 let context: AudioContext | undefined
 let output: GainNode | undefined
@@ -80,7 +78,7 @@ function fade(seconds: number) {
   source.stop(now + seconds)
 }
 
-async function load(cue: Cue) {
+async function load(cue: Cue, reveal?: Promise<unknown>) {
   unlock()
   const ctx = context
   const bus = output
@@ -92,16 +90,17 @@ async function load(cue: Cue) {
     const response = await fetch('/score/' + file + '.mp3', {
       signal: request.signal,
     })
-    if (!response.ok) return
+    if (!response.ok) throw Error('Score unavailable')
     const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+    // Decode during the date card, then bring up the score with the street.
+    if (reveal) await reveal
     if (request.signal.aborted) return
     const source = ctx.createBufferSource()
     source.buffer = buffer
     const gain = ctx.createGain()
     gain.gain.setValueAtTime(0, ctx.currentTime)
     source.connect(gain).connect(bus)
-    // Let the street music carry through the download of the Lodge cue.
-    fade(1.6)
+    fade(1.2)
     const track = { source, gain }
     playing = track
     source.onended = () => {
@@ -109,33 +108,31 @@ async function load(cue: Cue) {
       gain.disconnect()
       if (playing === track) playing = undefined
     }
-    // A slow download or unmuting on Grey Street must start at street level.
-    source.loop = cue === 'prologue' && !onStreet
+    source.loop = cue === 'prologue'
     gain.gain.setTargetAtTime(
-      onStreet ? cues.prologue * streetRatio : cues[cue],
+      cues[cue],
       ctx.currentTime,
       cue === 'prahran-laneway' ? 0.045 : 0.32,
     )
     source.start()
   } catch {
-    // A skipped scene, blocked download or missing decoder must never hold up play.
+    // A failed chapter download must not leave the sax looping in the game.
+    if (reveal && !request.signal.aborted) fade(1.2)
   } finally {
     if (pending === request) pending = undefined
   }
 }
 
-function play(cue: Cue) {
+function play(cue: Cue, reveal?: Promise<unknown>) {
   if (cue === current) return
   pending?.abort()
-  if (!onStreet) fade(1.6)
+  if (!reveal) fade(1.6)
   current = cue
-  onStreet = false
   deferred = !musicLevel()
-  if (!deferred) void load(cue)
+  if (!deferred) void load(cue, reveal)
 }
 function stop(seconds = 0.7) {
   current = undefined
-  onStreet = false
   pending?.abort()
   deferred = false
   fade(seconds)
@@ -163,25 +160,20 @@ export const score = {
   prologue() {
     play('prologue')
   },
-  enterStreet() {
-    // Replays skip the story. Keep the fade on the cue, independent of
-    // the player's slider, pause/resume and dialogue on the master bus.
-    play('prologue')
-    onStreet = true
-    if (!playing) return
-    const { source, gain } = playing
-    source.loop = false
-    gain.gain.setTargetAtTime(
-      cues.prologue * streetRatio,
-      gain.context.currentTime,
-      0.3,
-    )
+  enterStreet(reveal: Promise<unknown>) {
+    // Keep a quiet tail under the date if the incoming score is slow.
+    if (playing) {
+      const { gain } = playing
+      gain.gain.setTargetAtTime(
+        cues.prologue * 0.1,
+        gain.context.currentTime,
+        0.85,
+      )
+    }
+    play('paradise-lodge', reveal)
   },
   evening() {
     play('last-orders')
-  },
-  enterLodge() {
-    if (current === 'prologue') play('paradise-lodge')
   },
   resume() {
     paused = false
