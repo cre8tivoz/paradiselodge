@@ -55,8 +55,9 @@ try {
   const pause = () => page.keyboard.press('Escape')
   const waitPaused = () =>
     page.waitForFunction(() => window.cues[0].context.state === 'suspended')
+  // Old audition links must still play the approved theme.
   await enter('?theme=grey-street')
-  await expectMusic('grey-street-opening')
+  await expectMusic('last-orders-opening')
   await pause()
   await waitPaused()
   await page.tap('button.music')
@@ -68,9 +69,9 @@ try {
   assert.equal(await page.getAttribute('button.music', 'aria-pressed'), 'false')
   await page.tap('button.music')
   await pause()
-  await expectMusic('grey-street-opening')
+  await expectMusic('last-orders-opening')
   await act()
-  await expectMusic('grey-street-opening', 'paradise-lodge')
+  await expectMusic('last-orders-opening', 'paradise-lodge')
   await enter('?chapter=2')
   await expectMusic('st-kilda-precinct')
   await enter('?chapter=3')
@@ -110,12 +111,12 @@ try {
     bar +
       ' fight catch challenge arrest custody steps thanks room leave evening',
   )
-  await expectMusic('grey-street')
+  await expectMusic('last-orders')
   for (const action of ['do-graham', 'do-joe', 'do-toast', 'do-last', 'finish'])
     await page.tap('[data-action=' + action + ']')
   await page.waitForSelector('.final')
-  await expectMusic('grey-street')
-  await enter('?theme=last-orders')
+  await expectMusic('last-orders')
+  await enter()
   await expectMusic('last-orders-opening')
   await page.route('**/score/**', (route) => route.abort())
   await act()

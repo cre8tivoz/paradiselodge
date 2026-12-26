@@ -5,28 +5,18 @@ const cues = {
   'prahran-laneway': 0.22,
   'interview-tape': 0.105,
   'mahoneys-end': 0.18,
-  'grey-street-opening': 0.26,
   'last-orders-opening': 0.26,
-  'grey-street': 0.26,
   'last-orders': 0.26,
 }
 type Cue = keyof typeof cues
 const preference = 'paradise-lodge.music'
 let muted = false
-// Keep the same audition through chapter navigations in this tab.
-const choice = new URLSearchParams(location.search).get('theme')
-const themeKey = 'paradise-lodge.theme'
-let selected = choice
 try {
   muted = localStorage.getItem(preference) === 'off'
-  if (choice === 'grey-street' || choice === 'last-orders')
-    sessionStorage.setItem(themeKey, choice)
-  else selected = sessionStorage.getItem(themeKey)
 } catch {
   // Storage may be disabled.
 }
-const theme = selected === 'grey-street' ? 'grey-street' : 'last-orders'
-const opening: Cue = `${theme}-opening`
+const opening = 'last-orders-opening'
 
 let context: AudioContext | undefined
 let output: GainNode | undefined
@@ -175,7 +165,7 @@ export const score = {
     play(opening)
   },
   evening() {
-    play(theme)
+    play('last-orders')
   },
   enterLodge() {
     if (current === opening) play('paradise-lodge')
