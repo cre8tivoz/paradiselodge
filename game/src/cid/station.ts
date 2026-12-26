@@ -1,3 +1,4 @@
+import { score } from '../score.ts'
 import './station.css'
 import { btn } from '../options.ts'
 import {
@@ -139,6 +140,7 @@ function staticView(site: Site) {
   focus(site, innerWidth / 2, innerHeight / 2, true, false, site === 'guest')
 }
 function dismiss() {
+  score.resume()
   refresh()
   modal.hidden = true
   modal.replaceChildren()
@@ -148,6 +150,8 @@ function dismiss() {
   previous?.focus({ preventScroll: true })
 }
 function panel(kind: string, html: string) {
+  score.volume(0.45)
+  if (kind === 'ending') score.stop()
   if (modal.hidden) previous = document.activeElement as HTMLElement
   game.inert = true
   live?.pause(true)
@@ -379,6 +383,7 @@ function casefile() {
   )
 }
 function start() {
+  score.play('st-kilda-precinct')
   game.inert = false
   el('title').hidden = true
   live?.pause(false)
@@ -412,7 +417,8 @@ const actions: Record<string, () => void> = {
         ' N opens the file.',
       btn(1, 'Resume', 'dismiss') +
         btn(2, 'Case file', 'casefile') +
-        btn(3, 'Return to title', 'title'),
+        btn(3, 'Return to title', 'title') +
+        score.pauseControl(),
     ),
   submit: () => {
     chapter.file('hammerIn')

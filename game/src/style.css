@@ -1352,3 +1352,9 @@ kbd {
     font-size: clamp(16px, 2.3vw, 21px);
   }
 }
+
+.sheet .music {
+  font: 14px Type, monospace;
+  color: var(--ochre);
+  padding: 0 1rem;
+}

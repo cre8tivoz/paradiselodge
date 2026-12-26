@@ -1,3 +1,4 @@
+import { score } from '../score.ts'
 import type { Phase } from './encounter.ts'
 import '../cid/station.css'
 import './pub.css'
@@ -181,6 +182,7 @@ function overlay(kind: string, html: string, close = false) {
     ?.focus({ preventScroll: true })
 }
 function resume() {
+  score.resume()
   mode = 'walk'
   modal.hidden = true
   modal.replaceChildren()
@@ -193,6 +195,7 @@ function resume() {
   lastFocus = null
 }
 function casefile() {
+  score.volume(0.45)
   const item = (title: string, copy: string, src = '') =>
     '<article>' +
     (src ? '<img loading="lazy" alt="" src="' + src + '">' : '') +
@@ -265,6 +268,7 @@ function pause() {
       btn(1, 'Resume', 'dismiss') +
       btn(2, 'Case file', 'casefile') +
       btn(3, 'Return to title', 'title') +
+      score.pauseControl() +
       (live && !reduced.matches
         ? '<button data-action="camera" aria-pressed="' +
           live.autoTurn +
@@ -357,6 +361,15 @@ function interview() {
 
 function render() {
   const key = next()
+  // Start on the office accusation, including a resumed pursuit. Leave the
+  // steel gate, the return to Rosie and the clink their own acoustic space.
+  if (key === 'fight' || key === 'catch') score.play('mahoneys-end')
+  if (key === 'challenge' || key === 'arrest') score.volume(0.42)
+  if (key === 'custody') score.stop()
+  if (key && ['graham', 'joe', 'toast', 'last'].includes(key)) {
+    score.evening()
+    score.volume(key === 'graham' ? 1 : key === 'last' ? 0.16 : 0.46)
+  }
   if (wantsWalk()) {
     resume()
     return
@@ -614,6 +627,7 @@ function stillToast() {
   frame(pub('10'), 'Mahoney’s', '', btn(1, 'Finish', 'finish'), 'toast')
 }
 function ending() {
+  score.volume(0.08)
   if (reduced.matches) return stillToast()
 
   // The last reply has saved the case. Keep the clip inside that user gesture.
@@ -646,6 +660,7 @@ function ending() {
   })
 }
 function credits() {
+  score.volume(1)
   overlay(
     'scene final',
     `<div class="sheet">

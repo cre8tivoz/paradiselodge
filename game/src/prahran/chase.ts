@@ -1,3 +1,4 @@
+import { score } from '../score.ts'
 import '../cid/station.css'
 import './chase.css'
 import {
@@ -56,6 +57,8 @@ const captions: Record<string, string> = {
 function focus(where: string, moving: boolean) {
   const changed = stage !== where
   stage = where
+  if (changed && where === 'passage') score.play('prahran-laneway')
+  if (changed && where === 'lane') score.stop(0.45)
   const close = where === 'close-up' || where === 'smile'
   const looking = where === 'search' || where === 'custody'
   const key = where + moving
@@ -144,6 +147,7 @@ function arrived() {
 }
 document.addEventListener('visibilitychange', scheduleCall)
 function dismiss() {
+  score.resume()
   modal.hidden = true
   modal.replaceChildren()
   game.inert = false
@@ -186,6 +190,8 @@ const card = (
       '</div>',
   )
 function panel(kind: string, html: string) {
+  score.volume(0.45)
+  if (kind === 'ending') score.stop()
   clearTimeout(radioTimer)
   if (modal.hidden) previous = document.activeElement as HTMLElement
   game.inert = true
@@ -264,6 +270,7 @@ function casefile() {
 }
 
 function start() {
+  if (!atCID) score.unlock()
   game.inert = false
   el('title').hidden = true
   live?.pause(false)
@@ -316,7 +323,8 @@ const actions: Record<string, () => void> = {
               : 'Use Follow or F to go round the back.',
       btn(1, 'Resume', 'dismiss') +
         btn(2, 'Case file', 'casefile') +
-        btn(3, 'Return to title', 'title'),
+        btn(3, 'Return to title', 'title') +
+        score.pauseControl(),
     ),
   praise: () => {
     dismiss()
