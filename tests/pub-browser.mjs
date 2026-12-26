@@ -407,6 +407,7 @@ try {
         return v?.currentTime > 0.1 && v.videoWidth > 0
       }, null, { timeout: 12000 })
       assert(await video.evaluate(v => v.playsInline && !v.muted && v.duration === 6))
+      assert.equal(await video.evaluate(v => v.volume), 0.75)
       assert.equal(await page.locator('.final').count(), 0)
       if (!touch) assert((await save()).completed.includes('scene5'))
       await shot('clink')
@@ -429,13 +430,13 @@ try {
     ])
     assert(
       await page
-        .locator('.final button')
+        .locator('.final [data-action=title]')
         .evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight),
     )
     await shot('credits')
     assert.equal(await page.locator('video').count(), 0)
     if (!touch) {
-      await page.waitForSelector('.final button:enabled')
+      await page.waitForSelector('.final [data-action=title]:enabled')
       const data = await save()
       assert(data.completed.includes('scene5'))
       assert(data.evidence.includes('pub.last'))

@@ -1,22 +1,16 @@
-// Each cue plays once. Waiting over evidence never restarts a piece.
+import { audioButton, musicLevel, onMixChange } from './audio.ts'
+
 const cues = {
   'paradise-lodge': 0.135,
   'st-kilda-precinct': 0.12,
-  'prahran-laneway': 0.22,
+  'prahran-laneway': 0.22 * 10 ** (-30 / 20), // 30 dB below the original chase mix.
   'interview-tape': 0.105,
   'mahoneys-end': 0.18,
-  'last-orders-opening': 0.26,
+  prologue: 0.26,
   'last-orders': 0.26,
 }
 type Cue = keyof typeof cues
-const preference = 'paradise-lodge.music'
-let muted = false
-try {
-  muted = localStorage.getItem(preference) === 'off'
-} catch {
-  // Storage may be disabled.
-}
-const opening = 'last-orders-opening'
+let deferred = false
 
 let context: AudioContext | undefined
 let output: GainNode | undefined
@@ -28,12 +22,12 @@ let level = 1
 
 // Prime from the player's gesture, including after navigation to Interview Room 1.
 function unlock() {
-  if (muted || !window.AudioContext) return
+  if (!musicLevel() || !window.AudioContext) return
   try {
     if (!context) {
       context = new AudioContext()
       output = context.createGain()
-      output.gain.value = level
+      output.gain.value = level * musicLevel()
       output.connect(context.destination)
     }
     if (!paused && !document.hidden && context.state !== 'running')
@@ -44,7 +38,8 @@ function unlock() {
 }
 function sync() {
   if (!context) return
-  if (paused || document.hidden || muted) void context.suspend().catch(() => {})
+  if (paused || document.hidden || !musicLevel())
+    void context.suspend().catch(() => {})
   else unlock()
 }
 document.addEventListener('visibilitychange', sync)
@@ -63,15 +58,17 @@ for (const event of ['click', 'keydown']) {
   )
 }
 
-function volume(value: number) {
+function volume(value: number, smoothing = 0.1) {
   level = value
   if (output && context)
-    output.gain.setTargetAtTime(value, context.currentTime, 0.1)
+    output.gain.setTargetAtTime(
+      value * musicLevel(),
+      context.currentTime,
+      smoothing,
+    )
 }
 
 function fade(seconds: number) {
-  pending?.abort()
-  pending = undefined
   if (!playing) return
   const { source, gain } = playing
   playing = undefined
@@ -80,25 +77,29 @@ function fade(seconds: number) {
   source.stop(now + seconds)
 }
 
-async function load(cue: Cue) {
+async function load(cue: Cue, reveal?: Promise<unknown>) {
   unlock()
   const ctx = context
   const bus = output
-  if (!ctx || !bus || muted) return
+  if (!ctx || !bus || !musicLevel()) return
   const request = new AbortController()
   pending = request
   try {
-    const response = await fetch('/score/' + cue + '.mp3', {
+    const file = cue === 'prologue' ? 'last-orders' : cue
+    const response = await fetch('/score/' + file + '.mp3', {
       signal: request.signal,
     })
-    if (!response.ok) return
+    if (!response.ok) throw Error('Score unavailable')
     const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+    // Decode during a scene change, then bring up the score on the reveal.
+    if (reveal) await reveal
     if (request.signal.aborted) return
     const source = ctx.createBufferSource()
     source.buffer = buffer
     const gain = ctx.createGain()
     gain.gain.setValueAtTime(0, ctx.currentTime)
     source.connect(gain).connect(bus)
+    fade(1.2)
     const track = { source, gain }
     playing = track
     source.onended = () => {
@@ -106,52 +107,48 @@ async function load(cue: Cue) {
       gain.disconnect()
       if (playing === track) playing = undefined
     }
-    gain.gain.setTargetAtTime(
-      cues[cue],
-      ctx.currentTime,
-      cue === 'prahran-laneway' ? 0.045 : 0.32,
-    )
-    source.start()
+    // Only the final toast and credits play out once.
+    source.loop = cue !== 'last-orders'
+    if (cue === 'mahoneys-end') {
+      // Skip the quiet lead-in and tail but keep the final note's decay.
+      source.loopStart = 2.85
+      source.loopEnd = 87.7
+    }
+    gain.gain.setTargetAtTime(cues[cue], ctx.currentTime, 0.32)
+    source.start(0, source.loopStart)
   } catch {
-    // A skipped scene, blocked download or missing decoder must never hold up play.
+    // A failed chapter download must not leave the sax looping in the game.
+    if (reveal && !request.signal.aborted) fade(1.2)
   } finally {
     if (pending === request) pending = undefined
   }
 }
 
-function play(cue: Cue) {
+function play(cue: Cue, reveal?: Promise<unknown>) {
   if (cue === current) return
-  fade(1.6)
+  pending?.abort()
+  if (!reveal) fade(1.6)
   current = cue
-  if (!muted) void load(cue)
+  deferred = !musicLevel()
+  if (!deferred) void load(cue, reveal)
 }
 function stop(seconds = 0.7) {
   current = undefined
+  pending?.abort()
+  deferred = false
   fade(seconds)
 }
 function pauseControl() {
   paused = true
   sync()
-  return (
-    '<button class="music" aria-pressed="' +
-    !muted +
-    '">Music ' +
-    (muted ? 'off' : 'on') +
-    '</button>'
-  )
+  return audioButton
 }
-document.addEventListener('click', (e) => {
-  const button = (e.target as Element).closest('button.music')
-  if (!button) return
-  muted = !muted
-  button.setAttribute('aria-pressed', String(!muted))
-  button.textContent = muted ? 'Music off' : 'Music on'
-  try {
-    localStorage.setItem(preference, muted ? 'off' : 'on')
-  } catch {
-    /* session only */
+onMixChange(() => {
+  volume(level, 0.025)
+  if (musicLevel() && current && deferred) {
+    deferred = false
+    void load(current)
   }
-  if (!muted && current && !playing && !pending) void load(current)
   sync()
 })
 
@@ -161,14 +158,23 @@ export const score = {
   unlock,
   volume,
   pauseControl,
-  opening() {
-    play(opening)
+  prologue() {
+    play('prologue')
+  },
+  enterStreet(reveal: Promise<unknown>) {
+    // Keep a quiet tail under the date if the incoming score is slow.
+    if (playing) {
+      const { gain } = playing
+      gain.gain.setTargetAtTime(
+        cues.prologue * 0.1,
+        gain.context.currentTime,
+        0.85,
+      )
+    }
+    play('paradise-lodge', reveal)
   },
   evening() {
     play('last-orders')
-  },
-  enterLodge() {
-    if (current === opening) play('paradise-lodge')
   },
   resume() {
     paused = false

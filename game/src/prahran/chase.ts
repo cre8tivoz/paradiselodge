@@ -22,10 +22,10 @@ import {
 const el = (id: string) => document.getElementById(id)!
 const save = new Save(),
   source = save.read()
-const atCID =
+const resumeInterview =
   new URLSearchParams(location.search).get('scene') === 'interview' ||
   (source?.current === 'scene4' && source.completed.includes('scene3'))
-const log = atCID ? record(save) : undefined
+let log = resumeInterview ? record(save) : undefined
 let answer: ((key: string) => boolean) | undefined
 const replay = source?.completed.includes('scene3')
 const campaign = source?.completed.includes('scene2') && !replay
@@ -57,8 +57,7 @@ const captions: Record<string, string> = {
 function focus(where: string, moving: boolean) {
   const changed = stage !== where
   stage = where
-  if (changed && where === 'passage') score.play('prahran-laneway')
-  if (changed && where === 'lane') score.stop(0.45)
+  if (changed && where === 'smile') score.stop(1.6)
   const close = where === 'close-up' || where === 'smile'
   const looking = where === 'search' || where === 'custody'
   const key = where + moving
@@ -118,7 +117,7 @@ function fallback() {
   still(stage === 'close-up' ? 'smile' : stage)
 }
 function follow() {
-  if (waiting || !modal.hidden) return
+  if (log || waiting || !modal.hidden) return
   if (stage === 'smile') return finish()
   if (stage === 'close-up') return
   if (stage === 'custody') return acknowledge()
@@ -180,7 +179,7 @@ const card = (
     '<div class="sheet">' +
       image +
       '<div class="small">' +
-      (atCID ? 'St Kilda CID' : 'Prahran') +
+      (log ? 'St Kilda CID' : 'Prahran') +
       ' &nbsp; / &nbsp; 26 Feb 1994</div><h2>' +
       title +
       '</h2><p>' +
@@ -214,7 +213,7 @@ function casefile() {
   panel(
     'dossier',
     '<div class="case-scroll" role="region" aria-label="Case file" tabindex="0"><section class="case"><header><div class="small">' +
-      (atCID ? 'Interview Room 1' : 'Prahran') +
+      (log ? 'Interview Room 1' : 'Prahran') +
       ' &nbsp; / &nbsp; Chapter Three</div><h2>Crystal Beckham</h2><div class="small">' +
       '26 February 1994</div></header>' +
       (log
@@ -226,7 +225,7 @@ function casefile() {
         : '') +
       entry(
         '14 Regent Street',
-        atCID ||
+        log ||
           stage === 'custody' ||
           stage === 'smile' ||
           stage === 'close-up' ||
@@ -270,12 +269,15 @@ function casefile() {
 }
 
 function start() {
-  if (!atCID) score.unlock()
+  score.play(log ? 'interview-tape' : 'prahran-laneway')
   game.inert = false
   el('title').hidden = true
   live?.pause(false)
 }
-function finish() {
+async function finish() {
+  // Keep the unlocked audio context when we cut from Joey to Interview Room 1.
+  game.inert = true
+  live?.pause(true)
   const current = save.read()
   if (
     campaign &&
@@ -284,7 +286,33 @@ function finish() {
   ) {
     save.completeScene('scene3', [...current.evidence, 'prahran.custody'])
   }
-  location.replace(interviewURL)
+  log = record(save)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  try {
+    const cut = reduced
+      ? Promise.resolve()
+      : game.animate({ opacity: [1, 0] }, 650).finished
+    score.play('interview-tape', cut)
+    await cut
+    game.style.opacity = '0'
+    live?.dispose()
+    live = undefined
+    el('lane-radio').remove()
+    document.body.classList.remove(
+      'walking',
+      'cid',
+      'prahran',
+      'static-cid',
+      'joey-close',
+    )
+    history.replaceState(null, '', interviewURL)
+    await load()
+    game.style.removeProperty('opacity')
+    if (!reduced) game.animate({ opacity: [0, 1] }, 850)
+  } catch {
+    // The scene checkpoint can also be opened as a standalone page.
+    location.replace(interviewURL)
+  }
 }
 function endChapter() {
   panel(
@@ -312,7 +340,7 @@ const actions: Record<string, () => void> = {
   pauseGame: () =>
     card(
       'Paused',
-      atCID
+      log
         ? 'Choose a question or a photo by number or touch. Tap the top print or press F to turn it over. N opens the case file.'
         : stage === 'search' || stage === 'custody'
           ? 'Look down and right with the arrows or by dragging. Use Look for a guided turn. When Joey speaks, choose “Good work, Joey.”'
@@ -346,7 +374,7 @@ document.addEventListener('click', (e) => {
     actions.praise()
 })
 window.addEventListener('keydown', (e) => {
-  if (e.altKey || e.ctrlKey || e.metaKey) return
+  if (e.altKey || e.ctrlKey || e.metaKey || (log && !answer)) return
   if (!el('title').hidden) {
     if (
       e.key === 'Enter' &&
@@ -390,7 +418,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (
-    atCID &&
+    log &&
     (e.key === 'Escape' || /^[1-5ef]$/i.test(e.key)) &&
     !e.repeat &&
     answer?.(e.key === 'Escape' ? e.key : e.key.toLowerCase())

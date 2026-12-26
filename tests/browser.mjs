@@ -9,13 +9,21 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 })
 try {
-  for (const [id, width, height] of [
+  const viewports = [
     ['Desktop', 1200, 675],
     ['Phone', 390, 844],
     ['Landscape', 844, 390],
     ['iPad', 1024, 768],
     ['NoGL', 360, 640],
-  ]) {
+  ]
+  const only = process.env.TEST_VIEWPORT
+  if (only)
+    assert(
+      viewports.some(([id]) => id === only),
+      'Unknown viewport: ' + only,
+    )
+  for (const [id, width, height] of viewports) {
+    if (only && only !== id) continue
     const mobile = id !== 'Desktop'
     const p = await browser.newPage({
       viewport: { width, height },
@@ -40,6 +48,19 @@ try {
     if (id === 'NoGL')
       await p.addInitScript(() => {
         HTMLCanvasElement.prototype.getContext = () => null
+        // Exercise an entire pass of the chapter score during this walkthrough.
+        const start = AudioBufferSourceNode.prototype.start
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          if (this.buffer?.duration > 80) {
+            this.playbackRate.value = 16
+            window.chapter = this
+            window.chapterStart = this.context.currentTime
+            this.addEventListener('ended', () => {
+              window.chapterEnded = true
+            })
+          }
+          start.apply(this, args)
+        }
       })
     const shot = async (name) => {
       if (process.env.SHOTS)
@@ -57,7 +78,11 @@ try {
       await p.locator('#mode').textContent(),
       id === 'NoGL' ? 'Illustrated mode · 3D unavailable' : 'Walkable 3D',
     )
+    assert(await p.isHidden('#prologue'))
+    if (mobile) await click('#enter')
+    else await p.keyboard.press('Enter')
     assert(await p.isVisible('#prologue'))
+    assert.equal(await p.innerText('#enter'), 'Enter Grey Street')
     assert.match(
       await p.innerText('#prologue'),
       /Detective Graham Miller & his protégé, Constable Joey Moretti/,
@@ -69,6 +94,9 @@ try {
     )
     await shot('title')
     await click('#enter')
+    await p.waitForSelector('#dateline time')
+    await shot('Date')
+    await p.waitForSelector('#dateline', { state: 'hidden' })
     if (id !== 'NoGL') {
       assert(requests.some((path) => path.endsWith('/room/grey-street.webp')))
       for (const asset of [
@@ -262,8 +290,10 @@ try {
     await settle('Partial print')
     await use()
     await option('file')
+    const sillPosition = id !== 'NoGL' && (await position())
     await option('go-4')
     await settle('Shared verandah')
+    if (sillPosition) assert.equal(await position(), sillPosition)
     await use()
     await p.getByText(/7 of 7 filed/).waitFor()
     const profileYard = id !== 'NoGL' && process.env.PROFILE_YARD
@@ -436,15 +466,35 @@ try {
     await checkTop()
     await close()
     await next()
-    await settle('Front steps')
-    await shot('Leaving')
-    await use()
+    if (id === 'NoGL') {
+      await settle('Front steps')
+      await shot('Leaving')
+      await use()
+    }
     await settle('Miller’s car')
     await shot('Car')
     await click('#aim')
     await p.getByText(/Get in the car to go back to the station/).waitFor()
+    if (id === 'NoGL') {
+      await p.waitForFunction(() => {
+        const cue = window.chapter
+        return (
+          cue &&
+          (cue.context.currentTime - window.chapterStart) * 16 >
+            cue.buffer.duration
+        )
+      })
+      assert(
+        await p.evaluate(() => window.chapter.loop && !window.chapterEnded),
+      )
+      assert.equal(
+        requests.filter((r) => r.endsWith('/score/paradise-lodge.mp3')).length,
+        1,
+      )
+    }
     await option('finish')
     await p.getByText('End of Chapter One').waitFor()
+    if (id === 'NoGL') await p.waitForFunction(() => window.chapterEnded)
     const saved = await p.evaluate(() =>
       JSON.parse(localStorage.getItem('paradise-lodge.v2.save')),
     )
@@ -481,6 +531,7 @@ try {
     }
     await p.reload()
     await click('#enter')
+    await p.waitForSelector('#dateline', { state: 'hidden' })
     await click('#tools [data-action="casefile"]')
     assert.equal(await p.locator('.case article').count(), 1)
     await p.close()

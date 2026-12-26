@@ -1,7 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { foyer, staircase } from '../game/src/room/interiors.ts'
-import { height, move, stepsTo, viewpoints } from '../game/src/room/layout.ts'
+import {
+  corner,
+  doors,
+  height,
+  inReach,
+  move,
+  sill,
+  stepsTo,
+  viewpoints,
+} from '../game/src/room/layout.ts'
 
 test('both edges of the main flight clear the rails and the leadlight sill', () => {
   for (const side of [-1, 1]) {
@@ -82,4 +91,21 @@ test('the stairwell and external corner stones stay behind the bedroom paper', a
   }
   buildChapter(kit, () => {})
   verandah(kit)
+})
+
+test('Face the verandah lifts the view at the sill without walking backwards', () => {
+  const print = viewpoints[sill]
+  const exit = viewpoints[doors]
+  assert.equal(exit.x, print.x)
+  assert.equal(exit.z, print.z)
+  assert(inReach(exit, doors))
+  assert(exit.pitch > print.pitch)
+  assert(Math.abs(exit.yaw - print.yaw) < (2 * Math.PI) / 180)
+  const path = stepsTo(exit, viewpoints[corner])
+  const threshold = path.findIndex((p) => p.x > 2.05)
+  assert(threshold > 0)
+  for (const [i, point] of path.slice(0, threshold + 1).entries()) {
+    assert(point.x >= (path[i - 1] ?? exit).x)
+    assert.equal(point.z, exit.z)
+  }
 })

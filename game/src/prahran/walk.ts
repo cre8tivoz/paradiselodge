@@ -437,26 +437,33 @@ export async function chaseView(
     draw()
     wake()
   }
+  function dispose() {
+    abort.abort()
+    release()
+    paused = true
+    pad.onpointerdown =
+      pad.onpointermove =
+      pad.onpointercancel =
+      pad.onpointerup =
+      pad.onlostpointercapture =
+        null
+    renderer.dispose()
+    canvas.remove()
+  }
   canvas.addEventListener(
     'webglcontextlost',
     () => {
-      abort.abort()
-      release()
-      paused = true
-      pad.onpointerdown =
-        pad.onpointermove =
-        pad.onpointercancel =
-        pad.onpointerup =
-        pad.onlostpointercapture =
-          null
-      renderer.dispose()
-      canvas.remove()
+      dispose()
       lost()
     },
-    { once: true },
+    opts,
   )
   resize()
   return {
+    dispose() {
+      dispose()
+      renderer.forceContextLoss()
+    },
     pause(on: boolean) {
       paused = on
       if (on) release()

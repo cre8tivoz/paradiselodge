@@ -1,4 +1,3 @@
-import { score } from '../score.ts'
 import './room.css'
 import { photoPile } from './pile.ts'
 import { btn } from '../options.ts'
@@ -54,7 +53,6 @@ export async function interviewRoom(
     photo.hidden = true
     const [key] = log.choices
     stage.classList.toggle('presenting', isPrint(key))
-    if (key) score.play('interview-tape')
     if (isPrint(key)) {
       if (!panel.classList.contains('pile')) {
         // Prepare the reaction during the five photos, never on the chase route.
@@ -71,7 +69,6 @@ export async function interviewRoom(
     table?.hide()
     const last = log.notes.at(-1)
     if (!key) {
-      score.stop()
       portrait.src = '/art/moretti.webp'
       portrait.alt = 'Constable Joey Moretti'
       document.querySelector('#loc h2')!.textContent = 'St Kilda CID'

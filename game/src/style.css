@@ -1257,6 +1257,23 @@ kbd {
  #title:has(#mahoneys:not([hidden])) article {width:41%;left:3%;top:25%}
 }
 
+#dateline {
+  z-index: 12;
+  background: #000;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  touch-action: none;
+}
+#dateline .small {
+  color: var(--ochre);
+  letter-spacing: 0.28em;
+  margin-bottom: 1.2em;
+}
+#dateline time {
+  font: clamp(32px, min(9vw, 10vh), 88px)/1.1 Book, serif;
+  letter-spacing: -0.025em;
+}
 /* Use the first visit to Grey Street for the prologue. Keep the chapter menu clear. */
 #title:not(.opening) #prologue {
   display: none;
@@ -1353,8 +1370,93 @@ kbd {
   }
 }
 
-.sheet .music {
+.sheet [data-audio-settings] {
   font: 14px Type, monospace;
   color: var(--ochre);
   padding: 0 1rem;
+}
+#title [data-audio-settings],
+.scene > [data-audio-settings] {
+  position: absolute;
+  inset: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) auto auto;
+  z-index: 3;
+  width: auto;
+  padding: 0 14px;
+  font: 14px Type, monospace;
+  background: #100c09ca;
+  border: 1px solid #f3cc884d;
+  border-radius: 4px;
+}
+#audio-settings {
+  width: min(390px, 90vw);
+  max-height: 94dvh;
+  color: var(--cream);
+  background: linear-gradient(135deg, #261c14, #110d0a);
+  border: 1px solid #f3cc8866;
+  border-radius: 6px;
+  padding: clamp(16px, 4vh, 30px);
+  box-shadow: 0 15px 60px #0009;
+  accent-color: var(--ochre);
+  color-scheme: dark;
+}
+#audio-settings::backdrop {
+  background: #0b070468;
+}
+#audio-settings form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font: 16px Sans, sans-serif;
+}
+#audio-settings h2 {
+  grid-column: 1/-1;
+  font: 42px/1 Book, serif;
+  margin-bottom: 0.5em;
+}
+#audio-settings output {
+  font: 15px Type, monospace;
+  color: var(--ochre);
+  justify-self: end;
+}
+#audio-settings input {
+  margin: 0;
+  cursor: pointer;
+}
+#audio-settings input[type=range] {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 44px;
+  margin-bottom: 1em;
+}
+#audio-settings input:focus-visible {
+  outline: 2px solid #92ebff;
+  outline-offset: 2px;
+}
+#audio-settings .mute {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+#mute-all {
+  width: 20px;
+  height: 20px;
+}
+#audio-settings button {
+  background: var(--ochre);
+  color: #180e07;
+  padding: 0 24px;
+  border-radius: 3px;
+}
+@media (max-height: 440px) {
+  #audio-settings h2 {font-size: 32px; margin-bottom: 0.25em}
+  #audio-settings input[type=range] {margin-bottom: 0.35em}
+}
+@media (max-width: 700px), (max-height: 530px) {
+  #title [data-audio-settings], .scene > [data-audio-settings] {padding: 0}
+  #title [data-audio-settings] span, .scene > [data-audio-settings] span {display: none}
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .scene > [data-audio-settings] {left: max(12px, env(safe-area-inset-left)); right: auto}
 }

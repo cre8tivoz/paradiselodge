@@ -8,6 +8,8 @@ import {
 import { createSet } from './build.ts'
 import {
   bedTarget,
+  doors,
+  kitchen,
   hammer,
   car,
   exitSteps,
@@ -167,21 +169,39 @@ export async function walk(
           ? 1.65
           : 2.08)
     const next = path[Math.min(path.length - 1, guided.index + 14)]
-    const final = guided.index >= path.length - 14
-    const yaw = final
-      ? id === bedTarget
-        ? bedYaw()
-        : goal.yaw
-      : Math.atan2(pose.x - next.x, pose.z - next.z)
-    const pitch = final
-      ? goal.pitch
-      : Math.atan2(height(next) - height(pose), distance(next, pose)) * 0.63 -
-        0.045
+    // A player can also inspect the sill from closer to the threshold.
+    // Keep looking out even if a small lateral or backwards step is needed.
+    const final =
+      guided.index >= path.length - 14 ||
+      (id === doors && location(pose) === 'Room 1A')
+    // Keep the back door or the car in view as Miller closes the distance.
+    const approach =
+      (id === kitchen && pose.x <= goal.x && pose.z >= goal.z) ||
+      (id === car && pose.x >= 2.08 && pose.x <= goal.x)
+    const arrived = guided.index === path.length
+    let yaw = Math.atan2(pose.x - next.x, pose.z - next.z)
+    let pitch =
+      Math.atan2(height(next) - height(pose), distance(next, pose)) * 0.63 -
+      0.045
+    if (approach && !arrived) {
+      const [x, y, z] = targets[id]
+      yaw = Math.atan2(pose.x - x, pose.z - z)
+      pitch = Math.atan2(
+        y - eye - height(pose),
+        Math.hypot(x - pose.x, z - pose.z),
+      )
+    } else if (final) {
+      yaw = id === bedTarget ? bedYaw() : goal.yaw
+      pitch = goal.pitch
+    }
     const delta = Math.atan2(Math.sin(yaw - pose.yaw), Math.cos(yaw - pose.yaw))
-    const rate = dt * (reducedMotion ? 1.95 : 3.14)
+    const speed = reducedMotion ? 1.95 : 3.14
+    const turnSpeed = reducedMotion ? 1.2 : 1.6
+    const rate = dt * (approach ? turnSpeed : speed)
     pose.yaw += clamp(delta, -rate, rate)
     pose.pitch += clamp(pitch - pose.pitch, -dt * 1.48, dt * 1.48)
-    if (!final && Math.abs(delta) > 1.06) return
+    // Turn towards the door before moving off from the lane gate.
+    if (!final && Math.abs(delta) > (approach ? 0.25 : 1.06)) return
     while (travel > 0 && guided.index < path.length) {
       const point = path[guided.index],
         d = distance(pose, point)
@@ -196,6 +216,7 @@ export async function walk(
     }
     if (
       guided.index === path.length &&
+      (!approach || arrived) &&
       Math.abs(delta) <= rate &&
       Math.abs(pose.pitch - pitch) < 0.001
     ) {
@@ -308,6 +329,7 @@ export async function walk(
     'keydown',
     (e) => {
       if (e.altKey || e.metaKey || e.ctrlKey || stopped) return
+      if (host.closest('[inert]')) return
       if (bindings.includes(e.code)) {
         e.preventDefault()
         if (!e.repeat) taps.add(e.code)
