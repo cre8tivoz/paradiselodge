@@ -1,3 +1,4 @@
+import { performances } from '../room/performance.ts'
 import type { Parts } from './cast.ts'
 import {
   Float32BufferAttribute,
@@ -424,6 +425,8 @@ export function facePartner(chest: Object3D, head: Object3D, angle: number) {
 // Calculate the remaining look after the head and torso have turned.
 // Limit travel and let the eyes settle ahead when Miller steps behind Joey.
 export function focus(root: Object3D, material = 'moretti_face', eye = 1.661) {
+  const cast = performances.get(root)
+  if (cast) return cast.look
   const face = root
     .getObjectsByProperty('isSkinnedMesh', true)
     .find((m) => m instanceof SkinnedMesh && m.material.name === material)

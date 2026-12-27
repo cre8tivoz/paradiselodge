@@ -188,6 +188,7 @@ export async function chaseView(
         1,
         reduced ? 0 : reaction + elapsed,
         smooth((elapsed - 1.72) / 0.92),
+        elapsed === closeDuration,
       )
       draw()
       if (elapsed < closeDuration) request = requestAnimationFrame(tick)

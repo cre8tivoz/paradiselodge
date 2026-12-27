@@ -1,3 +1,4 @@
+import { performances } from '../room/performance.ts'
 import * as T from 'three'
 import { ease } from './blocking.ts'
 import type { Exhibit } from './case.ts'
@@ -7,6 +8,18 @@ export type Subject = Exhibit | 'office'
 // Add two small expression shapes to the portrait. The shared blink
 // remains channel zero. Use bind space so they follow his head turns.
 export function expression(root: T.Group) {
+  const cast = performances.get(root)
+  if (cast)
+    return (t: number, topic?: Subject) => {
+      const speech = ease(t / 0.26) * (1 - ease((t - 1.22) / 0.6))
+      cast.answer =
+        topic === 'office'
+          ? 0
+          : speech * (0.26 + 0.14 * Math.sin(t * 20) + 0.09 * Math.sin(t * 33))
+      cast.frown =
+        (topic === 'office' ? 0.85 : topic === 'rakov' ? 0.68 : 0.18) *
+        ease(t / 0.56)
+    }
   const face = root
     .getObjectsByProperty('isSkinnedMesh', true)
     .find(

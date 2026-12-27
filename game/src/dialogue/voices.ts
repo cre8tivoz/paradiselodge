@@ -1,3 +1,4 @@
+import { startLine } from './performance.ts'
 import { voiceLevel } from '../audio.ts'
 import { voiceClip } from './script.ts'
 
@@ -49,7 +50,7 @@ export async function speak(...lines: string[]) {
   const { signal } = request
   // Start fetching both sides of a conversation on the same gesture.
   const queue = lines.map((line) => decode(ctx, line, signal))
-  for (const pending of queue) {
+  for (const [index, pending] of queue.entries()) {
     const buffer = await pending
     if (signal.aborted) return
     if (!buffer) continue
@@ -59,18 +60,22 @@ export async function speak(...lines: string[]) {
     gain.gain.value = voiceLevel()
     source.connect(gain).connect(ctx.destination)
     await new Promise<void>((resolve) => {
+      let finish: () => void
       const cancel = () => {
+        finish()
         gain.gain.setTargetAtTime(0, ctx.currentTime, 0.005)
         source.stop(ctx.currentTime + 0.025)
       }
       signal.addEventListener('abort', cancel, { once: true })
       source.onended = () => {
+        finish()
         signal.removeEventListener('abort', cancel)
         source.disconnect()
         gain.disconnect()
         resolve()
       }
       source.start()
+      finish = startLine(voiceClip(lines[index])!, ctx)
     })
   }
   if (active === request) active = undefined

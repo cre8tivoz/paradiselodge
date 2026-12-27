@@ -1,3 +1,4 @@
+import { performances } from '../room/performance.ts'
 import { expression } from './expression.ts'
 import { Euler, Quaternion, Vector3, SkinnedMesh, type Object3D } from 'three'
 import { smooth, focus, blink } from '../cid/moretti.ts'
@@ -10,12 +11,16 @@ function joints(root: Object3D) {
     .find((m) => m instanceof SkinnedMesh && m.material.name.endsWith('_body'))
   if (!(body instanceof SkinnedMesh)) throw new Error('Missing arrest rig')
   const bone = (id: string) => body.skeleton.getBoneByName(id)!
+  // The cast inverse binds include the mesh quantisation transform.
+  // Wrist targets are already in metres, so use the unposed bone directly.
   const anchor = (name: string, point: Vector3) =>
-    point
-      .applyMatrix4(body.bindMatrix)
-      .applyMatrix4(
-        body.skeleton.boneInverses[body.skeleton.bones.indexOf(bone(name))],
-      )
+    performances.has(root)
+      ? bone(name).worldToLocal(point)
+      : point
+          .applyMatrix4(body.bindMatrix)
+          .applyMatrix4(
+            body.skeleton.boneInverses[body.skeleton.bones.indexOf(bone(name))],
+          )
   return {
     root,
     hips: bone('hips'),
@@ -109,7 +114,7 @@ export function custody(victor: Object3D, joey: Object3D) {
   const plantedLeg = new Quaternion().setFromAxisAngle(down, 0.52)
   const start = new Vector3()
   const pinned = v(0.668, 0.283, -18.39)
-  function hold(lookUp: number, clock: number, amused = 0) {
+  function hold(lookUp: number, clock: number, amused = 0, settled = false) {
     const lift = smooth(lookUp)
     const breath = Math.sin(clock * 2.19)
     // Uncurl the spine and turn the shoulder line first. The skull rests
@@ -147,7 +152,7 @@ export function custody(victor: Object3D, joey: Object3D) {
       v(-0.75, 0.08, -0.06),
       v(0.083, -0.009, -0.09),
     )
-    look?.(-1.48, 1.76, -16.842, blink(clock))
+    look?.(-1.48, 1.76, -16.842, settled ? 0 : blink(clock))
   }
   // Continue the vault with the same skeleton. Rakov veers along the lane,
   // Joey drops onto one knee behind him, then looks up towards Miller.
