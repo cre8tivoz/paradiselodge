@@ -1,3 +1,6 @@
+import { lines, type Cue } from '../dialogue/stage1.ts'
+import { play } from '../dialogue/play.ts'
+import { stopVoices, unlockVoices } from '../dialogue/voices.ts'
 import { score } from '../score.ts'
 import './station.css'
 import { btn } from '../options.ts'
@@ -43,10 +46,23 @@ const next = () => walkTo(chapter.site)
 const step = (n: number) =>
   walkTo(sites[(sites.indexOf(active) + n + sites.length) % sites.length])
 const count = () => checks.filter((k) => done.has(k)).length
-const say = (person: string, line: string, choices: string, kind = '') =>
+const say = (
+  person: string,
+  line: string,
+  choices: string,
+  kind = '',
+  question?: Cue,
+  response?: Cue,
+) => {
   panel(
     'conversation ' + kind,
-    '<div class="interview"><div class="small">' +
+    '<div class="interview">' +
+      (question
+        ? '<div class="small">Detective Miller</div><p>“' +
+          lines[question] +
+          '”</p>'
+        : '') +
+      '<div class="small">' +
       person +
       '</div><p>“' +
       line +
@@ -54,12 +70,15 @@ const say = (person: string, line: string, choices: string, kind = '') =>
       choices +
       '</div>',
   )
+  play(...(question ? [question] : []), ...(response ? [response] : []))
+}
 const card = (
   title: string,
   description: string,
   options: string,
   image = '',
-) =>
+  ...cues: Cue[]
+) => {
   panel(
     '',
     '<div class="sheet">' +
@@ -72,6 +91,11 @@ const card = (
       options +
       '</div>',
   )
+  if (cues.length) play(...cues)
+}
+function thought(title: string, cue: Cue, options: string, image = '') {
+  card(title, lines[cue], options, image, cue)
+}
 const resume = btn(1, 'Back to the station', 'dismiss')
 const guide = () =>
   btn(1, chapter.lead, 'next') + btn(2, 'Keep looking', 'dismiss')
@@ -140,6 +164,7 @@ function staticView(site: Site) {
   focus(site, innerWidth / 2, innerHeight / 2, true, false, site === 'guest')
 }
 function dismiss() {
+  stopVoices()
   score.resume()
   refresh()
   modal.hidden = true
@@ -150,6 +175,7 @@ function dismiss() {
   previous?.focus({ preventScroll: true })
 }
 function panel(kind: string, html: string) {
+  stopVoices()
   score.volume(0.45)
   if (kind === 'ending') score.stop()
   if (modal.hidden) previous = document.activeElement as HTMLElement
@@ -172,17 +198,20 @@ function progress(t: Task) {
   if (!done.has('prints') && eligible(done, 'prints')) {
     say(
       'Constable Joey Moretti',
-      'Sir? Got the prints off the hammer handle. Victor Rakov. Thought you’d want a look before your coffee goes cold.',
+      lines['2.08'],
       btn(1, 'Take the print report', 'report'),
+      '',
+      undefined,
+      '2.08',
     )
     return
   }
   dismiss()
 }
 function report() {
-  card(
+  thought(
     'Victor Rakov',
-    'Prints lifted from the handle match Rakov. That tells me he handled it. I want his history before we go knocking on doors.',
+    '2.09',
     done.has('prints') ? resume : btn(1, 'File the print report', 'prints'),
     '<img class="exhibit" src="/cid/rakov.webp" alt="Police identification photographs of Victor Rakov">',
   )
@@ -251,9 +280,9 @@ modal.addEventListener('submit', (event) => {
       'No matching subject available. Check the case file.'
 })
 function board() {
-  card(
+  thought(
     'The Esplanade',
-    'Beaconsfield Parade. The Boulevard. Luna Park and the Palais. There’s the Prince of Wales, up on Fitzroy Street. Mahoney’s is closer to the Espy. It’s on the lighter and in Crystal’s diary. Rosie might know the bloke in that photo.',
+    '2.11',
     done.has('venues')
       ? guide()
       : btn(1, 'Note Mahoney’s in the case file', 'venues'),
@@ -264,28 +293,21 @@ function act() {
   if (moving) return live?.stop()
   if (!near) return walkTo(active)
   if (!done.has('hammerIn') && active !== 'hatch')
-    return card(
-      'First things first',
-      'That hammer needs to go to Forensics.',
-      guide(),
-    )
+    return thought('First things first', '2.01', guide())
   switch (active) {
     case 'hatch':
       return done.has('hammerIn')
-        ? card(
+        ? thought(
             'Forensics',
-            'Toxicology is still out. ' +
-              (done.has('prints')
-                ? tasks.prints[2]
-                : 'The hammer’s in for prints.'),
+            done.has('prints') ? '2.05' : '2.04',
             done.has('prints')
               ? btn(1, 'Review print report', 'report') +
                   btn(2, 'Keep looking', 'dismiss')
               : guide(),
           )
-        : card(
+        : thought(
             'Forensics intake',
-            'One hammer, recovered beside the chook run at the Paradise Lodge. Check the stain and lift any prints from the handle.',
+            '2.02',
             btn(1, 'Hand in the hammer', 'submit'),
             '<img class="exhibit" src="/chapter/view-15.webp" alt="Hammer at the shed">',
           )
@@ -294,39 +316,32 @@ function act() {
       return terminal()
     case 'coffee':
       return done.has('coffee')
-        ? card('Black, no sugar', 'One was plenty.', guide())
-        : card(
-            'The urn',
-            'Been sitting here since the early shift. It’ll do.',
-            btn(1, 'Pour a coffee', 'pour'),
-          )
+        ? thought('Black, no sugar', '2.07', guide())
+        : thought('The urn', '2.06', btn(1, 'Pour a coffee', 'pour'))
     case 'board':
       return board()
     case 'phone':
       if (!done.has('venues'))
-        return card(
+        return thought(
           'Desk phone',
-          'The diary mentions Mahoney’s. Whereabouts is it? I’ll check the local board.',
+          '2.10',
           btn(1, 'Walk to the board', 'board'),
         )
-      return card(
+      return thought(
         'Ring the Lodge',
-        'Black shirt, hair tied back. If he’s been round the Lodge, Rosie’ll remember him.',
+        '2.13',
         btn(1, 'Ring Rosie', 'rosie'),
         '<img class="exhibit" src="/art/photo-in-frame.jpg" alt="Crystal and a man in a black shirt">',
       )
     case 'guest':
       if (!done.has('identified'))
-        return card(
-          'Interview 2',
-          'No one waiting. I still need a name for the bloke in that photograph.',
-          guide(),
-        )
+        return thought('Interview 2', '2.12', guide())
       return say(
         'Mark  ·  Interview 2',
         'Yeah, that’s me. We used to go out. Why? What’s happened to Crystal?',
         btn(1, 'Tell him about Crystal', 'grief'),
         'mark',
+        '2.17',
       )
     case 'exit':
       return chapter.next()
@@ -337,9 +352,12 @@ function act() {
           )
         : card(
             'Rakov’s address',
-            'Mark left Crystal at Mahoney’s on Tuesday. That still leaves Friday night. Rakov’s prints are on the hammer. Come on, Joey. Let’s pay him a visit.',
+            lines['2.29'] + ' ' + lines['2.30'],
             btn(1, 'Drive to Prahran', 'finish') +
               btn(2, 'Stay here', 'dismiss'),
+            '',
+            '2.29',
+            '2.30',
           )
   }
 }
@@ -383,6 +401,7 @@ function casefile() {
   )
 }
 function start() {
+  unlockVoices()
   score.play('st-kilda-precinct')
   game.inert = false
   el('title').hidden = true
@@ -422,11 +441,7 @@ const actions: Record<string, () => void> = {
     ),
   submit: () => {
     chapter.file('hammerIn')
-    say(
-      'Constable Joey Moretti',
-      'Tox screen’ll be a day or two, sir. I’ll bring the prints over as soon as I’ve got them.',
-      guide(),
-    )
+    say('Constable Joey Moretti', lines['2.03'], guide(), '', undefined, '2.03')
   },
   pour: () => progress('coffee'),
   report,
@@ -437,15 +452,17 @@ const actions: Record<string, () => void> = {
   rosie: () =>
     say(
       'Rosie Lodge  ·  By telephone',
-      'Ponytail? Black shirt? That’s Mark. They used to go together. I’ll tell him you want a word.',
+      lines['2.15'],
       done.has('identified') ? resume : btn(1, 'File Mark’s name', 'identify'),
       'rosie',
+      '2.14',
+      '2.15',
     ),
   identify: () => {
     chapter.file('identified')
-    card(
+    thought(
       'A little later',
-      'Mark’s here. He’s waiting in Interview 2.',
+      '2.16',
       btn(1, 'Walk to Interview 2', 'witness') +
         btn(2, 'Stay at the desk', 'dismiss'),
     )
@@ -455,33 +472,33 @@ const actions: Record<string, () => void> = {
     say(
       'Mark  ·  Interview 2',
       'Christ. I thought you were going to tell me she was in trouble.',
-      btn(1, 'Show him the diary · Is that you, Mark?', 'lunch'),
+      btn(1, lines['2.21'], 'lunch'),
       'mark',
+      '2.19',
     ),
   lunch: () =>
     say(
       'Mark  ·  Interview 2',
       'M. Yeah, that’s me. We had lunch at Mahoney’s. I left at seven to work the door at the Espy. Crystal stayed on.',
-      btn(1, 'And last night, Mark? Where were you?', 'whereabouts'),
+      btn(1, lines['2.23'], 'whereabouts'),
       'mark',
+      '2.21',
     ),
   whereabouts: () =>
     say(
       'Mark  ·  Interview 2',
       'On the door again. At the Espy. Ask the bar staff, they’ll tell you.',
-      btn(
-        1,
-        'Look, have you got any reason to think this was an accident, or otherwise?',
-        'accident',
-      ),
+      btn(1, lines['2.25'], 'accident'),
       'mark',
+      '2.23',
     ),
   accident: () =>
     say(
       'Mark  ·  Interview 2',
       'She’d been clean a year. Look, she was really excited about this trip. Every time I saw her she’d tell me how many sleeps she had left.',
-      btn(1, 'Where was she going?', 'destination'),
+      btn(1, lines['2.27'], 'destination'),
       'mark',
+      '2.25',
     ),
   destination: () =>
     say(
@@ -491,6 +508,7 @@ const actions: Record<string, () => void> = {
         ? guide()
         : btn(1, 'File his signed statement', 'statement'),
       'mark',
+      '2.27',
     ),
   statement: () => progress('statement'),
   finish: () => {

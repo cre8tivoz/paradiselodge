@@ -1,5 +1,6 @@
 import { expression, restHand, type Subject } from './stewart.ts'
 import { reachArm } from '../room/reach.ts'
+import { performances } from '../room/performance.ts'
 import * as T from 'three'
 import { rig, contact } from '../room/actors.ts'
 import { stance } from '../cid/cast.ts'
@@ -206,6 +207,7 @@ export async function company(
     rig('moretti', 'singlet', faces),
     rig('moretti', 'checks', faces),
   ])
+  const partner = performances.get(uniform.scene)
   const joey = actor(uniform.scene, scene),
     men = [actor(left.scene, scene), actor(right.scene, scene)]
   const publican = actor(ken, scene),
@@ -223,6 +225,7 @@ export async function company(
     subject?: Subject,
     eye = 1.56,
   ) {
+    partner?.look(p.x, eye, p.z)
     const join = intervention(fight)
     men.forEach((m, i) =>
       scuffle(m, i ? 1 : -1, fight < 0 ? noise : fight + 1, join.split, clock),

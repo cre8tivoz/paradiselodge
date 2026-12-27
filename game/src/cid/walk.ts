@@ -1,3 +1,4 @@
+import { portraitFrames } from '../dialogue/performance.ts'
 import { PerspectiveCamera, WebGLRenderer, Vector3, PCFShadowMap } from 'three'
 import { stationSet } from './set.ts'
 import {
@@ -195,6 +196,12 @@ export async function walkCID(
   }
   const abort = new AbortController(),
     opts = { signal: abort.signal }
+  if (!reduced)
+    portraitFrames(abort.signal, () => {
+      if (!paused) return
+      world.update(p.x, p.z, false)
+      renderer.render(world.scene, cam)
+    })
   window.addEventListener(
     'keydown',
     (e) => {
