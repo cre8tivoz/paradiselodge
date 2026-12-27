@@ -1,3 +1,4 @@
+import { performances } from '../room/performance.ts'
 import { Float32BufferAttribute, SkinnedMesh, type Object3D } from 'three'
 import { smooth } from '../cid/moretti.ts'
 
@@ -6,6 +7,11 @@ const bell = (x: number) => Math.exp(-x * x)
 // A closed-mouth smile on the existing portrait. Work in millimetres from
 // the eye line, before skinning. Keep both copies of the lid boundary together.
 export function expression(joey: Object3D) {
+  const cast = performances.get(joey)
+  if (cast)
+    return (value: number) => {
+      cast.smile = value
+    }
   const face = joey
     .getObjectsByProperty('isSkinnedMesh', true)
     .find((m) => m instanceof SkinnedMesh && m.material.name === 'moretti_face')

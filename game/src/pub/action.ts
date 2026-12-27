@@ -265,10 +265,10 @@ export async function company(
     }
     if (flight < 0.58) {
       publican.place(bar, -1.94)
+      if (!reduced) react(spoken, subject)
       watch(p.x, p.z, clock, !reduced, eye)
       const office = subject === 'office'
       const guarded = subject === 'rakov' || office
-      if (!reduced) react(spoken, subject)
       const gesture = reduced || office ? 0 : Math.sin(pi * ease(spoken / 1.58))
       const recoil = guarded ? ease(spoken / 0.76) * (office ? 1 : 0.6) : 0
       const distraction = noise >= 0 ? ease(noise / 0.56) : fight >= 0 ? 1 : 0

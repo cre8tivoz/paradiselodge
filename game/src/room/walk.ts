@@ -5,6 +5,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { lineChanges, speaking } from '../dialogue/performance.ts'
 import { createSet } from './build.ts'
 import {
   bedTarget,
@@ -315,6 +316,22 @@ export async function walk(
   }
   const abort = new AbortController(),
     signal = abort.signal
+  // Keep a paused conversation in sync with Web Audio. Skip the extra
+  // renders when the speaker is off stage or movement already drives draw.
+  let portraitTimer = 0
+  function portrait() {
+    const active = speaking && world.speaker(speaking.name)
+    const reset = !!portraitTimer
+    clearTimeout(portraitTimer)
+    portraitTimer = 0
+    if (dead || document.hidden || reducedMotion || request) return
+    if (active || reset) {
+      world.update(pose, moved(), active ? 0.05 : 0, departing(), !!active)
+      renderer.render(world.scene, camera)
+    }
+    if (active) portraitTimer = window.setTimeout(portrait, 50)
+  }
+  lineChanges.addEventListener('change', portrait, { signal })
   const bindings = [
     'KeyW',
     'KeyA',

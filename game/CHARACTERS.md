@@ -1,19 +1,38 @@
-# Character audit and approved Moretti reference
+# Character audit and performance references
 
-## Joey Moretti · approved 22 December 2026
+## Game cast · 28 December 2026
 
-[e1475a0](https://github.com/cre8tivoz/paradiselodge/commit/e1475a015feabae8747bf074f8ad186879c47495) is the approved Joey across all chapters. Preserve his face, build, uniform, posture and movement when changing shared character code. Compare against this revision if a shared change affects him.
+Joey Moretti, Rosie Lodge, Victor Rakov and Ken Stewart use the approved second facial pass with a wide-angle fit. The full-resolution approval archive is retained separately. Runtime derivatives are gzip-compressed GLBs in `game/public/cast/`, with Meshopt geometry and embedded WebP colour. Each has 18 facial controls. The face and inner lids and lips share the same weight array.
+
+| File | Triangles | Live checks |
+|---|---:|---|
+| moretti.bin | 68,400 | Step contact, posture at the door and CID, arrest grip and final smile |
+| rosie.bin | 72,310 | Click or tap at reception and in the parlour, turn towards Miller, watch the cardigan and glasses |
+| victor.bin | 73,636 | Doorway, turn, supporting hand on the fence, landing |
+| stewart.bin | 81,186 | Counter contact, reaction to the fight, lock reach |
+
+The men use the game’s existing contact skeleton. Their action controllers drive the body, with the facial tracks sampled separately. Rosie uses her own idle, neck and shoulder rig. The audio clock selects the 43 existing Joey and Rosie cues by filename. Scene-specific expressions take priority outside those lines. No new recordings are included.
+
+Leave the chapter assets in place. Mark, the constables and pool players still use the earlier rigs, which also remain available if a cast file fails to load. Keep the illustrated portraits, interview and epilogue distinct. Graham stays off camera until the ending.
+
+Run `npm test` for decoding, face controls, cue matching and choreography. For visual review, approach reception from both sides, cross 1A’s threshold, circle Joey at CID, watch Victor clear the fence and check Ken’s hand at the bar. Test both pointer and touch selection on Rosie. The older baking scripts below only produce the fallback generation.
+
+## Previous reference and fallback assets
+
+### Joey Moretti · approved 22 December 2026
+
+[e1475a0](https://github.com/cre8tivoz/paradiselodge/commit/e1475a015feabae8747bf074f8ad186879c47495) was the previous Joey across all chapters. Preserve his face, build, uniform, posture and movement when changing shared character code. Compare against this revision if a shared change affects him.
 
 - The Lodge, CID and Mahoney’s load the same fitted model through `rig('moretti')`. Keep the pool players on their separate faces and clothing.
 - At CID and in Room 1A the shoulders lead the turn. Joey lets Miller pass behind him without following him backwards. Keep his feet planted, the stair contacts intact and the pub glance blended with the intervention.
 - Keep the existing radio and interview portrait in Chapter Three, the off-camera arrest, the illustrated fallbacks and the epilogue photographs and film.
 - Run `tests/moretti.test.mjs` and `tests/stride.test.mjs` with the suite. For visual checks, walk from the front past each shoulder and behind him. Look for a clear jawline above the collar and a smooth return to neutral.
 
-## Principal cast · approved
+### Principal cast · approved
 
 [c2c29fb](https://github.com/cre8tivoz/paradiselodge/commit/c2c29fbc41fe22e6c671e7e3f209852116e6f7b6) locks Rosie, Crystal, Mark, Victor Rakov and Ken Stewart. Preserve their silhouettes, photographic maps, outfits and performances during the world pass. The asset checks in `tests/principal.test.mjs` guard the packed data. Also check the running models when editing shared geometry.
 
-The original counts below describe the earlier build. The current counts are for the live skinned and batched geometry.
+The original counts below describe the earlier build. These counts describe the earlier skinned and batched geometry.
 
 | Character | Triangles | What to check in the game |
 |---|---:|---|

@@ -140,12 +140,17 @@ export function morettiGait(man: Object3D) {
   function stand(x: number, z: number, clock: number) {
     man.position.set(-1.79, 0.009, -0.59)
     man.rotation.y = pi + 0.25
-    for (const leg of legs) {
+    for (const [i, leg] of legs.entries()) {
+      // A relaxed guard at the door. Stagger the elbows and soften the
+      // shoulder nearer the frame without changing the planted feet.
       leg.hip.quaternion.identity()
       leg.knee.quaternion.identity()
       leg.foot.quaternion.identity()
       leg.shoulder.quaternion.copy(leg.bind)
-      leg.elbow.rotation.x = 0.19
+      leg.shoulder.rotateX(i ? -0.085 : -0.028)
+      leg.shoulder.rotateZ(i ? -0.054 : 0.044)
+      leg.elbow.rotation.x =
+        (i ? 0.34 : 0.19) + 0.014 * Math.sin(clock * 1.9 + i)
     }
     hips.rotation.set(0, 0, 0.015)
     chest.rotation.set(-0.009 + 0.012 * Math.sin(clock * 2.2), -0.025, 0)

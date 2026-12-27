@@ -811,6 +811,7 @@ export async function createSet(renderer: WebGLRenderer) {
   )
   return {
     scene,
+    speaker: actors.speaker,
     update(
       p: Position,
       met: boolean,

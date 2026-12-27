@@ -1577,6 +1577,17 @@ export function stance(root: T.Object3D, mark: boolean, partner = false) {
         shoulder.rotateZ(0.026 * s)
         elbow.rotation.set(0.19 + shift * s, 0, -s * 0.103)
         wrist.rotation.set(i ? 0.8 : 0.84, 0, 0.06 * s)
+      } else if (partner) {
+        // Moretti at CID. Rest one hand by the belt, the other beside
+        // the seam of his trousers. Keep both clear of the front pockets.
+        shoulder.rotateX((i ? -0.07 : -0.18) + 0.012 * breath)
+        shoulder.rotateZ(i ? -0.042 : -0.058)
+        elbow.rotation.set(i ? 0.22 : 0.64, i ? 0 : 0.22, i ? -0.038 : 0.32)
+        wrist.rotation.set(
+          i ? 0.02 : -0.21,
+          i ? 0.08 : -0.19,
+          i ? -0.03 : -0.08,
+        )
       } else if (i === 0) {
         shoulder.rotateX(-0.22)
         shoulder.rotateZ(-0.134)
