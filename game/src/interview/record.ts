@@ -1,3 +1,4 @@
+import { lines } from '../dialogue/stage1.ts'
 import { Save } from '../core/save.ts'
 import { getEvidence } from '../case/evidence.ts'
 
@@ -6,44 +7,44 @@ import { getEvidence } from '../case/evidence.ts'
 export const interviewURL = '?chapter=3&scene=interview'
 export const questions = {
   hammer: [
-    'Your prints are on the handle, Victor.',
+    lines['3.06'],
     'I’d bloody hope so. It’s my hammer.',
     'Rakov identifies the hammer as his.',
   ],
   temple: [
-    'Then who hit Crystal with it?',
+    lines['3.08'],
     'I never hit her. She was already dead when I got there.',
     'Rakov says Crystal was already dead when he arrived.',
   ],
   arrival: [
-    'What do you mean, “already dead when you got there”?',
+    lines['3.10'],
     'It wasn’t me. I was just sent to look for something.',
     'He says someone sent him to look for something.',
   ],
   search: [
-    'What?',
+    lines['3.12'],
     'Her diary. She was keeping notes on someone.',
     'Rakov was looking for Crystal’s diary. He says she was keeping notes on someone.',
   ],
   who: [
-    'Who?',
+    lines['3.14'],
     'The Prime Minister, Detective.',
     'He won’t say who she was writing about.',
   ],
   pressure: [
-    'Don’t be a smartarse, mate. We’ve got your prints, a boot print I’m sure is yours, and you’ve just admitted you were at the scene.',
+    lines['3.16'],
     '',
     'His prints are on the hammer. I reckon the partial boot print on the sill is his. Still to be confirmed.',
   ],
-  name: ['Give me a name.', 'Ken Stewart.', 'Rakov names Kenneth Stewart.'],
+  name: [lines['3.18'], 'Ken Stewart.', 'Rakov names Kenneth Stewart.'],
   blackmail: [
-    'The publican at Mahoney’s?',
+    lines['3.20'],
     'Yeah. Crystal was blackmailing him.',
     'Rakov says Crystal was blackmailing Stewart, the publican at Mahoney’s.',
   ],
   filed: [
     'File Rakov’s statement',
-    'Want me to pull the car around, sir?',
+    lines['3.22'],
     'Statement filed. Follow up at Mahoney’s.',
   ],
 } as const

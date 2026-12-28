@@ -1,3 +1,5 @@
+import { lines, type Cue } from '../dialogue/stage1.ts'
+import { play } from '../dialogue/play.ts'
 import './room.css'
 import { photoPile } from './pile.ts'
 import { btn } from '../options.ts'
@@ -8,6 +10,18 @@ import {
   type Topic,
   type record,
 } from './record.ts'
+
+const spoken: Record<keyof typeof questions, Cue> = {
+  hammer: '3.06',
+  temple: '3.08',
+  arrival: '3.10',
+  search: '3.12',
+  who: '3.14',
+  pressure: '3.16',
+  name: '3.18',
+  blackmail: '3.20',
+  filed: '3.22',
+}
 
 export async function interviewRoom(
   log: ReturnType<typeof record>,
@@ -77,7 +91,7 @@ export async function interviewRoom(
         '<div class="small">Constable Joey Moretti</div><p>“' +
         questions.filed[1] +
         '”</p>' +
-        btn(1, 'Well, I guess today’s a nice day for the pub after all.', 'pub')
+        btn(1, lines['3.23'], 'pub')
     } else {
       if (log.notes.some(isPrint)) {
         portrait.src = admission
@@ -128,13 +142,19 @@ export async function interviewRoom(
     const action = (e.target as Element).closest('button')?.dataset.action
     if (!action) return
     if (action === 'pub') {
-      if (log.finish()) end()
+      if (log.finish()) {
+        end()
+        play('3.23')
+      }
       return
     }
     const [verb, t] = action.split('-') as [string, Topic]
     if (!log.choices.includes(t)) return
     if (verb === 'show' && (t === 'hammer' || t === 'temple')) show(t)
-    else if (verb === 'ask' && log.ask(t)) dialogue()
+    else if (verb === 'ask' && !isPrint(t) && log.ask(t)) {
+      dialogue()
+      play(spoken[t])
+    }
   }
   dialogue()
   return (key: string) => {

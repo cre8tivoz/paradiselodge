@@ -1,3 +1,4 @@
+import { portraitFrames } from '../dialogue/performance.ts'
 import { smooth } from '../cid/moretti.ts'
 import { PerspectiveCamera, Vector3, WebGLRenderer, PCFShadowMap } from 'three'
 import { buildStreet } from './set.ts'
@@ -311,6 +312,13 @@ export async function chaseView(
   }
   const abort = new AbortController(),
     opts = { signal: abort.signal }
+  if (!reduced)
+    portraitFrames(abort.signal, () => {
+      if (!paused) return
+      if (!searching) return
+      world.hold(1, reaction)
+      renderer.render(world.scene, cam)
+    })
   window.addEventListener(
     'keydown',
     (e) => {

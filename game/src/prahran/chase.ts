@@ -1,3 +1,6 @@
+import { lines } from '../dialogue/stage1.ts'
+import { play } from '../dialogue/play.ts'
+import { stopVoices, unlockVoices } from '../dialogue/voices.ts'
 import { score } from '../score.ts'
 import '../cid/station.css'
 import './chase.css'
@@ -73,7 +76,7 @@ function focus(where: string, moving: boolean) {
   const action = moving
     ? 'Stop'
     : close
-      ? 'Bring him in.'
+      ? lines['3.04']
       : where === 'custody'
         ? 'Joey'
         : where === 'search'
@@ -133,6 +136,7 @@ function scheduleCall() {
   if (waiting) {
     radioTimer = window.setTimeout(() => {
       waiting = false
+      play('3.01')
       if (live) live.search()
       else still('search')
     }, 1300)
@@ -189,6 +193,7 @@ const card = (
       '</div>',
   )
 function panel(kind: string, html: string) {
+  stopVoices()
   score.volume(0.45)
   if (kind === 'ending') score.stop()
   clearTimeout(radioTimer)
@@ -269,12 +274,14 @@ function casefile() {
 }
 
 function start() {
+  unlockVoices()
   score.play(log ? 'interview-tape' : 'prahran-laneway')
   game.inert = false
   el('title').hidden = true
   live?.pause(false)
 }
 async function finish() {
+  play('3.04')
   // Keep the unlocked audio context when we cut from Joey to Interview Room 1.
   game.inert = true
   live?.pause(true)
@@ -326,10 +333,11 @@ function endChapter() {
 function acknowledge() {
   say(
     'Constable Joey Moretti',
-    'Came straight over and landed at my feet, sir.',
-    btn(1, 'Good work, Joey.', 'praise'),
+    lines['3.02'],
+    btn(1, lines['3.03'], 'praise'),
     'custody-call',
   )
+  play('3.02')
 }
 const actions: Record<string, () => void> = {
   start,
@@ -355,6 +363,7 @@ const actions: Record<string, () => void> = {
         score.pauseControl(),
     ),
   praise: () => {
+    play('3.03')
     dismiss()
     if (live) live.praise()
     else still('smile')
@@ -460,7 +469,7 @@ async function load() {
   cue.hidden = true
   cue.setAttribute('role', 'status')
   cue.innerHTML =
-    '<span class="small">Moretti · Radio</span>“You can stop looking now, sir.”'
+    '<span class="small">Moretti · Radio</span>“' + lines['3.01'] + '”'
   game.append(cue)
   el('loc').querySelector('.small')!.textContent = 'Chapter Three  /  Prahran'
   el('tips').innerHTML =

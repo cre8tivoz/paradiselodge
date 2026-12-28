@@ -1,3 +1,6 @@
+import { lines, type Cue } from '../dialogue/stage1.ts'
+import { play } from '../dialogue/play.ts'
+import { stopVoices, unlockVoices } from '../dialogue/voices.ts'
 import { audioButton, effectsLevel, effectsOutput } from '../audio.ts'
 import { score } from '../score.ts'
 import type { Phase } from './encounter.ts'
@@ -38,11 +41,10 @@ cue.id = 'pub-cue'
 cue.setAttribute('role', 'status')
 game.append(cue)
 
-const introduction = 'I am here to talk about the death of Crystal Beckham.'
+const introduction = lines['4.01']
 const acknowledgement = 'Yeah, I knew Crystal. She was in here that night.'
-const accusation =
-  'I have reason to believe Crystal Beckham was blackmailing you for selling gear at the bar, so let’s go have a look in your office.'
-const threat = 'I’ll ruin you now or ruin you later. Your choice.'
+const accusation = lines['4.10']
+const threat = lines['4.13']
 function hint(phase: Phase) {
   switch (phase) {
     case 'accusation':
@@ -54,10 +56,7 @@ function hint(phase: Phase) {
     case 'help':
       return ['Pool table', 'Move towards Moretti to help.']
     case 'warning':
-      return [
-        'Constable Joey Moretti',
-        '“I’ve got this, sir. Quick! Stewart’s on the run!”',
-      ]
+      return ['Constable Joey Moretti', line(lines['4.11'])]
     case 'chase':
       return ['Office door', 'Get to Stewart before he locks the door.']
     default:
@@ -72,6 +71,7 @@ function cueFor(phase: Phase) {
     : ''
 }
 function changed(phase: Phase) {
+  if (phase === 'warning') play('4.11')
   if (phase === 'noise') disturbance()
 
   if (phase === 'chase') {
@@ -196,6 +196,7 @@ function resume() {
   lastFocus = null
 }
 function casefile() {
+  stopVoices()
   score.volume(0.45)
   const item = (title: string, copy: string, src = '') =>
     '<article>' +
@@ -258,6 +259,7 @@ function turnSetting() {
   return 'Automatic turns ' + (live?.autoTurn ? 'on' : 'off')
 }
 function pause() {
+  stopVoices()
   const instructions = live
     ? 'WASD or stick to walk. Drag or use arrows to look. F assists. Step towards Joey to help, then run to the office.'
     : 'Use the choices to play in illustrated mode. N opens the case file.'
@@ -421,9 +423,7 @@ function render() {
     frame(
       pub('07'),
       'Detective Miller',
-      line(
-        'Kenneth Stewart, you’re under arrest for the murder of Crystal Beckham.',
-      ),
+      line(lines['4.15']),
       reply('custody', 'Take him in'),
       'arrest',
     )
@@ -439,9 +439,7 @@ function render() {
     frame(
       pub('rosie'),
       'Detective Miller',
-      line(
-        'We got him, Rosie. The bloke who killed Crystal. Tox came back. No drugs in her system. She was clean. They set the whole thing up.',
-      ),
+      line(lines['E.01']),
       reply('thanks', 'Listen to Rosie'),
       'grey',
       'Grey Street · Some days later',
@@ -452,9 +450,7 @@ function render() {
     frame(
       pub('rosie'),
       'Rosie Lodge',
-      line(
-        'Yeah. They thought we’d just look the other way because she was an ex-junkie.',
-      ),
+      line(lines['E.02']),
       btn(1, 'Let her finish', 'listen'),
       'grey',
     )
@@ -464,11 +460,10 @@ function render() {
     frame(
       pub('rosie'),
       'Rosie Lodge',
-      line(
-        'Well, this isn’t the first murder at the Lodge, and it probably won’t be the last. I’ve got work to do. Time to get cleaning.',
-      ),
+      line(lines['E.05']),
       reply('leave', 'Wait a moment'),
       'grey',
+      '<span class="small">Graham Miller</span>' + line(lines['E.04']),
     )
     return
   }
@@ -476,7 +471,7 @@ function render() {
     frame(
       pub('rosie'),
       'Rosie Lodge',
-      line('Right, bugger off. Off to the pub you go, mate.'),
+      line(lines['E.06']),
       reply('evening', 'Chuckle and head to Mahoney’s'),
       'grey',
     )
@@ -496,14 +491,8 @@ function render() {
     frame(
       pub('09'),
       'Graham Miller',
-      line(
-        'I met Crystal a couple of times when I was a junior detective coming up in the ranks. Nice girl. Troubled, like most of the ones that come round St Kilda. Bloody shame her life ended like that.',
-      ),
-      btn(
-        1,
-        'That’s the problem with St Kilda. It eats people for breakfast. Right, Joey?',
-        'do-joe',
-      ),
+      line(lines['E.07']),
+      btn(1, lines['E.08'], 'do-joe'),
       'toast miller',
     )
     return
@@ -512,11 +501,10 @@ function render() {
     frame(
       pub('09'),
       'Joey Moretti',
-      line(
-        'Too right, boss. You taught me a couple of things on this one. Read between the lines. And if something’s a bit grubby, question it and be grubbier yourself.',
-      ),
+      line(lines['E.09']),
       reply('toast', 'Raise a glass'),
       'toast',
+      '<span class="small">Graham Miller</span>' + line(lines['E.08']),
     )
     return
   }
@@ -524,16 +512,34 @@ function render() {
     frame(
       pub('09'),
       'Joey Moretti',
-      line('To Crystal.'),
-      reply('last', 'To Crystal.'),
+      line(lines['E.10']),
+      reply('last', lines['E.10']),
       'toast',
     )
     return
   }
   ending()
 }
+// Play committed choices only. Merely inspecting an exhibit stays silent.
+const dialogue: Partial<Record<Beat, Cue[]>> = {
+  introduce: ['4.01'],
+  diary: ['4.04'],
+  lighter: ['4.06'],
+  rakov: ['4.08'],
+  office: ['4.10'],
+  challenge: ['4.13'],
+  arrest: ['4.15'],
+  steps: ['E.01'],
+  thanks: ['E.02'],
+  room: ['E.04', 'E.05'],
+  leave: ['E.06'],
+  graham: ['E.07'],
+  joe: ['E.08', 'E.09'],
+  toast: ['E.10'],
+}
 function advance(k: Beat) {
   if (!log.advance(k)) return
+  play(...(dialogue[k] ?? []))
   if (k === 'arrest') {
     live?.dispose()
     live = undefined
@@ -705,11 +711,16 @@ function credits() {
   )
 }
 function start() {
+  unlockVoices()
   if (title.hidden) return
   title.hidden = true
   if (!has('custody')) score.play('mahoneys-end')
   if (live || (next() === 'steps' && !reduced.matches)) enableSound()
   render()
+  // Restore the current speaking card once on entry, never on a repaint.
+  // Question previews and the chase are silent until the next player action.
+  const last = log.done.at(-1)
+  if (last && !wantsWalk()) play(...(dialogue[last] ?? []))
 }
 function enableSound() {
   if (audio || !window.AudioContext) return
@@ -799,10 +810,7 @@ function illustratedAction(take: Take) {
       : take === 'split'
         ? 'Pool table'
         : 'Office door'
-  const prompt =
-    take === 'help'
-      ? line('I’ve got this, sir. Quick! Stewart’s on the run!')
-      : ''
+  const prompt = take === 'help' ? line(lines['4.11']) : ''
   const pending =
     take === 'turn'
       ? 'Miller turns back towards the bar.'
@@ -822,6 +830,7 @@ function illustratedAction(take: Take) {
       advance('fight')
       return
     }
+    if (take === 'help') play('4.11')
     const box = modal.querySelector<HTMLElement>('.dialogue')!
     box.innerHTML =
       '<div class="small">' +
@@ -926,13 +935,12 @@ function doAction(action: string) {
     return
   }
   if (action === 'listen') {
+    play('E.03')
     frame(
       pub('rosie'),
       'Rosie Lodge',
-      line(
-        'Thanks, Graham. You know, I don’t like the coppers, but you’re not so bad.',
-      ),
-      reply('room', 'So what are you going to do with Room 1A now?'),
+      line(lines['E.03']),
+      reply('room', lines['E.04']),
       'grey',
     )
     return

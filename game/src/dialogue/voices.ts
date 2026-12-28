@@ -2,8 +2,7 @@ import { startLine } from './performance.ts'
 import { voiceLevel } from '../audio.ts'
 import { voiceClip } from './script.ts'
 
-// Keep dialogue independent of the music switch, including on iOS. Only
-// Chapter One imports this module. No recordings load on the title screen.
+// Keep dialogue independent of the music switch, including on iOS. No recordings load on the title screen.
 for (const control of document.querySelectorAll<HTMLElement>(
   '#voice-volume, [for="voice-volume"]',
 ))
@@ -27,8 +26,11 @@ export function stopVoices() {
   active = undefined
 }
 
-async function decode(ctx: AudioContext, line: string, signal: AbortSignal) {
-  const url = voiceClip(line)
+async function decode(
+  ctx: AudioContext,
+  url: string | undefined,
+  signal: AbortSignal,
+) {
   if (!url) return
   try {
     const response = await fetch(url, { signal })
@@ -39,7 +41,11 @@ async function decode(ctx: AudioContext, line: string, signal: AbortSignal) {
   }
 }
 
-export async function speak(...lines: string[]) {
+export function speak(...lines: string[]) {
+  return playClips(...lines.map(voiceClip))
+}
+
+export async function playClips(...lines: (string | undefined)[]) {
   stopVoices()
   if (!lines.length || !voiceLevel() || document.hidden) return
   unlockVoices()
@@ -58,6 +64,10 @@ export async function speak(...lines: string[]) {
     const gain = ctx.createGain()
     source.buffer = buffer
     gain.gain.value = voiceLevel()
+    const settings = document.getElementById('audio-settings')
+    const update = () =>
+      gain.gain.setTargetAtTime(voiceLevel(), ctx.currentTime, 0.015)
+    settings?.addEventListener('input', update)
     source.connect(gain).connect(ctx.destination)
     await new Promise<void>((resolve) => {
       let finish: () => void
@@ -70,12 +80,13 @@ export async function speak(...lines: string[]) {
       source.onended = () => {
         finish()
         signal.removeEventListener('abort', cancel)
+        settings?.removeEventListener('input', update)
         source.disconnect()
         gain.disconnect()
         resolve()
       }
       source.start()
-      finish = startLine(voiceClip(lines[index])!, ctx)
+      finish = startLine(lines[index]!, ctx, buffer)
     })
   }
   if (active === request) active = undefined

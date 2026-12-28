@@ -1,21 +1,22 @@
+import { lines } from '../dialogue/stage1.ts'
 import { Save, type SaveData } from '../core/save.ts'
 
 export const exhibits = {
   diary: [
     'Crystal’s diary',
-    'Crystal’s diary puts her here Tuesday. Did she stay after Mark left?',
+    lines['4.04'],
     'She stopped for another drink. What of it?',
     'Stewart confirms Crystal stayed for another drink after Mark left.',
   ],
   lighter: [
     'The lighter',
-    'How did a Mahoney’s lighter end up in Crystal’s room?',
+    lines['4.06'],
     'Used to give ’em out by the box. You want one?',
     'Stewart says the pub gave the lighters away.',
   ],
   rakov: [
     'Rakov’s statement',
-    'Rakov says Crystal was blackmailing you. Was she?',
+    lines['4.08'],
     'He’d sell his own mother to get out of a cell.',
     'Stewart knows Victor Rakov.',
   ],
