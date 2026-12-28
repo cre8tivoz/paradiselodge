@@ -1,6 +1,6 @@
 import { playClips } from './voices.ts'
-import { clip, type Cue } from './stage1.ts'
+import { recording, type Spoken } from './stage2.ts'
 
-export function play(...ids: Cue[]) {
-  void playClips(...ids.map(clip))
+export function play(...ids: Spoken[]) {
+  return playClips(...ids.map(recording))
 }

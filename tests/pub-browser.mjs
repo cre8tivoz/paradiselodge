@@ -338,7 +338,7 @@ try {
     await page.waitForSelector('.arrest')
     assert.match(
       await page.textContent('.arrest p'),
-      /Get your fuckin hands off me copper, I didn’t do shit/,
+      /Get your fuckin’ hands off me, copper. I didn’t do shit/,
     )
     assert.match(
       await page.textContent('.arrest button'),
@@ -352,7 +352,7 @@ try {
     )
     assert.match(
       await page.textContent('.arrest p'),
-      /That bitch was fleecing me for a grand a month! She had to go!/,
+      /That bitch was fleecing me for a grand a month. She had to go./,
     )
     await shot('confession')
     await choose('do-arrest')

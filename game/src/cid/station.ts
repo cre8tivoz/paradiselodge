@@ -1,3 +1,4 @@
+import { replies, type Spoken } from '../dialogue/stage2.ts'
 import { lines, type Cue } from '../dialogue/stage1.ts'
 import { play } from '../dialogue/play.ts'
 import { stopVoices, unlockVoices } from '../dialogue/voices.ts'
@@ -52,7 +53,7 @@ const say = (
   choices: string,
   kind = '',
   question?: Cue,
-  response?: Cue,
+  response?: Spoken,
 ) => {
   panel(
     'conversation ' + kind,
@@ -338,10 +339,11 @@ function act() {
         return thought('Interview 2', '2.12', guide())
       return say(
         'Mark  ·  Interview 2',
-        'Yeah, that’s me. We used to go out. Why? What’s happened to Crystal?',
+        replies['2.18'],
         btn(1, 'Tell him about Crystal', 'grief'),
         'mark',
         '2.17',
+        '2.18',
       )
     case 'exit':
       return chapter.next()
@@ -471,44 +473,49 @@ const actions: Record<string, () => void> = {
   grief: () =>
     say(
       'Mark  ·  Interview 2',
-      'Christ. I thought you were going to tell me she was in trouble.',
+      replies['2.20'],
       btn(1, lines['2.21'], 'lunch'),
       'mark',
       '2.19',
+      '2.20',
     ),
   lunch: () =>
     say(
       'Mark  ·  Interview 2',
-      'M. Yeah, that’s me. We had lunch at Mahoney’s. I left at seven to work the door at the Espy. Crystal stayed on.',
+      replies['2.22'],
       btn(1, lines['2.23'], 'whereabouts'),
       'mark',
       '2.21',
+      '2.22',
     ),
   whereabouts: () =>
     say(
       'Mark  ·  Interview 2',
-      'On the door again. At the Espy. Ask the bar staff, they’ll tell you.',
+      replies['2.24'],
       btn(1, lines['2.25'], 'accident'),
       'mark',
       '2.23',
+      '2.24',
     ),
   accident: () =>
     say(
       'Mark  ·  Interview 2',
-      'She’d been clean a year. Look, she was really excited about this trip. Every time I saw her she’d tell me how many sleeps she had left.',
+      replies['2.26'],
       btn(1, lines['2.27'], 'destination'),
       'mark',
       '2.25',
+      '2.26',
     ),
   destination: () =>
     say(
       'Mark  ·  Interview 2',
-      'I don’t know. She wouldn’t tell me.',
+      replies['2.28'],
       done.has('statement')
         ? guide()
         : btn(1, 'File his signed statement', 'statement'),
       'mark',
       '2.27',
+      '2.28',
     ),
   statement: () => progress('statement'),
   finish: () => {

@@ -85,7 +85,23 @@ test('the four game rigs decode and use the approved face channels', async (t) =
   assert.equal(joey.value('blinkRight'), 0)
   expression(ken.root)(0.51, 'rakov')
   ken.action.look(0, 1.6, -2)
-  assert(ken.value('browKnit') > 0.5 && ken.value('jawOpen') > 0.01)
+  assert(ken.value('browKnit') > 0.5)
+  assert.equal(ken.value('jawOpen'), 0)
+  const stop = startLine(
+    '/voices/stage2/4.09.mp3',
+    { currentTime: 0 },
+    {
+      sampleRate: 44100,
+      getChannelData: () => new Float32Array(4096).fill(0.16),
+    },
+  )
+  ken.action.look(0, 1.6, -2)
+  joey.action.look(0, 1.6, -2)
+  assert(ken.value('jawOpen') > 0.01)
+  assert.equal(joey.value('jawOpen'), 0)
+  stop()
+  ken.action.look(0, 1.6, -2)
+  assert.equal(ken.value('jawOpen'), 0)
 })
 test('a late audio completion never cancels the next face', () => {
   const clock = { currentTime: 5 }

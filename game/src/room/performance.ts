@@ -114,7 +114,7 @@ export function perform(gltf: GLTF, id: string) {
       weights[keys.smileRight] = state.smile * 0.73
       weights[keys.squint] = Math.max(weights[keys.squint], state.smile * 0.55)
       weights[keys.jawOpen] =
-        id === 'moretti' && !reduced && speaking?.jaw
+        id === speaking?.actor && !reduced && speaking?.jaw
           ? speaking.jaw()
           : state.answer
       weights[keys.browKnit] = state.frown

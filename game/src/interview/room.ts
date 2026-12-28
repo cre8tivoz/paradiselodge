@@ -1,4 +1,5 @@
-import { lines, type Cue } from '../dialogue/stage1.ts'
+import { replies, type Spoken } from '../dialogue/stage2.ts'
+import { lines } from '../dialogue/stage1.ts'
 import { play } from '../dialogue/play.ts'
 import './room.css'
 import { photoPile } from './pile.ts'
@@ -11,21 +12,22 @@ import {
   type record,
 } from './record.ts'
 
-const spoken: Record<keyof typeof questions, Cue> = {
-  hammer: '3.06',
-  temple: '3.08',
-  arrival: '3.10',
-  search: '3.12',
-  who: '3.14',
-  pressure: '3.16',
-  name: '3.18',
-  blackmail: '3.20',
-  filed: '3.22',
+const spoken: Record<keyof typeof questions, Spoken[]> = {
+  hammer: ['3.06', '3.07'],
+  temple: ['3.08', '3.09'],
+  arrival: ['3.10', '3.11'],
+  search: ['3.12', '3.13'],
+  who: ['3.14', '3.15'],
+  pressure: ['3.16'],
+  name: ['3.18', '3.19'],
+  blackmail: ['3.20', '3.21'],
+  filed: ['3.22'],
 }
 
 export async function interviewRoom(
   log: ReturnType<typeof record>,
   end: () => void,
+  entering?: Promise<void>,
 ) {
   const stage = document.getElementById('stage')!
   const panel = document.createElement('section')
@@ -75,7 +77,9 @@ export async function interviewRoom(
         table?.hide()
       }
       photoPile(panel, log.choices.filter(isPrint), (print) => {
-        if (log.ask(print)) dialogue()
+        if (!log.ask(print)) return
+        dialogue()
+        if (log.choices[0] === 'name') void play('3.17')
       })
       return
     }
@@ -99,9 +103,9 @@ export async function interviewRoom(
           'Rakov has unfolded his arms and looks down at the evidence.'
       }
       const line = !last
-        ? 'That young bloke of yours. How’d he know I was coming over the fence?'
+        ? replies['3.05']
         : isPrint(last)
-          ? 'Oh, for fuck’s sake. I’ll tell you. But if you tell ’em I snitched, I’m done for.'
+          ? replies['3.17']
           : questions[last][1]
       const response =
         key === 'hammer'
@@ -153,10 +157,26 @@ export async function interviewRoom(
     if (verb === 'show' && (t === 'hammer' || t === 'temple')) show(t)
     else if (verb === 'ask' && !isPrint(t) && log.ask(t)) {
       dialogue()
-      play(spoken[t])
+      void play(...spoken[t])
     }
   }
   dialogue()
+  // Never let a slow transition speak over a question already selected.
+  const previous = log.notes.at(-1)
+  const first = log.choices[0]
+  if (!previous) {
+    void Promise.resolve(entering).then(() => {
+      if (
+        !selected &&
+        !log.notes.length &&
+        (!entering || !panel.closest('[inert]'))
+      )
+        void play('3.05')
+    })
+  } else if (!isPrint(first)) {
+    if (isPrint(previous)) void play('3.17')
+    else void play(...spoken[previous].slice(-1))
+  }
   return (key: string) => {
     if (key === 'Escape' && selected) {
       dialogue()

@@ -1,3 +1,4 @@
+import { replies } from '../dialogue/stage2.ts'
 import { lines } from '../dialogue/stage1.ts'
 import { Save } from '../core/save.ts'
 import { getEvidence } from '../case/evidence.ts'
@@ -8,27 +9,27 @@ export const interviewURL = '?chapter=3&scene=interview'
 export const questions = {
   hammer: [
     lines['3.06'],
-    'I’d bloody hope so. It’s my hammer.',
+    replies['3.07'],
     'Rakov identifies the hammer as his.',
   ],
   temple: [
     lines['3.08'],
-    'I never hit her. She was already dead when I got there.',
+    replies['3.09'],
     'Rakov says Crystal was already dead when he arrived.',
   ],
   arrival: [
     lines['3.10'],
-    'It wasn’t me. I was just sent to look for something.',
+    replies['3.11'],
     'He says someone sent him to look for something.',
   ],
   search: [
     lines['3.12'],
-    'Her diary. She was keeping notes on someone.',
+    replies['3.13'],
     'Rakov was looking for Crystal’s diary. He says she was keeping notes on someone.',
   ],
   who: [
     lines['3.14'],
-    'The Prime Minister, Detective.',
+    replies['3.15'],
     'He won’t say who she was writing about.',
   ],
   pressure: [
@@ -36,10 +37,10 @@ export const questions = {
     '',
     'His prints are on the hammer. I reckon the partial boot print on the sill is his. Still to be confirmed.',
   ],
-  name: [lines['3.18'], 'Ken Stewart.', 'Rakov names Kenneth Stewart.'],
+  name: [lines['3.18'], replies['3.19'], 'Rakov names Kenneth Stewart.'],
   blackmail: [
     lines['3.20'],
-    'Yeah. Crystal was blackmailing him.',
+    replies['3.21'],
     'Rakov says Crystal was blackmailing Stewart, the publican at Mahoney’s.',
   ],
   filed: [
