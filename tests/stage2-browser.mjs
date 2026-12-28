@@ -62,7 +62,26 @@ try {
     ])
       await choose(key)
     await verify('2')
-    await page.goto(base + '?chapter=3&scene=interview')
+    if (width === 390) {
+      // A slow portrait can take longer than Miller's line at the fence.
+      await page.route('**/cid/victor.webp', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 800))
+        await route.continue()
+      })
+      await page.goto(base + '?chapter=3')
+      await click('#enter')
+      for (let i = 0; i < 4; i++) await choose('act')
+      await page.waitForSelector('#lane-radio:visible')
+      await choose('act')
+      await choose('praise')
+      await click('#touchwords')
+      await page.waitForSelector('#exchange')
+      await page.waitForFunction(() =>
+        performance
+          .getEntriesByType('resource')
+          .some((r) => r.name.endsWith('3.05.mp3')),
+      )
+    } else await page.goto(base + '?chapter=3&scene=interview')
     for (const a of [
       'show-hammer',
       'ask-hammer',

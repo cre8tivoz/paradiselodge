@@ -459,8 +459,10 @@ async function load(entering?: Promise<void>) {
     el('loc').querySelector('.small')!.textContent = 'Chapter Three  /  CID'
     el('loc').querySelector('h2')!.textContent = 'Interview Room 1'
     const { interviewRoom } = await import('../interview/room.ts')
-    answer = await interviewRoom(log, endChapter, entering)
+    const room = await interviewRoom(log, endChapter)
+    answer = room.answer
     start()
+    void room.begin(entering)
     return
   }
   document.body.classList.add('cid', 'walking', 'prahran')

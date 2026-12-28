@@ -27,7 +27,6 @@ const spoken: Record<keyof typeof questions, Spoken[]> = {
 export async function interviewRoom(
   log: ReturnType<typeof record>,
   end: () => void,
-  entering?: Promise<void>,
 ) {
   const stage = document.getElementById('stage')!
   const panel = document.createElement('section')
@@ -161,23 +160,21 @@ export async function interviewRoom(
     }
   }
   dialogue()
-  // Never let a slow transition speak over a question already selected.
-  const previous = log.notes.at(-1)
-  const first = log.choices[0]
-  if (!previous) {
-    void Promise.resolve(entering).then(() => {
-      if (
-        !selected &&
-        !log.notes.length &&
-        (!entering || !panel.closest('[inert]'))
-      )
+  // Called once after the room is interactive. If Miller is still
+  // speaking, wait for his line unless the player has already moved on.
+  async function begin(entering?: Promise<void>) {
+    const previous = log.notes.at(-1)
+    const first = log.choices[0]
+    if (!previous) {
+      await entering
+      if (!selected && !log.notes.length && !panel.closest('[inert]'))
         void play('3.05')
-    })
-  } else if (!isPrint(first)) {
-    if (isPrint(previous)) void play('3.17')
-    else void play(...spoken[previous].slice(-1))
+    } else if (!isPrint(first)) {
+      if (isPrint(previous)) void play('3.17')
+      else void play(...spoken[previous].slice(-1))
+    }
   }
-  return (key: string) => {
+  function answer(key: string) {
     if (key === 'Escape' && selected) {
       dialogue()
       return true
@@ -196,4 +193,5 @@ export async function interviewRoom(
     }
     return false
   }
+  return { begin, answer }
 }
