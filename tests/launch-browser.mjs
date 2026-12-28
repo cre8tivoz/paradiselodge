@@ -26,10 +26,16 @@ try {
     }
     const start = AudioBufferSourceNode.prototype.start
     window.lines = []
+    window.captions = []
     AudioBufferSourceNode.prototype.start = function (...args) {
       const bus = next.get(next.get(this))
       if (bus instanceof GainNode) window.music = bus
-      else if (this.buffer) window.lines.push(this)
+      else if (this.buffer) {
+        window.lines.push(this)
+        // Capture the caption at voice onset, even if the score loads later.
+        const reply = document.querySelector('.interview [data-reply]')
+        if (reply) window.captions.push(!!reply.getClientRects().length)
+      }
       return start.apply(this, args)
     }
   })
@@ -65,11 +71,11 @@ try {
   await page.tap('#enter')
   await page.tap('#touchAct')
   await mix(low)
-  assert(await page.isHidden('.interview [data-reply]'))
   await page.waitForSelector('.interview [data-reply]')
   await mix(low)
   await mix(0.6)
   assert(await page.isVisible('#modal'))
+  assert.deepEqual(await page.evaluate(() => window.captions), [false, true])
 
   await open('?chapter=3&scene=interview')
   await page.waitForSelector('#exchange')
