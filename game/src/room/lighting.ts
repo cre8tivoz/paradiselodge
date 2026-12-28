@@ -580,8 +580,10 @@ void main(){
   }
   if(kind==13.&&p.z>4.32&&p.y>.879){
     rgb+=albedo*vec3(.192,.145,.111)*fade(p.y-.879,.061)*fade(p.z-4.32,.103);
+    #ifndef CRYSTAL_ATLAS
     float bruise=length((vUv-vec2(.865,.729))*vec2(20.,22.));
     rgb*=mix(vec3(.79,.63,.71),vec3(1.),smoothstep(.09,.87,bruise));
+    #endif
   }
  }
  if(kind==6.){
