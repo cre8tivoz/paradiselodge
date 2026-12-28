@@ -130,18 +130,25 @@ function follow() {
 }
 // The radio cue leaves the view free. Only open the portrait after
 // Miller has actually held both men in sight, not as he sweeps past.
+let radio: Promise<void> | undefined
 function scheduleCall() {
   clearTimeout(radioTimer)
   if (!modal.hidden || document.hidden) return
   if (waiting) {
     radioTimer = window.setTimeout(() => {
       waiting = false
-      play('3.01')
+      radio = play('3.01')
       if (live) live.search()
       else still('search')
     }, 1300)
   } else if (stage === 'custody') {
-    radioTimer = window.setTimeout(acknowledge, 850)
+    radioTimer = window.setTimeout(async () => {
+      // A fast turn should not clip the end of Joey's radio call.
+      const ticket = radioTimer
+      await Promise.race([radio, new Promise(resolve => setTimeout(resolve, 2800))])
+      if (ticket === radioTimer && stage === 'custody' && modal.hidden && !document.hidden)
+        acknowledge()
+    }, 850)
   }
 }
 function arrived() {
@@ -193,8 +200,8 @@ const card = (
       '</div>',
   )
 function panel(kind: string, html: string) {
-  stopVoices()
-  score.volume(0.45)
+  if (!score.paused) stopVoices()
+  score.volume(kind === 'dossier' ? 0.45 : 1)
   if (kind === 'ending') score.stop()
   clearTimeout(radioTimer)
   if (modal.hidden) previous = document.activeElement as HTMLElement
@@ -495,11 +502,11 @@ async function load(entering?: Promise<void>) {
   el('mode').textContent = !live
     ? 'Illustrated mode'
     : campaign
-      ? 'Walkable 3D'
+      ? ''
       : replay
         ? 'Replay · Progress protected'
         : 'Chapter preview · Progress won’t be saved'
-  el('mode').hidden = false
+  el('mode').hidden = !el('mode').textContent
   el('loading').hidden = true
   el('enter').hidden = false
 }

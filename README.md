@@ -2,6 +2,12 @@
 
 A browser detective game set in St Kilda in 1994. [AGENTS.md](AGENTS.md) holds the shared creative and engineering brief.
 
+## Opening and playback
+
+Choose **Begin Chapter One** to start the music. A brief, skippable content advisory fades into the prologue. The advisory and controls respect reduced motion. While walking, the location, hints and secondary controls fade away. Stop, pause and dialogue remain available.
+
+The score follows audible recordings. A 15 dB reduction holds between speakers for 300 ms, then lifts gradually. The final toast retains its quieter mix and the evening music continues through long reading pauses. Use **Pause** to resume a line or replay the last one. During Victor’s interview, **Skip question** goes straight to his reply. The credits include a link to [the novel](https://billyhaddad.com/books/the-paradise-lodge/).
+
 ## What runs today
 
 Start on Grey Street as Detective Graham Miller. Two constables lift the tape for Miller and Moretti. Walk up the marble steps, turn right to speak to Rosie at reception and take the main stairs to 1A. Use **Add to case file** on all three bedside details, the framed photograph, the note, the lighter and the partial print. Moretti checks the seven entries before Miller can leave. Asking him about an exhibit is optional. Step out through the French doors and follow the shared verandah round to the back stairs.
@@ -55,6 +61,8 @@ The 22 approved replies for Mark, Victor and Ken live in `game/src/dialogue/stag
 ## Run locally
 
 Use Node 24 and npm. Run `npm ci`, then `npm run dev`. The app root is `game/`. Run `npm test` for game logic and `npm run build` for the production bundle in `dist/`. Run `npm run test:browser` against that bundle with Playwright Chromium installed or `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` set to a Chromium executable. Run `node tests/voices-browser.mjs` to check speech playback and interruption in Chapter One. Run `npm run test:browser:station` for the second chapter, `npm run test:browser:prahran` for the third and `npm run test:browser:pub` for Chapter Four and the epilogue. The browser tests use desktop, phone and tablet viewports, including a WebGL fallback. Real device results are outstanding.
+
+For launch checks, run `node tests/launch-browser.mjs` for caption timing, replay and the four chapter mixes, `node tests/score-browser.mjs` for transitions and preferences, and `node tests/movement-browser.mjs` for the mobile controls.
 
 ## Recovery and provenance
 

@@ -1,9 +1,11 @@
-import { audioButton, musicLevel, onMixChange } from './audio.ts'
+import { speaking, lineChanges } from './dialogue/performance.ts'
+import { pauseSpeech, replayControl } from './dialogue/voices.ts'
+import { audioButton, voiceLevel, musicLevel, onMixChange } from './audio.ts'
 
 const cues = {
   'paradise-lodge': 0.135,
   'st-kilda-precinct': 0.12,
-  'prahran-laneway': 0.22 * 10 ** (-30 / 20), // 30 dB below the original chase mix.
+  'prahran-laneway': 0.055, // Still well below the interview, with room for the radio.
   'interview-tape': 0.105,
   'mahoneys-end': 0.18,
   prologue: 0.26,
@@ -16,7 +18,9 @@ let context: AudioContext | undefined
 let output: GainNode | undefined
 let current: Cue | undefined
 let pending: AbortController | undefined
-let playing: { source: AudioBufferSourceNode; gain: GainNode } | undefined
+let playing:
+  { source: AudioBufferSourceNode; gain: GainNode; began: number } | undefined
+let inCredits = false
 let paused = false
 let level = 1
 
@@ -27,7 +31,7 @@ function unlock() {
     if (!context) {
       context = new AudioContext()
       output = context.createGain()
-      output.gain.value = level * musicLevel()
+      output.gain.value = target()
       output.connect(context.destination)
     }
     if (!paused && !document.hidden && context.state !== 'running')
@@ -58,14 +62,36 @@ for (const event of ['click', 'keydown']) {
   )
 }
 
+// Preserve quieter scene levels at the toast and the clink.
+const speechCeiling = 10 ** (-15 / 20)
+let ducked = false
+let release = 0
+function target() {
+  return musicLevel() * (ducked ? Math.min(level, speechCeiling) : level)
+}
+function mix(smoothing: number) {
+  if (output && context)
+    output.gain.setTargetAtTime(target(), context.currentTime, smoothing)
+}
+function speechChanged() {
+  clearTimeout(release)
+  const audible = !!speaking && voiceLevel() > 0
+  document.body.classList.toggle('speaking', audible)
+  if (audible) {
+    ducked = true
+    mix(0.038)
+  } else if (ducked) {
+    // Bridge the gap between speakers, including consecutive decoded clips.
+    release = window.setTimeout(() => {
+      ducked = false
+      mix(0.32)
+    }, 300)
+  }
+}
+lineChanges.addEventListener('change', speechChanged)
 function volume(value: number, smoothing = 0.1) {
   level = value
-  if (output && context)
-    output.gain.setTargetAtTime(
-      value * musicLevel(),
-      context.currentTime,
-      smoothing,
-    )
+  mix(smoothing)
 }
 
 function fade(seconds: number) {
@@ -100,15 +126,15 @@ async function load(cue: Cue, reveal?: Promise<unknown>) {
     gain.gain.setValueAtTime(0, ctx.currentTime)
     source.connect(gain).connect(bus)
     fade(1.2)
-    const track = { source, gain }
+    const track = { source, gain, began: ctx.currentTime }
     playing = track
     source.onended = () => {
       source.disconnect()
       gain.disconnect()
       if (playing === track) playing = undefined
     }
-    // Only the final toast and credits play out once.
-    source.loop = cue !== 'last-orders'
+    // The player sets the pace of the toast. Let the final pass end in credits.
+    source.loop = cue !== 'last-orders' || !inCredits
     if (cue === 'mahoneys-end') {
       // Skip the quiet lead-in and tail but keep the final note's decay.
       source.loopStart = 2.85
@@ -140,11 +166,13 @@ function stop(seconds = 0.7) {
 }
 function pauseControl() {
   paused = true
+  pauseSpeech(true)
   sync()
-  return audioButton
+  return audioButton + replayControl()
 }
 onMixChange(() => {
-  volume(level, 0.025)
+  speechChanged()
+  mix(0.025)
   if (musicLevel() && current && deferred) {
     deferred = false
     void load(current)
@@ -176,7 +204,24 @@ export const score = {
   evening() {
     play('last-orders')
   },
+  credits() {
+    inCredits = true
+    volume(1, 0.65)
+    if (!playing || current !== 'last-orders') return
+    const { source, began } = playing
+    const duration = source.buffer!.duration
+    const remaining =
+      duration - ((source.context.currentTime - began) % duration)
+    // Keep at least 20 seconds of music, even after a long pause at the bar.
+    source.stop(
+      source.context.currentTime + remaining + (remaining < 20 ? duration : 0),
+    )
+  },
+  get paused() {
+    return paused
+  },
   resume() {
+    if (paused) pauseSpeech(false)
     paused = false
     volume(1)
     sync()

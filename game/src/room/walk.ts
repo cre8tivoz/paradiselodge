@@ -1,3 +1,4 @@
+import { trackMovement } from '../movement.ts'
 import {
   PerspectiveCamera,
   Raycaster,
@@ -103,6 +104,7 @@ export async function walk(
     canvas.dataset.position = [pose.x, pose.z, height(pose)]
       .map((n) => n.toFixed(3))
       .join(',')
+    trackMovement(canvas.dataset.position)
     camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
     world.update(pose, moved(), dt, departing(), animate && !reducedMotion)
     renderer.render(world.scene, camera)

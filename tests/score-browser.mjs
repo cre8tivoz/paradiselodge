@@ -35,7 +35,7 @@ try {
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args)
-      if (this.buffer?.duration > 10) {
+      if (this.buffer?.duration > 30) {
         this.startOffset = args[1] ?? 0
         window.cues.push(this)
         this.addEventListener('ended', () => {
@@ -50,6 +50,7 @@ try {
     await page.waitForSelector('#enter')
     assert.deepEqual(files, [])
     await page.tap('#enter')
+    if (await page.isVisible('#advisory')) await page.tap('#advisory button')
     if (await page.isVisible('#prologue')) await page.tap('#enter')
     await page.waitForSelector('#dateline', { state: 'hidden' })
   }
@@ -97,7 +98,7 @@ try {
   await page.tap('#enter')
   await expectMusic('last-orders')
   await gain(0.6)
-  assert(await page.isVisible('#prologue'))
+  await page.waitForSelector('#prologue')
   await cueGain(0.26)
   assert(await page.evaluate(() => window.cues[0].loop))
   await page.evaluate(() => {
@@ -154,6 +155,7 @@ try {
   await page.tap('#enter')
   await expectMusic('last-orders')
   await cueGain(0.26)
+  await page.tap('#advisory button')
   let release
   const gate = new Promise((resolve) => {
     release = resolve
@@ -186,7 +188,7 @@ try {
   await looping()
   await enter('?chapter=3')
   await expectMusic('prahran-laneway')
-  await cueGain(0.22 * 10 ** (-30 / 20))
+  await cueGain(0.055)
   await gain(0.6)
   for (let i = 0; i < 4; i++) await act()
   await page.waitForSelector('#lane-radio:visible')
@@ -267,20 +269,20 @@ try {
       ' fight catch challenge arrest custody steps thanks room leave evening',
   )
   await expectMusic('last-orders')
-  assert.equal(await page.evaluate(() => window.cues[0].loop), false)
+  assert.equal(await page.evaluate(() => window.cues[0].loop), true)
   await gain(0.6)
   await page.tap('[data-action=do-graham]')
-  await gain(0.6 * 0.22)
+  await gain(0.6 * 10 ** (-15 / 20))
   await openMix()
   await setVolume('music', 35)
   await page.focus('#music-volume')
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.textContent('output[for=music-volume]'), '36%')
-  await gain(0.36 * 0.22)
+  await gain(0.36 * 10 ** (-15 / 20))
   await setVolume('effects', 15)
   await done()
   await page.tap('[data-action=do-joe]')
-  await gain(0.36 * 0.22)
+  await gain(0.36 * 10 ** (-15 / 20))
   await page.tap('[data-action=do-toast]')
   await gain(0.36 * 0.12)
   await page.tap('[data-action=do-last]')

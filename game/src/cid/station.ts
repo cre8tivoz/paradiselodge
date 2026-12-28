@@ -1,6 +1,6 @@
 import { replies, type Spoken } from '../dialogue/stage2.ts'
 import { lines, type Cue } from '../dialogue/stage1.ts'
-import { play } from '../dialogue/play.ts'
+import { exchange, play } from '../dialogue/play.ts'
 import { stopVoices, unlockVoices } from '../dialogue/voices.ts'
 import { score } from '../score.ts'
 import './station.css'
@@ -63,7 +63,7 @@ const say = (
           lines[question] +
           '”</p>'
         : '') +
-      '<div class="small">' +
+      '<div class="small" data-reply>' +
       person +
       '</div><p>“' +
       line +
@@ -71,7 +71,7 @@ const say = (
       choices +
       '</div>',
   )
-  play(...(question ? [question] : []), ...(response ? [response] : []))
+  exchange(modal, [...(question ? [question] : []), ...(response ? [response] : [])])
 }
 const card = (
   title: string,
@@ -165,7 +165,7 @@ function staticView(site: Site) {
   focus(site, innerWidth / 2, innerHeight / 2, true, false, site === 'guest')
 }
 function dismiss() {
-  stopVoices()
+  if (!score.paused) stopVoices()
   score.resume()
   refresh()
   modal.hidden = true
@@ -176,8 +176,8 @@ function dismiss() {
   previous?.focus({ preventScroll: true })
 }
 function panel(kind: string, html: string) {
-  stopVoices()
-  score.volume(0.45)
+  if (!score.paused) stopVoices()
+  score.volume(kind === 'dossier' ? 0.45 : 1)
   if (kind === 'ending') score.stop()
   if (modal.hidden) previous = document.activeElement as HTMLElement
   game.inert = true
@@ -655,13 +655,13 @@ async function load() {
   if (!live) fallback()
   else
     el('mode').textContent = chapter.main
-      ? 'Walkable 3D'
+      ? ''
       : chapter.replay
         ? 'Replay · Separate save'
         : 'Chapter preview · Separate save'
   if (interviewPreview)
     el('mode').textContent = 'Interview preview · Progress won’t be saved'
-  el('mode').hidden = false
+  el('mode').hidden = !el('mode').textContent
   el('loading').hidden = true
   el('enter').hidden = false
 }

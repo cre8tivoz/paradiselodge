@@ -1,6 +1,6 @@
 import { replies, type Spoken } from '../dialogue/stage2.ts'
 import { lines } from '../dialogue/stage1.ts'
-import { play } from '../dialogue/play.ts'
+import { exchange, play } from '../dialogue/play.ts'
 import { stopVoices, unlockVoices } from '../dialogue/voices.ts'
 import { audioButton, effectsLevel, effectsOutput } from '../audio.ts'
 import { score } from '../score.ts'
@@ -260,7 +260,6 @@ function turnSetting() {
   return 'Automatic turns ' + (live?.autoTurn ? 'on' : 'off')
 }
 function pause() {
-  stopVoices()
   const instructions = live
     ? 'WASD or stick to walk. Drag or use arrows to look. F assists. Step towards Joey to help, then run to the office.'
     : 'Use the choices to play in illustrated mode. N opens the case file.'
@@ -298,7 +297,7 @@ function frame(
       image +
       '"><div class="dialogue">' +
       (note ? '<div class="context">' + note + '</div>' : '') +
-      '<div class="small">' +
+      '<div class="small" data-reply>' +
       speaker +
       '</div><p>' +
       line +
@@ -354,7 +353,7 @@ function interview() {
   }
   speech.innerHTML =
     (asked ? '<div class="asked">' + asked + '</div>' : '') +
-    '<span class="small">Kenneth Stewart</span><p>' +
+    '<span class="small" data-reply>Kenneth Stewart</span><p>' +
     line(answer) +
     '</p><div class="subjects">' +
     buttons +
@@ -367,12 +366,10 @@ function interview() {
 function render() {
   const key = next()
   // Leave the cell gate and Rosie's epilogue clear of the daytime pub score.
-  if (key === 'challenge' || key === 'arrest' || key === 'custody')
-    score.volume(0.42)
   if (key === 'steps') score.stop()
   if (key && ['graham', 'joe', 'toast', 'last'].includes(key)) {
     score.evening()
-    score.volume(key === 'graham' ? 1 : key === 'last' ? 0.12 : 0.22)
+    score.volume(key === 'last' ? 0.12 : 1)
   }
   if (wantsWalk()) {
     resume()
@@ -542,12 +539,17 @@ const dialogue: Partial<Record<Beat, Spoken[]>> = {
 }
 function advance(k: Beat) {
   if (!log.advance(k)) return
-  play(...(dialogue[k] ?? []))
   if (k === 'arrest') {
     live?.dispose()
     live = undefined
   }
   render()
+  playBeat(k)
+}
+function playBeat(k: Beat) {
+  const ids = dialogue[k] ?? []
+  if (ids.length === 2) void exchange(modal.hidden ? speech : modal, ids)
+  else void play(...ids)
 }
 // Start fetching during the arrest. No video decoder or autoplay permission
 // is needed to show the gate, and no custody media loads on the pub walk.
@@ -690,7 +692,7 @@ function ending() {
   })
 }
 function credits() {
-  score.volume(1, 0.65)
+  score.credits()
   overlay(
     'scene final',
     `<div class="sheet">
@@ -705,11 +707,16 @@ function credits() {
         <dt class="small">Story by</dt>
         <dd>Billy Haddad</dd>
         <dt class="small">Image &amp; 3D by</dt>
-        <dd>GPTImage, Blender &amp; Three.js</dd>
+        <dd>GPTImage, Meshy, Blender &amp; Three.js</dd>
+        <dt class="small">Voices</dt>
+        <dd>ElevenLabs</dd>
         <dt class="small">Original soundtrack by</dt>
         <dd>Rude Llama Co</dd>
       </dl>
-      ${btn(1, 'Return to title', 'title')}
+      <div class="afterword">
+        <a href="https://billyhaddad.com/books/the-paradise-lodge/" target="_blank" rel="noopener noreferrer">Read the novel ↗</a>
+        ${btn(1, 'Return to title', 'title')}
+      </div>
     </div>${audioButton}`,
   )
 }
@@ -723,7 +730,7 @@ function start() {
   // Restore the current speaking card once on entry, never on a repaint.
   // Question previews and the chase are silent until the next player action.
   const last = log.done.at(-1)
-  if (last && !wantsWalk()) play(...(dialogue[last] ?? []))
+  if (last && !wantsWalk()) playBeat(last)
 }
 function enableSound() {
   if (audio || !window.AudioContext) return
@@ -974,7 +981,7 @@ window.addEventListener('keydown', (e) => {
   if (!modal.hidden) {
     if (key === 'tab') {
       const all = Array.from(
-        modal.querySelectorAll<HTMLElement>('button,.case-scroll'),
+        modal.querySelectorAll<HTMLElement>('button,a[href],.case-scroll'),
       )
       const i = all.indexOf(document.activeElement as HTMLElement)
       e.preventDefault()
@@ -1040,21 +1047,15 @@ async function init() {
     retry.onclick = () => location.reload()
     el('enter').after(retry)
   }
-  el('mode').textContent =
-    (live
-      ? 'Walkable 3D'
-      : has('catch')
-        ? has('custody')
-          ? 'Epilogue'
-          : 'Office'
-        : '3D unavailable on this browser') +
-    (log.campaign
-      ? ''
-      : log.source?.completed.includes('scene5')
-        ? ' · Replay'
-        : ' · Preview')
+  const mode = live ? '' : has('catch')
+    ? (has('custody') ? 'Epilogue' : 'Office')
+    : '3D unavailable on this browser'
+  const progress = log.campaign ? '' :
+    log.source?.completed.includes('scene5') ? 'Replay' : 'Preview'
+  el('mode').textContent = [mode, progress].filter(Boolean).join(' · ')
   el('loading').hidden = true
-  el('mode').hidden = el('enter').hidden = false
+  el('mode').hidden = !el('mode').textContent
+  el('enter').hidden = false
 }
 void init().catch(() => {
   el('loading').innerHTML = '<a href="">Retry Chapter Four</a>'
