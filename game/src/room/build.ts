@@ -3,6 +3,7 @@ import { sedan } from './car.ts'
 import { buildChapter, cast, lettering, type Layer } from './chapter.ts'
 import type { Position } from './layout.ts'
 import { verandah } from './verandah.ts'
+import { crystalModel } from './crystalModel.ts'
 import { placeCrystal, compressQuilt } from './crystal.ts'
 import {
   Color,
@@ -96,17 +97,21 @@ export async function createSet(renderer: WebGLRenderer) {
     map.image = image
     map.needsUpdate = true
   }
-  // Leave bandwidth for the chapter score. Neither is visible on Grey Street.
-  const later = new Set<Sheet>(['yard', 'diary'])
+  // Start these as Miller leaves Grey Street, well before the bedroom and yard.
+  const later = new Set<Sheet>(['yard', 'diary', 'rose', 'magazine', 'photo', 'note'])
   const retry = new Set<Sheet>()
   const sheets = new Map<Sheet, Texture>()
-  const [light, actors] = await Promise.all([
-    fetch('/room/crystal-light.bin')
-      .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null))
-      .catch(() => null),
+  // The posed mesh carries its own atlas, jewellery, evidence and contact shading.
+  // Only request the two portrait sheets and vertex bake on the fallback path.
+  const [crystal, actors] = await Promise.all([
+    crystalModel().catch((error) => {
+      console.warn('Using original Room 1A model', error)
+      return null
+    }),
     loadActors(scene),
     Promise.all(
       (Object.keys(files) as Sheet[]).map(async (key) => {
+        if (key === 'detail' || key === 'figure') return
         const t = key === 'signs' ? lettering() : new Texture()
         if (key !== 'signs' && !later.has(key)) await fill(t, files[key])
         t.wrapS = t.wrapT = RepeatWrapping
@@ -629,23 +634,42 @@ export async function createSet(renderer: WebGLRenderer) {
       ]
     })
   }
-  // The static character is batched with the set. Apply baked contact
-  // shadow in the existing vertex colour channel without another shader pass.
-  let vertex = 0
-  placeCrystal((geometry, surface, x, y, z) => {
-    add(geometry, surface, x, y, z)
-    const tint = geometry.getAttribute('tone')
-    if (light)
-      for (let i = 0; i < tint.count; i++) {
-        const factor = (light[vertex++] ?? 255) / 255
-        tint.setXYZ(
-          i,
-          tint.getX(i) * factor,
-          tint.getY(i) * factor,
-          tint.getZ(i) * factor,
-        )
-      }
-  })
+  if (crystal) {
+    sheets.set('detail', crystal.texture)
+    // Bypass add(), which would replace the baked tone attribute with a flat tint.
+    batches.set('crystal', {
+      surface: ['detail', 13],
+      parts: [crystal.geometry],
+      downstairs: false,
+    })
+  } else {
+    const [light] = await Promise.all([
+      fetch('/room/crystal-light.bin')
+        .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null))
+        .catch(() => null),
+      ...(['detail', 'figure'] as const).map(async (key) => {
+        const texture = new Texture()
+        await fill(texture, files[key])
+        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+        sheets.set(key, texture)
+      }),
+    ])
+    let vertex = 0
+    placeCrystal((geometry, surface, x, y, z) => {
+      add(geometry, surface, x, y, z)
+      const tint = geometry.getAttribute('tone')
+      if (light)
+        for (let i = 0; i < tint.count; i++) {
+          const factor = (light[vertex++] ?? 255) / 255
+          tint.setXYZ(
+            i,
+            tint.getX(i) * factor,
+            tint.getY(i) * factor,
+            tint.getZ(i) * factor,
+          )
+        }
+    })
+  }
   // A rag rug with bands and a worn border.
   add(
     new PlaneGeometry(1.338, 2.292).rotateX(-pi / 2),
@@ -760,8 +784,11 @@ export async function createSet(renderer: WebGLRenderer) {
     parts,
     downstairs: groundOnly,
   } of batches.values()) {
-    const geo = mergeGeometries(parts)
-    for (const part of parts) part.dispose()
+    const posed = crystal && key === 'detail'
+    const geo = posed ? crystal.geometry : mergeGeometries(parts)
+    if (!posed) {
+      for (const part of parts) part.dispose()
+    }
     const mat = new ShaderMaterial({
       defines:
         kind === 29 || kind === 35
@@ -782,6 +809,7 @@ export async function createSet(renderer: WebGLRenderer) {
       depthWrite: kind !== 11,
       forceSinglePass: true,
     })
+    if (posed) mat.defines.CRYSTAL_ATLAS = 1
     const batch = new Mesh(geo, mat)
     if (kind === 23) batch.userData.hammer = true
     if (kind === 13 || kind === 14) batch.userData.crystal = true

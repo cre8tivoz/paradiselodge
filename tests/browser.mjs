@@ -100,6 +100,7 @@ try {
     if (id !== 'NoGL') {
       assert(requests.some((path) => path.endsWith('/room/grey-street.webp')))
       for (const asset of [
+        '/cast/crystal.bin',
         '/chapter/constables.webp',
         '/chapter/hedge.webp',
         '/chapter/interiors.webp',
@@ -110,6 +111,8 @@ try {
       ])
         assert(requests.some((path) => path.endsWith(asset)))
       assert(!requests.some((path) => path.endsWith('/chapter/officers.webp')))
+      assert(!requests.some((path) => path.endsWith('/room/crystal-light.bin')))
+      assert(!requests.some((path) => path.endsWith('/room/bedspread-rose.jpg')))
       const draws = Number(await p.locator('#walk').getAttribute('data-draws'))
       assert(draws > 0 && draws < 45)
       const size = await p.evaluate(() =>
@@ -229,6 +232,8 @@ try {
     await shot('Landing')
     await use()
     await settle('Crystal Beckham')
+    if (id !== 'NoGL')
+      assert(requests.some((path) => path.endsWith('/room/bedspread-rose.jpg')))
     await shot('Crystal')
     await use()
     const replies = new Set()
