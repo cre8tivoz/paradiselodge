@@ -259,6 +259,7 @@ const tips = el('tips').innerHTML
 function fallback() {
   live = undefined
   el('mode').textContent = 'Illustrated mode · 3D unavailable'
+  if (el('loading').hidden) el('mode').hidden = false
   document.body.classList.remove('walking')
   el('tips').innerHTML = tips
   el('touchwords').hidden = false
@@ -376,7 +377,6 @@ async function prepare() {
     )
     if (!live) return fallback()
     document.body.classList.add('walking')
-    el('mode').textContent = 'Walkable 3D'
     el('tips').innerHTML =
       '<kbd>WASD</kbd> Walk <span>· Drag to look</span><button data-action="next" aria-label="Next point of interest"><kbd>E</kbd> Next</button>'
     el('touchwords').textContent = 'Walk to next  ›'
@@ -410,7 +410,7 @@ async function load() {
       }),
     )
     el('loading').hidden = true
-    el('mode').hidden = false
+    el('mode').hidden = !!live
     if (replaying()) unlockStation()
     el('enter').hidden = false
   } catch {
@@ -420,12 +420,49 @@ async function load() {
 }
 void load()
 const dateline = el('dateline')
+const advisory = el('advisory')
+let advised = false
+async function introduction() {
+  const title = el('title')
+  const skip = advisory.querySelector('button')!
+  title.inert = true
+  advisory.hidden = false
+  skip.focus({ preventScroll: true })
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const animation = advisory.animate(
+    reduced ? { opacity: [1, 1] } : { opacity: [0, 1, 1], offset: [0, 0.07, 1] },
+    reduced ? 5500 : 5900,
+  )
+  let skipped = false
+  skip.onclick = () => {
+    skipped = true
+    animation.finish()
+  }
+  // Do not spend the reading time in a background tab.
+  const visibility = () => document.hidden ? animation.pause() : animation.play()
+  document.addEventListener('visibilitychange', visibility)
+  if (document.hidden) visibility()
+  await animation.finished
+  document.removeEventListener('visibilitychange', visibility)
+  skip.onclick = null
+  advised = true
+  // Reveal the description underneath the outgoing card, not the loading title.
+  showPrologue()
+  if (!reduced && !skipped)
+    await advisory.animate({ opacity: [1, 0] }, 400).finished
+  advisory.hidden = true
+  title.inert = false
+}
+function showPrologue() {
+  el('prologue').hidden = false
+  el('enter').firstChild!.textContent = 'Enter Grey Street '
+}
 async function start() {
-  if (!dateline.hidden || el('title').hidden) return
+  if (!advisory.hidden || !dateline.hidden || el('title').hidden) return
   if (!replaying() && el('prologue').hidden) {
     score.prologue()
-    el('prologue').hidden = false
-    el('enter').firstChild!.textContent = 'Enter Grey Street '
+    if (!advised) await introduction()
+    else showPrologue()
     el('prologue').focus({ preventScroll: true })
     return
   }
@@ -622,7 +659,7 @@ function clearModel() {
   inspection = undefined
 }
 function dismiss() {
-  stopVoices()
+  if (!score.paused) stopVoices()
   score.resume()
   currentClue = undefined
   clearModel()
@@ -639,8 +676,8 @@ function panel(
   lines: readonly string[] | null = [],
 ) {
   // Filing updates the controls on the same clue while its line plays out.
-  if (lines !== null) void speak(...lines)
-  score.volume(0.45)
+  if (!score.paused && lines !== null) void speak(...lines)
+  score.volume(type === 'dossier' ? 0.45 : 1)
   clearModel()
   if (modal.hidden) backFocus = document.activeElement as HTMLElement
   game.inert = true
@@ -1062,6 +1099,7 @@ const actions: Record<string, () => void> = {
   right: () => inspection?.turn(0.35),
   reload: () => location.reload(),
   title() {
+    stopVoices()
     score.stop()
     dismiss()
     game.inert = true
@@ -1095,7 +1133,7 @@ document.addEventListener('click', (event) => {
 })
 window.onresize = aim
 window.onkeydown = (e) => {
-  if (!dateline.hidden) return
+  if (!advisory.hidden || !dateline.hidden) return
   if (e.altKey || e.ctrlKey || e.metaKey) return
   if (!el('title').hidden) {
     if (

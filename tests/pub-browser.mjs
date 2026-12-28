@@ -203,6 +203,7 @@ try {
     const dialogue = fallback ? '.ken .dialogue' : '#exchange'
     const current = () => page.innerText(dialogue)
     assert.match(await current(), /I’m here about Crystal Beckham’s death/)
+    await page.waitForSelector(dialogue + ' [data-reply]:visible')
     assert.match(await current(), /I knew Crystal.*in here that night/)
     assert.equal(await page.locator(dialogue + ' button').count(), 1)
     await shot('introduction')
@@ -441,7 +442,9 @@ try {
       'STORY BY',
       'Billy Haddad',
       'IMAGE & 3D BY',
-      'GPTImage, Blender & Three.js',
+      'GPTImage, Meshy, Blender & Three.js',
+      'VOICES',
+      'ElevenLabs',
       'ORIGINAL SOUNDTRACK BY',
       'Rude Llama Co',
     ])

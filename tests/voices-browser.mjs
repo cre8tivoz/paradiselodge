@@ -34,6 +34,7 @@ try {
   })
   const enter = async () => {
     await p.tap('#enter')
+    await p.tap('#advisory button')
     await p.tap('#enter')
     await p.waitForSelector('#dateline', { state: 'hidden' })
   }

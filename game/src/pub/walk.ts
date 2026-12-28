@@ -1,3 +1,4 @@
+import { trackMovement } from '../movement.ts'
 import type { Exhibit } from './case.ts'
 import type { Subject } from './stewart.ts'
 import { PerspectiveCamera, WebGLRenderer, Vector3 } from 'three'
@@ -138,6 +139,7 @@ export async function walk(
     )
     renderer.render(world.scene, cam)
     canvas.dataset.position = [p.x, p.z].map((v) => v.toFixed(3)).join(',')
+    trackMovement(canvas.dataset.position)
     canvas.dataset.yaw = p.yaw.toFixed(3)
     canvas.dataset.take = event.phase
     canvas.dataset.flight = event.flight.toFixed(2)

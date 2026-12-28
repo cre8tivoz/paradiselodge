@@ -1,3 +1,4 @@
+import { trackMovement } from '../movement.ts'
 import { portraitFrames } from '../dialogue/performance.ts'
 import { PerspectiveCamera, WebGLRenderer, Vector3, PCFShadowMap } from 'three'
 import { stationSet } from './set.ts'
@@ -73,6 +74,7 @@ export async function walkCID(
     canvas.dataset.draws = String(renderer.info.render.calls)
     canvas.dataset.moving = String(!!guide)
     canvas.dataset.position = [p.x, p.z].map((v) => v.toFixed(3)).join(',')
+    trackMovement(canvas.dataset.position)
     hits.length = 0
     if (guide) return focus(guide.site, -1, -1, false, true, interview())
     for (const site of Object.keys(points) as Site[]) {

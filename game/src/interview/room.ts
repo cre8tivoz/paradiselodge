@@ -1,6 +1,6 @@
 import { replies, type Spoken } from '../dialogue/stage2.ts'
 import { lines } from '../dialogue/stage1.ts'
-import { play } from '../dialogue/play.ts'
+import { exchange, play } from '../dialogue/play.ts'
 import './room.css'
 import { photoPile } from './pile.ts'
 import { btn } from '../options.ts'
@@ -112,8 +112,12 @@ export async function interviewRoom(
           : key === 'temple'
             ? btn(1, 'Show him the bruise on Crystal’s temple', 'show-temple')
             : btn(1, questions[key][0], 'ask-' + key)
-      panel.innerHTML =
-        '<div class="small">Victor Rakov</div><p>“' + line + '”</p>' + response
+      const asked = last && !isPrint(last) && spoken[last].length === 2
+        ? '<div class="asked"><div class="small">Detective Miller</div><p>“' +
+          questions[last][0] + '”</p></div>'
+        : ''
+      panel.innerHTML = asked +
+        '<div class="small" data-reply>Victor Rakov</div><p>“' + line + '”</p>' + response
     }
     focus()
   }
@@ -156,7 +160,7 @@ export async function interviewRoom(
     if (verb === 'show' && (t === 'hammer' || t === 'temple')) show(t)
     else if (verb === 'ask' && !isPrint(t) && log.ask(t)) {
       dialogue()
-      void play(...spoken[t])
+      void exchange(panel, spoken[t])
     }
   }
   dialogue()

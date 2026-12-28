@@ -76,12 +76,14 @@ try {
     assert(!requests.some((r) => r.includes('inspect-')))
     assert.equal(
       await p.locator('#mode').textContent(),
-      id === 'NoGL' ? 'Illustrated mode · 3D unavailable' : 'Walkable 3D',
+      id === 'NoGL' ? 'Illustrated mode · 3D unavailable' : '',
     )
     assert(await p.isHidden('#prologue'))
     if (mobile) await click('#enter')
     else await p.keyboard.press('Enter')
-    assert(await p.isVisible('#prologue'))
+    await p.waitForSelector('#advisory')
+    await click('#advisory button')
+    await p.waitForSelector('#prologue')
     assert.equal(await p.innerText('#enter'), 'Enter Grey Street')
     assert.match(
       await p.innerText('#prologue'),

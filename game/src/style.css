@@ -1475,3 +1475,96 @@ kbd {
     font: 15px/1.25 Sans, sans-serif;
   }
 }
+
+/* A short intertitle between the first gesture and the prologue. */
+#advisory {
+  z-index: 14;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 5vmin;
+  background: radial-gradient(ellipse at center, #24180f, #090705 72%);
+}
+#advisory .small {
+  color: var(--ochre);
+  font-size: clamp(12px, 1.7vmin, 18px);
+}
+#advisory p {
+  font: clamp(22px, 4vmin, 42px)/1.24 Book, serif;
+  max-width: 21em;
+  margin: 1em auto;
+  text-wrap: balance;
+}
+#advisory span {
+  color: #e4c8a2;
+  font: clamp(12px, 1.6vmin, 16px) Type, monospace;
+}
+#advisory button {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  right: max(14px, env(safe-area-inset-right));
+  padding: 12px 18px;
+  font: 13px Type, monospace;
+}
+#loading #load i { width: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  #loading #load i {
+    transition: width .35s ease;
+    background: linear-gradient(100deg, var(--ochre) 30%, var(--cream), var(--ochre) 70%);
+    background-size: 250% 100%;
+    animation: loading-light 1.6s linear infinite;
+  }
+}
+@keyframes loading-light { to { background-position: -250% 0; } }
+#modal [data-replay] {
+  color: var(--ochre);
+  font: 14px Type, monospace;
+  padding: 12px 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .walking :is(#loc,#tools button,#tips,#aside,#focusname,#touchwords,#call,#ask,#pad,#touchAct,#actions button) {
+    transition: opacity .22s ease, visibility .22s;
+  }
+}
+/* Leave pause and stop usable. Never obscure dialogue, the radio or fight cues. */
+body:is(.in-motion,:has(#walk[data-moving=true])) #game:not([inert])
+  :is(#loc,#tools [data-action=casefile],#tips,#aside,#focusname,#touchwords,#call,#ask,#aim):not(:focus-visible):not(:has(:focus-visible)) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+body.in-motion #game:has(#walk[data-moving=false]):not([inert])
+  :is(#touchAct,#actions button):not(:focus-visible) {
+  opacity: .25;
+}
+body:is(.in-motion,:has(#walk[data-moving=true])) #game:not([inert]) #pad {
+  opacity: .24;
+}
+body:is(.in-motion,:has(#walk[data-moving=true])) #game:not([inert]) :is(#pause,#touchAct,#actions button):not(:focus-visible) {
+  opacity: .52;
+}
+
+/* Keep the controls anchored while the detective asks his question. */
+#modal [data-reply].waiting, #modal [data-reply].waiting + p,
+#game [data-reply].waiting, #game [data-reply].waiting + p,
+.questioning [data-reply].waiting ~ *,
+.questioning #exchange:not(:has(.waiting)) .asked {
+  display: none !important;
+}
+.questioning .skip-question {
+  justify-content: center;
+  color: var(--ochre);
+}
+.speaking :is(.interview,.dialogue,#exchange) > .small:not(.waiting):not(:has(~ .small))::after,
+.speaking .interview > .small:has(~ .waiting)::after,
+.speaking :is(.context,.asked):has(~ .waiting) .small::after {
+  content: '';
+  display: inline-block;
+  margin-left: .6em;
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(currentColor 0 0) left center/2px 45%,
+    linear-gradient(currentColor 0 0) center/2px 100%,
+    linear-gradient(currentColor 0 0) right center/2px 65%;
+  background-repeat: no-repeat;
+}

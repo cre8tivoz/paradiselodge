@@ -1,3 +1,4 @@
+import { trackMovement } from '../movement.ts'
 import { portraitFrames } from '../dialogue/performance.ts'
 import { smooth } from '../cid/moretti.ts'
 import { PerspectiveCamera, Vector3, WebGLRenderer, PCFShadowMap } from 'three'
@@ -102,6 +103,7 @@ export async function chaseView(
     }
     renderer.render(world.scene, cam)
     canvas.dataset.position = [p.x, p.z].map((v) => v.toFixed(3)).join(',')
+    trackMovement(canvas.dataset.position)
     canvas.dataset.moving = String(!!guide || turning)
     canvas.dataset.draws = String(renderer.info.render.calls)
     const where = closeUp
