@@ -1,3 +1,4 @@
+import { speaking } from '../dialogue/performance.ts'
 import { performances } from '../room/performance.ts'
 import * as T from 'three'
 import { ease } from './blocking.ts'
@@ -11,11 +12,7 @@ export function expression(root: T.Group) {
   const cast = performances.get(root)
   if (cast)
     return (t: number, topic?: Subject) => {
-      const speech = ease(t / 0.26) * (1 - ease((t - 1.22) / 0.6))
-      cast.answer =
-        topic === 'office'
-          ? 0
-          : speech * (0.26 + 0.14 * Math.sin(t * 20) + 0.09 * Math.sin(t * 33))
+      cast.answer = 0 // The shared facial rig samples the active recording.
       cast.frown =
         (topic === 'office' ? 0.85 : topic === 'rakov' ? 0.68 : 0.18) *
         ease(t / 0.56)
@@ -57,12 +54,11 @@ export function expression(root: T.Group) {
   face.updateMorphTargets()
   const weights = face.morphTargetInfluences
   return (t: number, topic?: Subject) => {
-    // A short answer, then the jaw settles. The accusation is Miller's line.
-    const speech = ease(t / 0.26) * (1 - ease((t - 1.22) / 0.6))
+    // Legacy mesh has a smaller absolute jaw displacement than the shared rig.
     weights[1] =
-      topic === 'office'
-        ? 0
-        : speech * (0.5 + 0.3 * Math.sin(t * 20) + 0.19 * Math.sin(t * 33))
+      speaking?.actor === 'stewart' && topic !== 'office'
+        ? Math.min(1, (speaking.jaw?.() ?? 0) * 1.8)
+        : 0
     weights[2] =
       (topic === 'office' ? 1 : topic === 'rakov' ? 0.84 : 0.22) *
       ease(t / 0.56)

@@ -281,7 +281,7 @@ function start() {
   live?.pause(false)
 }
 async function finish() {
-  play('3.04')
+  const entering = play('3.04')
   // Keep the unlocked audio context when we cut from Joey to Interview Room 1.
   game.inert = true
   live?.pause(true)
@@ -313,7 +313,7 @@ async function finish() {
       'joey-close',
     )
     history.replaceState(null, '', interviewURL)
-    await load()
+    await load(entering)
     game.style.removeProperty('opacity')
     if (!reduced) game.animate({ opacity: [0, 1] }, 850)
   } catch {
@@ -448,7 +448,7 @@ window.addEventListener('keydown', (e) => {
   }
 })
 
-async function load() {
+async function load(entering?: Promise<void>) {
   if (log) {
     el('title').style.background = '#090706'
     document.body.classList.add('questioning')
@@ -459,8 +459,10 @@ async function load() {
     el('loc').querySelector('.small')!.textContent = 'Chapter Three  /  CID'
     el('loc').querySelector('h2')!.textContent = 'Interview Room 1'
     const { interviewRoom } = await import('../interview/room.ts')
-    answer = await interviewRoom(log, endChapter)
+    const room = await interviewRoom(log, endChapter)
+    answer = room.answer
     start()
+    void room.begin(entering)
     return
   }
   document.body.classList.add('cid', 'walking', 'prahran')

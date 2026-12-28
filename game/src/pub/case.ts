@@ -1,3 +1,4 @@
+import { replies } from '../dialogue/stage2.ts'
 import { lines } from '../dialogue/stage1.ts'
 import { Save, type SaveData } from '../core/save.ts'
 
@@ -5,19 +6,19 @@ export const exhibits = {
   diary: [
     'Crystal’s diary',
     lines['4.04'],
-    'She stopped for another drink. What of it?',
+    replies['4.05'],
     'Stewart confirms Crystal stayed for another drink after Mark left.',
   ],
   lighter: [
     'The lighter',
     lines['4.06'],
-    'Used to give ’em out by the box. You want one?',
+    replies['4.07'],
     'Stewart says the pub gave the lighters away.',
   ],
   rakov: [
     'Rakov’s statement',
     lines['4.08'],
-    'He’d sell his own mother to get out of a cell.',
+    replies['4.09'],
     'Stewart knows Victor Rakov.',
   ],
 } as const

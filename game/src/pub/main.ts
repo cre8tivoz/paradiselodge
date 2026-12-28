@@ -1,4 +1,5 @@
-import { lines, type Cue } from '../dialogue/stage1.ts'
+import { replies, type Spoken } from '../dialogue/stage2.ts'
+import { lines } from '../dialogue/stage1.ts'
 import { play } from '../dialogue/play.ts'
 import { stopVoices, unlockVoices } from '../dialogue/voices.ts'
 import { audioButton, effectsLevel, effectsOutput } from '../audio.ts'
@@ -42,7 +43,7 @@ cue.setAttribute('role', 'status')
 game.append(cue)
 
 const introduction = lines['4.01']
-const acknowledgement = 'Yeah, I knew Crystal. She was in here that night.'
+const acknowledgement = replies['4.02']
 const accusation = lines['4.10']
 const threat = lines['4.13']
 function hint(phase: Phase) {
@@ -330,7 +331,7 @@ function interview() {
     ? [introduction, acknowledgement]
     : leads.includes(last)
       ? [exhibits[last][1], exhibits[last][2]]
-      : ['', 'What do you want to know?']
+      : ['', replies['4.03']]
   const buttons = standing
     ? reply('talk', 'Sit down with Ken')
     : next() === 'office'
@@ -402,7 +403,7 @@ function render() {
     frame(
       pub('07'),
       'Kenneth Stewart',
-      line('Get your fuckin hands off me copper, I didn’t do shit.'),
+      line(replies['4.12']),
       reply('challenge', threat),
       'arrest',
     )
@@ -412,7 +413,7 @@ function render() {
     frame(
       pub('07'),
       'Kenneth Stewart',
-      line('That bitch was fleecing me for a grand a month! She had to go!'),
+      line(replies['4.14']),
       reply('arrest', 'Place Stewart under arrest'),
       'arrest',
       '<span class="small">Detective Miller</span>' + line(threat),
@@ -521,13 +522,15 @@ function render() {
   ending()
 }
 // Play committed choices only. Merely inspecting an exhibit stays silent.
-const dialogue: Partial<Record<Beat, Cue[]>> = {
-  introduce: ['4.01'],
-  diary: ['4.04'],
-  lighter: ['4.06'],
-  rakov: ['4.08'],
+const dialogue: Partial<Record<Beat, Spoken[]>> = {
+  introduce: ['4.01', '4.02'],
+  talk: ['4.03'],
+  diary: ['4.04', '4.05'],
+  lighter: ['4.06', '4.07'],
+  rakov: ['4.08', '4.09'],
   office: ['4.10'],
-  challenge: ['4.13'],
+  catch: ['4.12'],
+  challenge: ['4.13', '4.14'],
   arrest: ['4.15'],
   steps: ['E.01'],
   thanks: ['E.02'],

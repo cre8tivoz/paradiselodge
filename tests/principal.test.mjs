@@ -1,3 +1,4 @@
+import { startLine } from '../game/src/dialogue/performance.ts'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -519,6 +520,17 @@ test('Stewart can blink while answering and keeps his jaw still during Miller’
   assert.equal(weights.length, 3)
   weights[0] = 0.7
   react(0.75, 'rakov')
+  assert.equal(weights[1], 0)
+  const finish = startLine(
+    '/voices/stage2/4.09.mp3',
+    { currentTime: 0 },
+    {
+      sampleRate: 44100,
+      getChannelData: () => new Float32Array(4096).fill(0.2),
+    },
+  )
+  react(0.75, 'rakov')
+  finish()
   assert.equal(weights[0], 0.7)
   assert(weights[1] > 0 && weights[2] > 0.5)
   react(0.75, 'office')

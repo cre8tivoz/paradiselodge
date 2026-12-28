@@ -1,7 +1,8 @@
 // One clock for the current recording and its facial track. The source may
 // end after a skip, by which time another character may already be speaking.
 export let speaking:
-  { name: string; elapsed: () => number; jaw?: () => number } | undefined
+  | { name: string; elapsed: () => number; jaw?: () => number; actor?: string }
+  | undefined
 export function startLine(
   url: string,
   ctx: BaseAudioContext,
@@ -14,9 +15,11 @@ export function startLine(
   }
   // The later scenes use the actual mono recording as the jaw envelope.
   // Sample a short window around the playhead, including after frame drops.
-  if (buffer && /stage1\/(2\.03|2\.08|3\.02|4\.11)\.mp3$/.test(url)) {
+  const ken = /stage2\/4\.0[23579]\.mp3$/.test(url)
+  if (buffer && (ken || /stage1\/(2\.03|2\.08|3\.02|4\.11)\.mp3$/.test(url))) {
     const samples = buffer.getChannelData(0)
     Object.assign(line, {
+      actor: ken ? 'stewart' : 'moretti',
       jaw: () => {
         const at = Math.round(line.elapsed() * buffer.sampleRate)
         const first = Math.max(0, at - 1400)
