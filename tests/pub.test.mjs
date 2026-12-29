@@ -281,3 +281,20 @@ test('old bar, office and custody saves keep their place after the new lines', (
     assert.deepEqual(finale(save).done, story.done)
   }
 })
+
+test('a delayed accusation or warning holds the encounter until speech finishes', () => {
+  const story = new Encounter(false)
+  const p = { ...seat, yaw: 1.22, pitch: 0 }
+  for (const [phase, next] of [
+    ['accusation', 'noise'],
+    ['warning', 'chase'],
+  ]) {
+    story.change(phase)
+    story.speech = 'pending'
+    story.step(12, p, false, 0.3)
+    assert.equal(story.phase, phase)
+    story.speech = 'finished'
+    story.step(0.01, p, false, 0.3)
+    assert.equal(story.phase, next)
+  }
+})

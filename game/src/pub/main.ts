@@ -1,6 +1,6 @@
 import { replies, type Spoken } from '../dialogue/stage2.ts'
 import { lines } from '../dialogue/stage1.ts'
-import { exchange, play } from '../dialogue/play.ts'
+import { exchange, playAt } from '../dialogue/play.ts'
 import { stopVoices, unlockVoices } from '../dialogue/voices.ts'
 import { audioButton, effectsLevel, effectsOutput } from '../audio.ts'
 import { score } from '../score.ts'
@@ -34,7 +34,6 @@ let audio: AudioContext | undefined
 const speech = document.createElement('section')
 speech.id = 'exchange'
 speech.setAttribute('aria-label', 'At the bar')
-speech.setAttribute('aria-live', 'polite')
 speech.hidden = true
 game.append(speech)
 const cue = document.createElement('div')
@@ -66,13 +65,16 @@ function hint(phase: Phase) {
 }
 function cueFor(phase: Phase) {
   const [speaker, words] = hint(phase)
+  cue.setAttribute(
+    'aria-live',
+    phase === 'accusation' || phase === 'warning' ? 'off' : 'polite',
+  )
   cue.dataset.phase = phase
   cue.innerHTML = words
     ? '<span class="small">' + speaker + '</span>' + words
     : ''
 }
 function changed(phase: Phase) {
-  if (phase === 'warning') play('4.11')
   if (phase === 'noise') disturbance()
 
   if (phase === 'chase') {
@@ -80,17 +82,19 @@ function changed(phase: Phase) {
     return
   }
   cueFor(phase)
+  if (phase === 'warning') live?.holdSpeech(phase, playAt(cue, '4.11'))
 }
 function focus(
   moving: boolean,
   near: boolean,
   phase: Phase = 'bar',
   arrow = '',
-  warning = false,
 ) {
-  if (phase === 'chase' && !warning && cue.dataset.phase !== 'chase')
-    cueFor('chase')
+  if (phase === 'chase' && cue.dataset.phase !== 'chase') cueFor('chase')
   const inTalk = !!live && phase === 'bar' && near && has('introduce')
+  // Leaving the counter explicitly ends this exchange. The existing card
+  // stays in place for reading on return, without filing the topic again.
+  if (!inTalk && phase === 'bar' && !speech.hidden) stopVoices()
   if (speech.hidden === inTalk) {
     speech.hidden = !inTalk
     game.classList.toggle('in-talk', inTalk)
@@ -161,7 +165,8 @@ function act() {
     return
   }
   if (live && live.phase() === 'bar' && live.near() && has('introduce')) {
-    speech.querySelector<HTMLButtonElement>('button')?.click()
+    if (speech.querySelector('.waiting')) return
+    speech.querySelector<HTMLButtonElement>('button:not(:disabled)')?.click()
     return
   }
   if (live && (live.moving() || !live.near())) live.follow()
@@ -197,7 +202,7 @@ function resume() {
   lastFocus = null
 }
 function casefile() {
-  stopVoices()
+  score.pause()
   score.volume(0.45)
   const item = (title: string, copy: string, src = '') =>
     '<article>' +
@@ -511,7 +516,7 @@ function render() {
       pub('09'),
       'Joey Moretti',
       line(lines['E.10']),
-      reply('last', lines['E.10']),
+      reply('last', 'Clink glasses'),
       'toast',
     )
     return
@@ -548,8 +553,13 @@ function advance(k: Beat) {
 }
 function playBeat(k: Beat) {
   const ids = dialogue[k] ?? []
-  if (ids.length === 2) void exchange(modal.hidden ? speech : modal, ids)
-  else void play(...ids)
+  if (!ids.length) return
+  if (k === 'office' && live) {
+    live.holdSpeech('accusation', playAt(cue, '4.10'))
+    return
+  }
+  const protect = ['challenge', 'arrest', 'toast', 'office'].includes(k)
+  void exchange(modal.hidden ? speech : modal, ids, protect)
 }
 // Start fetching during the arrest. No video decoder or autoplay permission
 // is needed to show the gate, and no custody media loads on the pub walk.
@@ -840,15 +850,16 @@ function illustratedAction(take: Take) {
       advance('fight')
       return
     }
-    if (take === 'help') play('4.11')
+
     const box = modal.querySelector<HTMLElement>('.dialogue')!
     box.innerHTML =
-      '<div class="small">' +
+      '<div class="small" data-reply>' +
       heading +
       '</div>' +
       (prompt ? '<p>' + prompt + '</p>' : '') +
       choice
     box.querySelector('button')!.focus({ preventScroll: true })
+    if (take === 'help') void exchange(box, ['4.11'], true)
   }
   const clip = !reduced.matches && take !== 'help'
   overlay(
@@ -945,7 +956,6 @@ function doAction(action: string) {
     return
   }
   if (action === 'listen') {
-    play('E.03')
     frame(
       pub('rosie'),
       'Rosie Lodge',
@@ -953,6 +963,7 @@ function doAction(action: string) {
       reply('room', lines['E.04']),
       'grey',
     )
+    void playAt(modal, 'E.03')
     return
   }
   if (action.startsWith('show-')) question(action.slice(5) as Exhibit)
@@ -970,6 +981,7 @@ document.addEventListener('click', (e) => {
 })
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return
+  if (e.repeat && e.key === 'Enter') e.preventDefault()
   const key = e.key.toLowerCase()
   if (!title.hidden) {
     if (key === 'enter' && !el('enter').hidden && !e.repeat) {
@@ -981,7 +993,9 @@ window.addEventListener('keydown', (e) => {
   if (!modal.hidden) {
     if (key === 'tab') {
       const all = Array.from(
-        modal.querySelectorAll<HTMLElement>('button,a[href],.case-scroll'),
+        modal.querySelectorAll<HTMLElement>(
+          'button:not(:disabled),a[href],.case-scroll',
+        ),
       )
       const i = all.indexOf(document.activeElement as HTMLElement)
       e.preventDefault()
@@ -1009,6 +1023,11 @@ window.addEventListener('keydown', (e) => {
   if (key === 'f' || key === 'e') act()
 })
 async function init() {
+  const music = !has('custody')
+    ? score.prepare('mahoneys-end')
+    : has('evening')
+      ? score.prepare('last-orders')
+      : undefined
   document.body.classList.add('cid', 'walking', 'pub')
   el('loc').querySelector('h2')!.textContent = 'Mahoney’s'
   el('loc').querySelector('.small')!.textContent = 'Chapter Four  /  St Kilda'
@@ -1047,12 +1066,20 @@ async function init() {
     retry.onclick = () => location.reload()
     el('enter').after(retry)
   }
-  const mode = live ? '' : has('catch')
-    ? (has('custody') ? 'Epilogue' : 'Office')
-    : '3D unavailable on this browser'
-  const progress = log.campaign ? '' :
-    log.source?.completed.includes('scene5') ? 'Replay' : 'Preview'
+  const mode = live
+    ? ''
+    : has('catch')
+      ? has('custody')
+        ? 'Epilogue'
+        : 'Office'
+      : '3D unavailable on this browser'
+  const progress = log.campaign
+    ? ''
+    : log.source?.completed.includes('scene5')
+      ? 'Replay'
+      : 'Preview'
   el('mode').textContent = [mode, progress].filter(Boolean).join(' · ')
+  await music
   el('loading').hidden = true
   el('mode').hidden = !el('mode').textContent
   el('enter').hidden = false

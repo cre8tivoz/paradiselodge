@@ -44,11 +44,12 @@ try {
       } else window.effect = this
     }
   })
-  const enter = async (query = '') => {
+  const enter = async (query = '', prepared) => {
     files.length = 0
     await page.goto(server.resolvedUrls.local[0] + query)
     await page.waitForSelector('#enter')
-    assert.deepEqual(files, [])
+    assert.deepEqual(files, prepared ? [prepared] : [])
+    assert.equal(await page.evaluate(() => window.cues.length), 0)
     await page.tap('#enter')
     if (await page.isVisible('#advisory')) await page.tap('#advisory button')
     if (await page.isVisible('#prologue')) await page.tap('#enter')
@@ -186,9 +187,9 @@ try {
   await enter('?chapter=2')
   await expectMusic('st-kilda-precinct')
   await looping()
-  await enter('?chapter=3')
+  await enter('?chapter=3', 'prahran-laneway.mp3')
   await expectMusic('prahran-laneway')
-  await cueGain(0.055)
+  await cueGain(0.12)
   await gain(0.6)
   for (let i = 0; i < 4; i++) await act()
   await page.waitForSelector('#lane-radio:visible')
@@ -203,7 +204,9 @@ try {
   await page.waitForURL('**/?chapter=3&scene=interview')
   await expectMusic('prahran-laneway', 'interview-tape')
   assert(
-    await page.evaluate(() => window.cues[0].context === window.cues[1].context),
+    await page.evaluate(
+      () => window.cues[0].context === window.cues[1].context,
+    ),
   )
   await looping()
   await cueGain(0.105)
@@ -215,7 +218,7 @@ try {
   await page.tap('[data-action=show-hammer]')
   await expectMusic('interview-tape')
   await looping()
-  await enter('?chapter=4')
+  await enter('?chapter=4', 'mahoneys-end.mp3')
   await expectMusic('mahoneys-end')
   await looping()
   assert.deepEqual(
@@ -243,7 +246,7 @@ try {
         ),
       beats,
     )
-    await enter('?chapter=4')
+    await enter('?chapter=4', beats.includes('evening') ? 'last-orders.mp3' : 'mahoneys-end.mp3')
   }
   const bar = 'introduce talk diary lighter rakov office'
   await resume(bar)

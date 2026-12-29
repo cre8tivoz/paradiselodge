@@ -1,3 +1,4 @@
+import { lines } from '../dialogue/stage1.ts'
 import { exhibit, prints, type Print } from './record.ts'
 
 // Place actual buttons over the desk so the same prints work with or
@@ -11,10 +12,15 @@ export function photoPile(
   const hint = matchMedia('(pointer: coarse)').matches
     ? 'Tap or swipe to turn a photo'
     : 'Click, drag or press F to turn a photo'
+  const pressure = panel.querySelector('.pressure')
   panel.innerHTML =
+    '<div class="pressure"><span class="small">Detective Miller</span> “' +
+    lines['3.16'] +
+    '”</div>' +
     '<div class="stack"></div><div class="turn-hint">' +
     hint +
     '</div><div class="negatives" role="group" aria-label="Choose a photograph"></div>'
+  if (pressure) panel.querySelector('.pressure')!.replaceWith(pressure)
   const stack = panel.querySelector<HTMLElement>('.stack')!
   const strip = panel.querySelector<HTMLElement>('.negatives')!
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')

@@ -7,8 +7,8 @@ export function startLine(
   url: string,
   ctx: BaseAudioContext,
   buffer?: AudioBuffer,
+  start = ctx.currentTime,
 ) {
-  const start = ctx.currentTime
   const line = {
     name: url.slice(url.lastIndexOf('/') + 1, -4),
     elapsed: () => ctx.currentTime - start,

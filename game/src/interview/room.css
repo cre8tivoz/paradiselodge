@@ -331,3 +331,9 @@
     grid-template-columns: repeat(5, min(15vw, 66px));
   }
 }
+.pressure {
+  max-width: min(92%, 680px);
+  background: #160e08df;
+  padding: 8px 12px;
+  font: clamp(15px, 1.5vw, 20px)/1.25 Book;
+}

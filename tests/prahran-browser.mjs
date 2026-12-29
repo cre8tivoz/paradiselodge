@@ -258,6 +258,8 @@ try {
     await page.locator('#room').evaluate((el) => el.decode())
     await shot('joey')
     await choose('pub')
+    await page.waitForSelector('#exchange p:visible')
+    assert.match(await page.innerText('#exchange'), /nice day for the pub/)
     await page.getByText('End of Chapter Three').waitFor()
     assert.match(await page.textContent('#modal'), /Mahoney’s/)
     if (!touch) {
