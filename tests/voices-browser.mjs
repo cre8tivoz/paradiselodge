@@ -23,11 +23,13 @@ try {
   await p.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null
     window.heard = []
+    window.captions = []
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       this.playbackRate.value = 4
       const record = { duration: this.buffer.duration, ended: false }
       window.heard.push(record)
+      window.captions.push(document.querySelector('#modal').innerText)
       this.addEventListener('ended', () => (record.ended = true))
       return start.apply(this, args)
     }
@@ -62,6 +64,11 @@ try {
   await opt('choose-desk')
   await waitForEnd(3)
   assert.deepEqual(requests, ['01', '02', '03'])
+  const captions = await p.evaluate(() => window.captions)
+  assert.match(captions[1], /Who’s inside/)
+  assert.doesNotMatch(captions[1], /She manages/)
+  assert.match(captions[2], /She manages/)
+  assert.equal(await p.textContent('.spoken-status'), '')
   await opt('choose-back')
   for (let i = 0; i < 3; i++) await p.tap('#touchAct')
   await waitForEnd(7)
@@ -70,6 +77,12 @@ try {
     window.heard.slice(-4).map((a) => Math.round(a.duration * 10)),
   )
   assert.deepEqual(durations, [31, 50, 12, 36])
+  const reception = await p.evaluate(() => window.captions.slice(-4))
+  assert.doesNotMatch(reception[0], /I went up/)
+  assert.match(reception[1], /I went up/)
+  assert.doesNotMatch(reception[1], /Which floor/)
+  assert.match(reception[2], /Which floor/)
+  assert.match(reception[3], /First floor/)
   await p.keyboard.press('Escape')
   await p.tap('#touchAct')
   await p.waitForFunction(() => window.heard.length === 8)
@@ -104,7 +117,7 @@ try {
   await enter()
   await p.tap('#call')
   await opt('choose-desk')
-  await p.getByText(/She manages the place/).waitFor()
+  await p.locator('#modal').getByText(/She manages the place/).waitFor()
   assert.deepEqual(requests, [])
   assert.deepEqual(errors, [])
   console.log(

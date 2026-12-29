@@ -1580,6 +1580,21 @@ body:not(:has(#resume-audio:not([hidden]))) :is(
 ) {
   visibility: hidden;
 }
+.parting-line {
+  position: absolute;
+  top: 26%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  pointer-events: none;
+  text-align: center;
+  padding: .6em 1em;
+  background: #090706eb;
+}
+.parting-line p {
+  margin: .25em 0 0;
+}
 .spoken-status {
   position: absolute;
   width: 1px;

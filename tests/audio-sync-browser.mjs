@@ -19,7 +19,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(monitor)
   const open = (q) => page.goto(server.resolvedUrls.local[0] + '?chapter=' + q)
-  for (const chapter of [3, 4]) {
+  for (const chapter of [2, 3, 4]) {
     await open(chapter)
     await page.click('#enter')
     await page.waitForFunction(() => window.signalAt)
@@ -31,6 +31,55 @@ try {
     HTMLCanvasElement.prototype.getContext = () => null
   })
   const act = (a) => page.click('[data-action="' + a + '"]:visible')
+  // Moretti's answer must wait for its audio, even if Miller has already
+  // finished and the player is using the keyboard to select another topic.
+  let releaseAnswer
+  const joeyReady = new Promise((resolve) => {
+    releaseAnswer = resolve
+  })
+  await page.route(
+    '**/03-joey-manager.mp3',
+    async (route) => {
+      await joeyReady
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  await page.goto(server.resolvedUrls.local[0])
+  await page.click('#enter')
+  await page.click('#advisory button')
+  await page.click('#enter')
+  await page.waitForSelector('#dateline', { state: 'hidden' })
+  await page.keyboard.press('q')
+  await act('choose-desk')
+  await page.waitForFunction(() => finished.includes('02-graham-who-inside'))
+  await page.keyboard.press('2')
+  assert.match(await page.innerText('#modal'), /Who’s inside/)
+  assert.doesNotMatch(await page.innerText('#modal'), /She manages/)
+  assert(await page.isDisabled('[data-action=choose-again]'))
+  releaseAnswer()
+  await page.waitForFunction(() => output['03-joey-manager'] !== undefined)
+  assert.match(await page.innerText('#modal'), /She manages/)
+  assert(await page.isEnabled('[data-action=choose-again]'))
+  await act('choose-again')
+  await act('choose-rosie')
+  await page.click('.skip-question')
+  await page.waitForFunction(() => finished.includes('05-joey-found-crystal'))
+  assert.equal(
+    await page.evaluate(
+      () => starts.filter((id) => id === '05-joey-found-crystal').length,
+    ),
+    1,
+  )
+  await act('choose-again')
+  await act('choose-leave')
+  await page.waitForFunction(() => output['06-graham-minute'] !== undefined)
+  assert.match(await page.innerText('.parting-line'), /Give me a minute/)
+  assert.equal(await page.locator('#game').evaluate((game) => game.inert), false)
+  await page.waitForFunction(() => finished.includes('06-graham-minute'))
+  await page.waitForSelector('.parting-line', { state: 'detached' })
+  console.log('Moretti delayed reply, keyboard guard, skip and departure passed')
+
   const hammer = async () => {
     await open('3&scene=interview')
     await act('show-hammer')

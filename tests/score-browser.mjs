@@ -184,7 +184,7 @@ try {
         return track.loop && !track.finished
       }),
     )
-  await enter('?chapter=2')
+  await enter('?chapter=2', 'st-kilda-precinct.mp3')
   await expectMusic('st-kilda-precinct')
   await looping()
   await enter('?chapter=3', 'prahran-laneway.mp3')
