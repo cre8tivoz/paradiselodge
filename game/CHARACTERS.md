@@ -17,6 +17,20 @@ Leave the chapter assets in place. Mark, the constables and pool players still u
 
 Run `npm test` for decoding, face controls, cue matching and choreography. For visual review, approach reception from both sides, cross 1A’s threshold, circle Joey at CID, watch Victor clear the fence and check Ken’s hand at the bar. Test both pointer and touch selection on Rosie. The older baking scripts below only produce the fallback generation.
 
+## Profile and movement pass · 29 December 2026
+
+The four packed rigs now have fitted profiles and blended shoulder weights. Their original meshes, UV layouts, embedded photographs, expressions and skeletons remain the reference. The fitter edits positions, normals and skinning offline. It keeps the two sides of the face and body join together and checks triangle orientation after quantisation. The game still loads the same files and has no fitting step.
+
+Rebuild from the pre-fit revision at the repository root after installing the locked dependencies. The tool rejects an already fitted input. Supply an existing second directory to stage results outside the game.
+
+```sh
+scratch=$(mktemp -d)
+git archive 470580f game/public/cast | tar -x -C "$scratch"
+node game/tools/refine-cast.mjs "$scratch/game/public/cast"
+```
+
+During review follow Joey up the marble flight, stop midway, back up and move on to the door. Check the planted boot against the same tread from the side, then watch the far sleeve from behind. Compare the collar and jaw as he turns at the door. At CID check Mark’s hair against his shirt as he turns. At Mahoney’s watch for shoulder separation as the pool players swing. These supporting characters use the procedural portraits and clothing in `src/cid/` and are independent of the four-file bake.
+
 ## Previous reference and fallback assets
 
 ### Joey Moretti · approved 22 December 2026

@@ -120,11 +120,11 @@ export function chasePose(
       smooth((1 - distance) / 0.38) * smooth((distance + 0.04) / 0.26)
     const brace =
       smooth((1.28 - distance) / 0.73) * smooth((distance + 0.23) / 0.52)
-    run += (pace - run) * Math.min(dt * 11, 1)
+    run += (pace - run) * (1 - Math.exp(-dt * 14))
     const land = smooth((-p.z - 17.72) / 0.71)
     const a = (m * 2 * Math.PI) / 2.71,
       swing = run * (1 - vault) * (1 - land)
-    const turn = clamp(m / 0.94)
+    const turn = smooth(m / 0.94)
     const yaw = Math.atan2(-dir.x, -dir.z)
     actor.rotation.y = -Math.PI * (1 - turn) + turn * yaw
     actor.position.set(
@@ -158,10 +158,16 @@ export function chasePose(
       !reduced && run > 0.25 ? blink(m * 0.23) : 0,
     )
     limbs.forEach(({ arm, bind, elbow, hand, leg, knee, foot }, i) => {
-      hand.rotation.set(0, 0, 0)
+      const u = a + i * Math.PI
+      // Offset the wrist and elbow recovery from the shoulder drive.
+      // Fade to the planted hand solution before taking weight on the fence.
+      hand.rotation.set(
+        0.1 * Math.cos(u - 0.85) * swing,
+        (i ? -0.08 : 0.08) * swing,
+        0,
+      )
       elbow.rotation.set(0, 0, 0)
       leg.rotation.z = (i ? 0.31 : 0.43) * vault
-      const u = a + i * Math.PI
       const flex =
         (0.71 - 0.49 * Math.cos(u) + 0.48 * Math.sin(u)) * swing +
         vault * (i ? 2.12 : 2.31) +
@@ -186,7 +192,7 @@ export function chasePose(
         )
         .multiply(bind)
       elbow.rotation.x =
-        0.15 + (0.95 - 0.19 * Math.cos(u)) * swing + vault * 0.25
+        0.15 + (0.95 - 0.19 * Math.cos(u - 0.55)) * swing + vault * 0.25
     })
     reachArm(limbs[0], 0, rail, brace)
     return p

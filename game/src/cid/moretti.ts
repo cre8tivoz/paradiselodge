@@ -155,6 +155,30 @@ function socket(a: number, i: number, shape: typeof surface) {
   return p
 }
 
+// Ear cross-section in mm for the procedural portraits. Work from the
+// attachment out to the helix, then fold back through the concha. The lower
+// lobe is narrower and sits closer to the jaw than the upper rim.
+export function pinna(a: number, t: number) {
+  const radius = Math.sin(t * Math.PI)
+  const h = radius * Math.sin(a)
+  const d = radius * Math.cos(a)
+  const rim = bell((radius - 0.85) / 0.12)
+  const ridge = bell((radius - 0.55) / 0.14) * smooth((d + 0.53) / 0.41)
+  const bowl = bell((h + 0.11) / 0.31) * bell((d + 0.12) / 0.41)
+  const tragus = bell((h + 0.16) / 0.17) * bell((d + 0.51) / 0.14)
+  const fold =
+    smooth((t - 0.45) / 0.21) *
+    (4.8 * rim + 2.7 * ridge + 3 * tragus - 5 * bowl)
+  return {
+    out: -9 * Math.cos(t * Math.PI) + 3.3 * h + 5.1 * d + fold,
+    y: -18 + 31 * h,
+    z: 7 + (16.6 + 3.8 * h) * d + 6.8 * h,
+    gain: 0.94 + 0.13 * rim + 0.06 * ridge - 0.29 * bowl,
+    h,
+    d,
+  }
+}
+
 export function portrait(
   { grid, point }: Parts,
   eye: number,
@@ -213,6 +237,23 @@ export function portrait(
   // Scapha, raised helix and lobe. Project the profile instead of wrapping
   // the front of an ear around an oval.
   for (const side of [-1, 1]) {
+    if (earRadius !== 77) {
+      grid(32, 20, (a, i) => {
+        const ear = pinna(a, i / 19)
+        point(
+          'head',
+          [
+            side * (earRadius + ear.out) * 0.001,
+            eye + ear.y * 0.001,
+            ear.z * 0.001,
+          ],
+          [(32 + 21 * ear.d + 4 * ear.h) / 1024, (716 - 42 * ear.h) / 1024],
+          0xfff1ed,
+          ear.gain,
+        )
+      })
+      continue
+    }
     grid(32, 12, (a, i) => {
       const t = i / 11,
         r = Math.sin(t * Math.PI)

@@ -73,6 +73,12 @@ export function likeness(role: Subject) {
     p.x *= 1 - 0.12 * smooth((-h - 90) / 42) * smooth((h + 185) / 36)
     p.z *= 1 - 0.45 * smooth((-h - 154) / 50) * front
     p.y += mark ? -4 * beard * front : ken ? 2 * jaw : 0
+    if (mark) {
+      const throat = bell((h + 139) / 31)
+      p.z += front * throat * 16
+      p.x *= 1 - 0.085 * throat
+      p.z -= smooth((p.z - 32) / 44) * bell((h + 108) / 37) * 6
+    }
     if (ken) {
       // Fuller jowls and a second fold rolling under the chin. Keep the
       // throat recessed at the open collar when he leans over the bar.

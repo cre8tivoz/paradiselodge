@@ -13,7 +13,14 @@ import {
 } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { batch, type Parts } from '../cid/cast.ts'
-import { sections, surface, smooth, eyelids, blink } from '../cid/moretti.ts'
+import {
+  sections,
+  surface,
+  pinna,
+  smooth,
+  eyelids,
+  blink,
+} from '../cid/moretti.ts'
 import { groundY, type Position } from './layout.ts'
 
 const street = groundY - 2.55
@@ -73,21 +80,14 @@ function constableHead({ grid, point, oval }: Parts, senior: boolean) {
     )
   })
   for (const s of [-1, 1]) {
-    grid(16, 9, (a, i) => {
-      const t = (i * pi) / 8,
-        r = Math.sin(t),
-        d = r * Math.cos(a),
-        v = r * Math.sin(a)
+    grid(22, 15, (a, i) => {
+      const ear = pinna(a, i / 14)
       point(
         'head',
-        [
-          s * (0.076 * side - 0.013 * Math.cos(t) + 0.006 * d + 0.003 * v),
-          eye - 0.023 + 0.03 * v,
-          0.012 + 0.016 * d + 0.004 * v,
-        ],
-        uv(s * ((senior ? 187 : 170) + 9 * d), cy + 55 - 51 * v),
+        [s * (75 * side + ear.out) * 0.001, eye + ear.y * 0.001, ear.z * 0.001],
+        uv(s * ((senior ? 187 : 170) + 9 * ear.d), cy + 55 - 51 * ear.h),
         0xfff2eb,
-        0.86 + 0.1 * r,
+        ear.gain,
       )
     })
   }
