@@ -215,6 +215,10 @@ export function constable(
   // Curl just the gripping hand around the edge of the tape. Work on
   // a private copy so the detective's neutral hand is never modified.
   const body = meshes.find((m) => m.material.name.endsWith('_body'))!
+  // Both officers share this uniform atlas. The hands and cuff edges
+  // sample a single texel across whole triangles. Anisotropic filtering
+  // can turn those zero-area UVs into black flecks on moving cloth.
+  if (body.material.map) body.material.map.anisotropy = 1
   body.geometry = body.geometry.clone()
   const p = body.geometry.attributes.position
   const index = body.skeleton.bones.indexOf(wrist as Bone)
