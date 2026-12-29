@@ -71,7 +71,14 @@ try {
     ),
     1,
   )
-  console.log('Moretti delayed reply, keyboard guard and skip passed')
+  await act('choose-again')
+  await act('choose-leave')
+  await page.waitForFunction(() => output['06-graham-minute'] !== undefined)
+  assert.match(await page.innerText('.parting-line'), /Give me a minute/)
+  assert.equal(await page.locator('#game').evaluate((game) => game.inert), false)
+  await page.waitForFunction(() => finished.includes('06-graham-minute'))
+  await page.waitForSelector('.parting-line', { state: 'detached' })
+  console.log('Moretti delayed reply, keyboard guard, skip and departure passed')
 
   const hammer = async () => {
     await open('3&scene=interview')

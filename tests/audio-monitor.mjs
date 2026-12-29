@@ -79,7 +79,7 @@ export function monitor() {
     const caption = () =>
       Array.from(
         document.querySelectorAll(
-          '#modal,#lane-radio,#pub-cue,#exchange',
+          '#modal,#lane-radio,#pub-cue,#exchange,.parting-line',
         ),
       )
         .filter((n) => n.checkVisibility({ visibilityProperty: true }))
