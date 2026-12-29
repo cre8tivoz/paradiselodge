@@ -274,25 +274,32 @@ export async function walk(
       !reducedMotion &&
       ['Reception', 'Parlour', 'First floor', 'Room 1A'].includes(to)
     ) {
-      let remaining = 18
-      const settle = () => {
+      // Keep the same 18 poses over 1.44 s. A slow display can miss a
+      // pose without queuing a backlog of full-room renders after stopping.
+      const start = performance.now()
+      let shown = 0
+      const settle = (now: number) => {
         if (stopped || dead || request || document.hidden) return
-        draw(0.08, remaining > 1)
-        if (--remaining) idle = window.setTimeout(settle, 80)
+        const step = Math.min(18, Math.floor((now - start) / 80))
+        if (step > shown) {
+          draw((step - shown) * 0.08, step < 18)
+          shown = step
+        }
+        if (shown < 18) idle = requestAnimationFrame(settle)
       }
-      idle = window.setTimeout(settle, 80)
+      idle = requestAnimationFrame(settle)
     }
   }
   let idle = 0
   function invalidate() {
-    clearTimeout(idle)
+    cancelAnimationFrame(idle)
     if (!request && !stopped && !dead) {
       last = performance.now()
       request = requestAnimationFrame(advance)
     }
   }
   function release() {
-    clearTimeout(idle)
+    cancelAnimationFrame(idle)
     xAxis = yAxis = 0
     joy = -1
     drag = undefined

@@ -1,3 +1,4 @@
+import { cullCast } from '../castBounds.ts'
 import { weathered } from '../room/outbuildings.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -515,12 +516,15 @@ export async function buildStreet() {
     )
   }
   for (const [m, geos] of groups) {
-    const mesh = new T.Mesh(
-      mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g))),
-      m,
-    )
+    // Keep the indexed geometry of the houses, fence and side passage.
+    // Only convert mixed batches (such as fallen leaves) to triangle lists.
+    const parts = geos.every((g) => g.index)
+      ? geos
+      : geos.map((g) => (g.index ? g.toNonIndexed() : g))
+    const mesh = new T.Mesh(mergeGeometries(parts), m)
     mesh.castShadow = mesh.receiveShadow = !(m instanceof T.MeshBasicMaterial)
     scene.add(mesh)
   }
+  cullCast(scene)
   return { scene, ...actors }
 }

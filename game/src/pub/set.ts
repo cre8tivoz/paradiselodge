@@ -1,3 +1,4 @@
+import { cullCast } from '../castBounds.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rig } from '../room/actors.ts'
@@ -700,5 +701,6 @@ export async function buildPub() {
     })
     for (const map of maps) map.dispose()
   }
+  cullCast(scene)
   return { scene, pose, dispose }
 }
