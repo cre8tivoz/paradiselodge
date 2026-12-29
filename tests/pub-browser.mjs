@@ -202,6 +202,11 @@ try {
     await page.waitForSelector(fallback ? '.ken' : '#exchange:visible')
     const dialogue = fallback ? '.ken .dialogue' : '#exchange'
     const current = () => page.innerText(dialogue)
+    await page.waitForFunction(
+      (selector) =>
+        document.querySelector(selector).innerText.includes('I’m here about'),
+      dialogue,
+    )
     assert.match(await current(), /I’m here about Crystal Beckham’s death/)
     await page.waitForSelector(dialogue + ' [data-reply]:visible')
     assert.match(await current(), /I knew Crystal.*in here that night/)
@@ -265,6 +270,7 @@ try {
           attributeFilter: ['data-take'],
         })
       })
+    await page.waitForSelector('[data-action=do-office]:visible')
     assert.match(
       await current(),
       /blackmailing you for selling gear across the bar/,
@@ -362,6 +368,7 @@ try {
       /under arrest for the murder of Crystal Beckham/,
     )
     await shot('arrest')
+    assert(await page.isDisabled('[data-action=do-custody]'))
     await choose('do-custody')
     const view = page.locator('.custody .cell-view')
     await view.waitFor()
@@ -407,7 +414,12 @@ try {
       )
     assert.equal(await requested(), false)
     if (fallback) await page.route(clip, (route) => route.abort())
-    for (const a of ['do-joe', 'do-toast', 'do-last']) await choose(a)
+    for (const a of ['do-joe', 'do-toast']) await choose(a)
+    assert.doesNotMatch(
+      await page.innerText('[data-action=do-last]'),
+      /To Crystal/i,
+    )
+    await choose('do-last')
     if (!touch || id === 'Phone') {
       const video = page.locator('.closing video')
       await page.waitForFunction(

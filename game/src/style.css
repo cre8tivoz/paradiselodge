@@ -1547,17 +1547,47 @@ body:is(.in-motion,:has(#walk[data-moving=true])) #game:not([inert]) :is(#pause,
 /* Keep the controls anchored while the detective asks his question. */
 #modal [data-reply].waiting, #modal [data-reply].waiting + p,
 #game [data-reply].waiting, #game [data-reply].waiting + p,
-.questioning [data-reply].waiting ~ *,
-.questioning #exchange:not(:has(.waiting)) .asked {
+[data-reply].waiting ~ .option:not(.skip-question),
+[data-reply].waiting ~ .subjects {
   display: none !important;
 }
-.questioning .skip-question {
+#resume-audio {
+  position: fixed;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 12px 20px;
+  background: #241911;
+  color: var(--ochre);
+}
+body:has(#modal:not([hidden])) #resume-audio { display: none }
+.questioning #exchange .asked:not(:has(~ .waiting)) p {
+  font: italic clamp(15px, 1.4vw, 20px)/1.25 Book;
+  color: #ffe5b5;
+}
+#exchange .skip-question, #modal .skip-question {
+  pointer-events: auto;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 12px 24px;
   justify-content: center;
   color: var(--ochre);
 }
-.speaking :is(.interview,.dialogue,#exchange) > .small:not(.waiting):not(:has(~ .small))::after,
-.speaking .interview > .small:has(~ .waiting)::after,
-.speaking :is(.context,.asked):has(~ .waiting) .small::after {
+body:not(:has(#resume-audio:not([hidden]))) :is(
+  [data-preparing], [data-preparing] + p,
+  :is(.asked,.context,.pressure,#lane-radio,#pub-cue):has(> [data-preparing])
+) {
+  visibility: hidden;
+}
+.spoken-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-speaking]::after {
   content: '';
   display: inline-block;
   margin-left: .6em;

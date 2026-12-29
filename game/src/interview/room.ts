@@ -1,6 +1,7 @@
+import { stopVoices } from '../dialogue/voices.ts'
 import { replies, type Spoken } from '../dialogue/stage2.ts'
 import { lines } from '../dialogue/stage1.ts'
-import { exchange, play } from '../dialogue/play.ts'
+import { exchange, playAt } from '../dialogue/play.ts'
 import './room.css'
 import { photoPile } from './pile.ts'
 import { btn } from '../options.ts'
@@ -31,7 +32,6 @@ export async function interviewRoom(
   const stage = document.getElementById('stage')!
   const panel = document.createElement('section')
   panel.id = 'exchange'
-  panel.setAttribute('aria-live', 'polite')
   document.getElementById('game')!.append(panel)
   const portrait = document.getElementById('room') as HTMLImageElement
   const admission = '/cid/victor-admission.webp'
@@ -78,7 +78,7 @@ export async function interviewRoom(
       photoPile(panel, log.choices.filter(isPrint), (print) => {
         if (!log.ask(print)) return
         dialogue()
-        if (log.choices[0] === 'name') void play('3.17')
+        if (log.choices[0] === 'name') void playAt(panel, '3.17')
       })
       return
     }
@@ -112,16 +112,23 @@ export async function interviewRoom(
           : key === 'temple'
             ? btn(1, 'Show him the bruise on Crystal’s temple', 'show-temple')
             : btn(1, questions[key][0], 'ask-' + key)
-      const asked = last && !isPrint(last) && spoken[last].length === 2
-        ? '<div class="asked"><div class="small">Detective Miller</div><p>“' +
-          questions[last][0] + '”</p></div>'
-        : ''
-      panel.innerHTML = asked +
-        '<div class="small" data-reply>Victor Rakov</div><p>“' + line + '”</p>' + response
+      const asked =
+        last && !isPrint(last) && spoken[last].length === 2
+          ? '<div class="asked"><div class="small">Detective Miller</div><p>“' +
+            questions[last][0] +
+            '”</p></div>'
+          : ''
+      panel.innerHTML =
+        asked +
+        '<div class="small" data-reply>Victor Rakov</div><p>“' +
+        line +
+        '”</p>' +
+        response
     }
     focus()
   }
   function show(key: 'hammer' | 'temple') {
+    stopVoices()
     const clue = exhibit(key)!
     selected = key
     stage.classList.add('presenting')
@@ -145,14 +152,45 @@ export async function interviewRoom(
       btn(1, questions[key][0], 'ask-' + key)
     focus()
   }
+  let ending = false
+  async function fadeOut() {
+    if (ending) return
+    ending = true
+    panel.inert = true
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      await document
+        .getElementById('game')!
+        .animate({ opacity: [1, 0] }, { duration: 650, fill: 'forwards' })
+        .finished
+    if (log.finish()) end()
+  }
   panel.onclick = (e) => {
     const action = (e.target as Element).closest('button')?.dataset.action
     if (!action) return
+    if (action === 'skip-end') {
+      stopVoices()
+      void fadeOut()
+      return
+    }
     if (action === 'pub') {
-      if (log.finish()) {
-        end()
-        play('3.23')
-      }
+      panel.innerHTML =
+        '<div class="small">Detective Miller</div><p>“' +
+        lines['3.23'] +
+        '”</p>' +
+        btn(1, 'Skip line', 'skip-end')
+      focus()
+      void playAt(panel, '3.23').then((heard) => {
+        if (ending) return
+        if (heard) void fadeOut()
+        else {
+          panel.querySelector('button')!.outerHTML = btn(
+            1,
+            'End Chapter Three',
+            'skip-end',
+          )
+          focus()
+        }
+      })
       return
     }
     const [verb, t] = action.split('-') as [string, Topic]
@@ -163,19 +201,13 @@ export async function interviewRoom(
       void exchange(panel, spoken[t])
     }
   }
-  dialogue()
-  // Called once after the room is interactive. If Miller is still
-  // speaking, wait for his line unless the player has already moved on.
-  async function begin(entering?: Promise<void>) {
+  function begin() {
+    dialogue()
     const previous = log.notes.at(-1)
-    const first = log.choices[0]
-    if (!previous) {
-      await entering
-      if (!selected && !log.notes.length && !panel.closest('[inert]'))
-        void play('3.05')
-    } else if (!isPrint(first)) {
-      if (isPrint(previous)) void play('3.17')
-      else void play(...spoken[previous].slice(-1))
+    if (!previous) void playAt(panel, '3.05')
+    else if (!isPrint(log.choices[0])) {
+      if (isPrint(previous)) void playAt(panel, '3.17')
+      else void playAt(panel, spoken[previous].at(-1)!)
     }
   }
   function answer(key: string) {
@@ -186,6 +218,7 @@ export async function interviewRoom(
     const advance = key === 'f' || key === 'e'
     const n = advance ? 1 : Number(key)
     if (n >= 1 && n <= 5) {
+      if (panel.querySelector('.waiting')) return true
       if (panel.classList.contains('pile')) {
         const selector = advance
           ? '.print:not([inert])'

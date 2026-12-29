@@ -11,13 +11,7 @@ const limit = (v: number, n: number) => Math.max(-n, Math.min(v, n))
 export async function walk(
   chase: boolean,
   atBar: false | 'seated' | 'standing',
-  focus: (
-    moving: boolean,
-    near: boolean,
-    phase: Phase,
-    arrow: string,
-    warning: boolean,
-  ) => void,
+  focus: (moving: boolean, near: boolean, phase: Phase, arrow: string) => void,
   changed: (phase: Phase) => void,
   catchKen: () => void,
   lost: () => void,
@@ -151,7 +145,6 @@ export async function walk(
       near(),
       event.phase,
       Math.abs(d) < 0.48 ? '' : d > 0 ? '←' : '→',
-      event.help >= 0 && event.help < 3.15,
     )
   }
   function resize() {
@@ -547,6 +540,12 @@ export async function walk(
         frameBar(0)
       }
       spoken = clock
+    },
+    holdSpeech(phase: Phase, done: Promise<boolean>) {
+      event.speech = 'pending'
+      void done.then((heard) => {
+        if (event.phase === phase) event.speech = heard ? 'finished' : 'silent'
+      })
     },
     accusation() {
       if (event.phase === 'bar') {

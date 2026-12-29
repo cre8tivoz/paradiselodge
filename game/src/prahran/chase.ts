@@ -1,5 +1,5 @@
 import { lines } from '../dialogue/stage1.ts'
-import { play } from '../dialogue/play.ts'
+import { playAt } from '../dialogue/play.ts'
 import { stopVoices, unlockVoices } from '../dialogue/voices.ts'
 import { score } from '../score.ts'
 import '../cid/station.css'
@@ -93,7 +93,7 @@ function focus(where: string, moving: boolean) {
   document.body.classList.toggle('found-joey', where === 'custody')
   document.body.classList.toggle('joey-close', close)
   document.body.classList.toggle('push-in', where === 'close-up')
-  el('lane-radio').hidden = where !== 'search'
+  if (!close) el('lane-radio').hidden = !looking
   if (changed && (looking || close)) scheduleCall()
   if (looking)
     el('tips').innerHTML = !live
@@ -120,24 +120,24 @@ function fallback() {
   still(stage === 'close-up' ? 'smile' : stage)
 }
 function follow() {
-  if (log || waiting || !modal.hidden) return
+  if (log || waiting || !modal.hidden || game.inert) return
   if (stage === 'smile') return finish()
   if (stage === 'close-up') return
-  if (stage === 'custody') return acknowledge()
+  if (stage === 'custody') return // The same sight-line hold applies to F/E.
   if (live) live.follow()
   else if (stage === 'search') still('custody')
   else still(stops[stops.indexOf(stage) + 1])
 }
 // The radio cue leaves the view free. Only open the portrait after
 // Miller has actually held both men in sight, not as he sweeps past.
-let radio: Promise<void> | undefined
+let radio: Promise<boolean> | undefined
 function scheduleCall() {
   clearTimeout(radioTimer)
   if (!modal.hidden || document.hidden) return
   if (waiting) {
     radioTimer = window.setTimeout(() => {
       waiting = false
-      radio = play('3.01')
+      radio = playAt(el('lane-radio'), '3.01')
       if (live) live.search()
       else still('search')
     }, 1300)
@@ -145,8 +145,13 @@ function scheduleCall() {
     radioTimer = window.setTimeout(async () => {
       // A fast turn should not clip the end of Joey's radio call.
       const ticket = radioTimer
-      await Promise.race([radio, new Promise(resolve => setTimeout(resolve, 2800))])
-      if (ticket === radioTimer && stage === 'custody' && modal.hidden && !document.hidden)
+      await radio
+      if (
+        ticket === radioTimer &&
+        stage === 'custody' &&
+        modal.hidden &&
+        !document.hidden
+      )
         acknowledge()
     }, 850)
   }
@@ -220,6 +225,7 @@ function panel(kind: string, html: string) {
     ?.focus({ preventScroll: true })
 }
 function casefile() {
+  score.pause()
   const entry = (a: string, b: string, img = '') =>
     '<article>' + img + '<div><h3>' + a + '</h3>' + b + '</div></article>'
   panel(
@@ -288,7 +294,13 @@ function start() {
   live?.pause(false)
 }
 async function finish() {
-  const entering = play('3.04')
+  const caption = el('lane-radio').cloneNode(false) as HTMLElement
+  el('lane-radio').remove()
+  caption.innerHTML =
+    '<span class="small">Detective Miller</span>“' + lines['3.04'] + '”'
+  document.body.append(caption)
+  caption.hidden = false
+  const entering = playAt(caption, '3.04').then(() => caption.remove())
   // Keep the unlocked audio context when we cut from Joey to Interview Room 1.
   game.inert = true
   live?.pause(true)
@@ -311,7 +323,6 @@ async function finish() {
     game.style.opacity = '0'
     live?.dispose()
     live = undefined
-    el('lane-radio').remove()
     document.body.classList.remove(
       'walking',
       'cid',
@@ -338,13 +349,14 @@ function endChapter() {
   )
 }
 function acknowledge() {
+  el('lane-radio').hidden = true
   say(
     'Constable Joey Moretti',
     lines['3.02'],
     btn(1, lines['3.03'], 'praise'),
     'custody-call',
   )
-  play('3.02')
+  playAt(modal, '3.02')
 }
 const actions: Record<string, () => void> = {
   start,
@@ -370,7 +382,11 @@ const actions: Record<string, () => void> = {
         score.pauseControl(),
     ),
   praise: () => {
-    play('3.03')
+    const caption = el('lane-radio')
+    caption.innerHTML =
+      '<span class="small">Detective Miller</span>“' + lines['3.03'] + '”'
+    caption.hidden = false
+    void playAt(caption, '3.03')
     dismiss()
     if (live) live.praise()
     else still('smile')
@@ -390,6 +406,10 @@ document.addEventListener('click', (e) => {
     actions.praise()
 })
 window.addEventListener('keydown', (e) => {
+  if (e.repeat && e.key === 'Enter') {
+    e.preventDefault()
+    return
+  }
   if (e.altKey || e.ctrlKey || e.metaKey || (log && !answer)) return
   if (!el('title').hidden) {
     if (
@@ -456,6 +476,9 @@ window.addEventListener('keydown', (e) => {
 })
 
 async function load(entering?: Promise<void>) {
+  const music = entering
+    ? undefined
+    : score.prepare(log ? 'interview-tape' : 'prahran-laneway')
   if (log) {
     el('title').style.background = '#090706'
     document.body.classList.add('questioning')
@@ -467,16 +490,18 @@ async function load(entering?: Promise<void>) {
     el('loc').querySelector('h2')!.textContent = 'Interview Room 1'
     const { interviewRoom } = await import('../interview/room.ts')
     const room = await interviewRoom(log, endChapter)
+    await Promise.all([entering, music])
     answer = room.answer
     start()
-    void room.begin(entering)
+    room.begin()
+    if (!entering) score.resumePrompt()
     return
   }
   document.body.classList.add('cid', 'walking', 'prahran')
   const cue = document.createElement('div')
   cue.id = 'lane-radio'
   cue.hidden = true
-  cue.setAttribute('role', 'status')
+
   cue.innerHTML =
     '<span class="small">Moretti · Radio</span>“' + lines['3.01'] + '”'
   game.append(cue)
@@ -498,6 +523,7 @@ async function load(entering?: Promise<void>) {
   } catch (e) {
     console.warn('Street renderer unavailable', e)
   }
+  await music
   if (!live) fallback()
   el('mode').textContent = !live
     ? 'Illustrated mode'

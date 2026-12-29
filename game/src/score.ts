@@ -1,18 +1,26 @@
 import { speaking, lineChanges } from './dialogue/performance.ts'
-import { pauseSpeech, replayControl } from './dialogue/voices.ts'
+import {
+  pauseSpeech,
+  replayControl,
+  unlockVoices,
+  voiceBlocked,
+} from './dialogue/voices.ts'
 import { audioButton, voiceLevel, musicLevel, onMixChange } from './audio.ts'
 
 const cues = {
   'paradise-lodge': 0.135,
   'st-kilda-precinct': 0.12,
-  'prahran-laneway': 0.055, // Still well below the interview, with room for the radio.
+  'prahran-laneway': 0.12, // Match CID at the same music setting.
   'interview-tape': 0.105,
   'mahoneys-end': 0.18,
   prologue: 0.26,
   'last-orders': 0.26,
 }
 type Cue = keyof typeof cues
-let deferred = false
+type Status = 'idle' | 'loading' | 'ready' | 'playing' | 'failed'
+let status: Status = 'idle'
+let prepared: { cue: Cue; buffer: Promise<AudioBuffer | undefined> } | undefined
+let revealAt: Promise<unknown> | undefined
 
 let context: AudioContext | undefined
 let output: GainNode | undefined
@@ -25,7 +33,7 @@ let paused = false
 let level = 1
 
 // Prime from the player's gesture, including after navigation to Interview Room 1.
-function unlock() {
+function unlock(resume = true) {
   if (!musicLevel() || !window.AudioContext) return
   try {
     if (!context) {
@@ -34,7 +42,7 @@ function unlock() {
       output.gain.value = target()
       output.connect(context.destination)
     }
-    if (!paused && !document.hidden && context.state !== 'running')
+    if (resume && !paused && !document.hidden && context.state !== 'running')
       void context.resume().catch(() => {})
   } catch {
     // Audio is optional on every route.
@@ -56,7 +64,10 @@ for (const event of ['click', 'keydown']) {
   document.addEventListener(
     event,
     () => {
-      if (current && !paused && context?.state !== 'running') unlock()
+      if (paused || !current) return
+      if (voiceBlocked()) unlockVoices()
+      if (context?.state !== 'running') unlock()
+      if (status === 'failed' && musicLevel()) play(current, revealAt)
     },
     true,
   )
@@ -103,23 +114,66 @@ function fade(seconds: number) {
   source.stop(now + seconds)
 }
 
+// Decoding is independent of permission to play. Only the current request
+// can publish a buffer, including when decode finishes after cancellation.
+async function download(cue: Cue, request: AbortController) {
+  const file = cue === 'prologue' ? 'last-orders' : cue
+  for (let attempt = 0; attempt < 2 && !request.signal.aborted; attempt++) {
+    const timeout = AbortSignal.timeout(cue === 'paradise-lodge' ? 15000 : 6000)
+    const signal = AbortSignal.any([request.signal, timeout])
+    try {
+      const response = await fetch('/score/' + file + '.mp3', { signal })
+      if (!response.ok) throw Error('Score unavailable')
+      const bytes = await response.arrayBuffer()
+      const decoded = await Promise.race([
+        context!.decodeAudioData(bytes),
+        new Promise<never>((_, reject) =>
+          signal.addEventListener('abort', reject, { once: true }),
+        ),
+      ])
+      if (pending !== request || request.signal.aborted) return
+      status = 'ready'
+      return decoded
+    } catch {
+      // One automatic retry. A later interaction can retry a failed cue.
+    }
+  }
+  if (pending === request) status = 'failed'
+}
+function prepare(cue: Cue) {
+  if (!musicLevel() || !window.AudioContext) return
+  unlock(false)
+  if (!context) return
+  pending?.abort()
+  pending = new AbortController()
+  status = 'loading'
+  const buffer = download(cue, pending)
+  prepared = { cue, buffer }
+  // Slow networks must never prevent entry. Keep the download alive.
+  return Promise.race([
+    buffer,
+    new Promise((resolve) => setTimeout(resolve, 2800)),
+  ])
+}
+
 async function load(cue: Cue, reveal?: Promise<unknown>) {
   unlock()
   const ctx = context
   const bus = output
-  if (!ctx || !bus || !musicLevel()) return
-  const request = new AbortController()
-  pending = request
+  if (!ctx || !bus) {
+    status = 'failed'
+    return
+  }
+  if (prepared?.cue !== cue || status === 'failed') prepare(cue)
+  const request = pending!
   try {
-    const file = cue === 'prologue' ? 'last-orders' : cue
-    const response = await fetch('/score/' + file + '.mp3', {
-      signal: request.signal,
-    })
-    if (!response.ok) throw Error('Score unavailable')
-    const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
-    // Decode during a scene change, then bring up the score on the reveal.
+    const buffer = await prepared!.buffer
     if (reveal) await reveal
-    if (request.signal.aborted) return
+    if (request.signal.aborted || pending !== request) return
+    if (!buffer) {
+      if (reveal) fade(1.2)
+      return
+    }
     const source = ctx.createBufferSource()
     source.buffer = buffer
     const gain = ctx.createGain()
@@ -142,49 +196,89 @@ async function load(cue: Cue, reveal?: Promise<unknown>) {
     }
     gain.gain.setTargetAtTime(cues[cue], ctx.currentTime, 0.32)
     source.start(0, source.loopStart)
+    status = 'playing'
   } catch {
+    if (pending === request) status = 'failed'
     // A failed chapter download must not leave the sax looping in the game.
     if (reveal && !request.signal.aborted) fade(1.2)
   } finally {
-    if (pending === request) pending = undefined
+    if (pending === request) {
+      pending = undefined
+      prepared = undefined
+    }
   }
 }
 
 function play(cue: Cue, reveal?: Promise<unknown>) {
-  if (cue === current) return
-  pending?.abort()
+  if (cue === current && status !== 'failed') return
+  if (prepared?.cue !== cue) {
+    pending?.abort()
+    prepared = undefined
+  }
   if (!reveal) fade(1.6)
   current = cue
-  deferred = !musicLevel()
-  if (!deferred) void load(cue, reveal)
+  revealAt = reveal
+  if (musicLevel()) void load(cue, reveal)
+  else status = 'idle'
 }
 function stop(seconds = 0.7) {
   current = undefined
   pending?.abort()
-  deferred = false
+  prepared = undefined
+  status = 'idle'
   fade(seconds)
 }
-function pauseControl() {
+function pause() {
   paused = true
   pauseSpeech(true)
   sync()
+}
+function pauseControl() {
+  pause()
   return audioButton + replayControl()
 }
 onMixChange(() => {
   speechChanged()
   mix(0.025)
-  if (musicLevel() && current && deferred) {
-    deferred = false
-    void load(current)
+  if (!musicLevel() && prepared) {
+    pending?.abort()
+    pending = prepared = undefined
+    status = 'idle'
+  }
+  if (musicLevel() && current && (status === 'idle' || status === 'failed')) {
+    void load(current, revealAt)
   }
   sync()
 })
 
 export const score = {
+  prepare,
+  resumePrompt() {
+    const button = document.createElement('button')
+    button.id = 'resume-audio'
+    button.textContent = 'Resume audio'
+    const refresh = () => {
+      button.hidden =
+        !voiceBlocked() && (!musicLevel() || context?.state !== 'suspended')
+    }
+    button.onclick = () => {
+      unlockVoices()
+      unlock()
+      setTimeout(refresh, 100)
+    }
+    document.body.append(button)
+    context?.addEventListener('statechange', refresh)
+    document.addEventListener('voice-state', refresh)
+    document
+      .getElementById('audio-settings')
+      ?.addEventListener('input', refresh)
+    refresh()
+  },
   play,
   stop,
   unlock,
   volume,
+  pause,
   pauseControl,
   prologue() {
     play('prologue')

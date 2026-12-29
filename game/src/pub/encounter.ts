@@ -13,6 +13,7 @@ export const turnTo = (p: Player, goal: Point) => {
 // or intervene while they're moving. Never advance this clock from a paused tab.
 export class Encounter {
   phase: Phase = 'bar'
+  speech: 'silent' | 'pending' | 'finished' = 'silent'
   elapsed = 0
   fight = -1
   help = -1
@@ -29,6 +30,7 @@ export class Encounter {
     }
   }
   change(phase: Phase) {
+    this.speech = 'silent'
     this.phase = phase
     this.elapsed = 0
   }
@@ -42,6 +44,12 @@ export class Encounter {
     this.standing = true
     this.responded = true
   }
+  private lineDone(readingTime: number) {
+    return (
+      this.speech === 'finished' ||
+      (this.speech === 'silent' && this.elapsed >= readingTime)
+    )
+  }
   step(dt: number, p: Player, walking: boolean, cone: number) {
     this.elapsed += dt
     if (this.fight >= 0) this.fight += dt
@@ -50,7 +58,7 @@ export class Encounter {
     const range = distance(p, confrontation)
     switch (this.phase) {
       case 'accusation':
-        if (this.elapsed >= 6.5) this.change('noise')
+        if (this.lineDone(5)) this.change('noise')
         break
       case 'noise':
         // The argument is already in progress. Wait for a sight line before
@@ -74,7 +82,7 @@ export class Encounter {
         break
       case 'warning':
         if (
-          this.elapsed > 0.98 &&
+          this.lineDone(2.4) &&
           (Math.abs(turnTo(p, bar)) < cone ||
             distance(p, door) < 2.55 ||
             (this.elapsed > 3.3 && walking && p.z < -1.55))
