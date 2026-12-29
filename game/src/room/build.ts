@@ -1,3 +1,4 @@
+import { cullCast } from '../castBounds.ts'
 import { swatch } from './interiors.ts'
 import { sedan } from './car.ts'
 import { buildChapter, cast, lettering, type Layer } from './chapter.ts'
@@ -123,6 +124,7 @@ export async function createSet(renderer: WebGLRenderer) {
   // Keep the ground-floor fittings out of the bedroom draw list. They are
   // fully occluded by the landing slab and the stairwell walls.
   let downstairs: Layer = false
+  const centre = new Vector3()
   const batches = new Map<
     string,
     { surface: Surface; parts: BufferGeometry[]; downstairs: Layer }
@@ -145,7 +147,16 @@ export async function createSet(renderer: WebGLRenderer) {
       colors.push(...tint)
     }
     g.setAttribute('tone', new Float32BufferAttribute(colors, 3))
-    const id = key + kind + (downstairs ? '/' + downstairs : '')
+    let id = key + kind + (downstairs ? '/' + downstairs : '')
+    // The rail wraps round two sides of the building. Give its ironwork
+    // room-sized bounds so Three can reject bays outside the camera view.
+    if (kind === 15 && key === 'timber') {
+      g.computeBoundingBox()
+      g.boundingBox!.getCenter(centre)
+      id += centre.z > 5.13
+        ? '/side/' + Math.floor(centre.x / 4)
+        : '/front/' + Math.floor(centre.z / 4)
+    }
     if (!batches.has(id))
       batches.set(id, { surface: [key, kind], parts: [], downstairs })
     batches.get(id)?.parts.push(g)
@@ -837,6 +848,7 @@ export async function createSet(renderer: WebGLRenderer) {
     sheets.get('officers')!,
     sheets.get('signs')!,
   )
+  cullCast(scene)
   return {
     scene,
     speaker: actors.speaker,

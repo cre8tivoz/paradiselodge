@@ -1,3 +1,4 @@
+import { cullCast } from '../castBounds.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { intake, teaShelf, recorder } from './fittings.ts'
 import { blink, focus } from './moretti.ts'
@@ -937,6 +938,7 @@ export async function stationSet(done: Set<Task>) {
   tea.rotation.x = -pi / 2
   tea.position.set(0.105, 0.917, -1.717)
   s.add(tea)
+  cullCast(s)
   return {
     scene: s,
     update(x: number, z: number, moving: boolean) {

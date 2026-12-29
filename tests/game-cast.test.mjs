@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import test from 'node:test'
+import { Frustum, Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { cullCast } from '../game/src/castBounds.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { script } from '../game/src/dialogue/script.ts'
@@ -113,4 +115,59 @@ test('a late audio completion never cancels the next face', () => {
   assert.equal(speaking.elapsed(), 0.25)
   next()
   assert.equal(speaking, undefined)
+})
+
+test('moving actors stay inside their render bounds', async (t) => {
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => {
+    delete globalThis.matchMedia
+  })
+  const [joey, victor, ken, rosie] = await Promise.all(
+    ['moretti', 'victor', 'stewart', 'rosie'].map(load),
+  )
+  const scene = new Scene()
+  scene.add(joey.root, victor.root, ken.root, rosie.root)
+  const pair = custody(victor.root, joey.root)
+  cullCast(scene)
+  const meshes = scene.getObjectsByProperty('isSkinnedMesh', true)
+  const point = new Vector3()
+  const behind = new PerspectiveCamera(60, 1, 0.1, 100)
+  behind.position.z = -40
+  behind.updateMatrixWorld()
+  const frustum = new Frustum().setFromProjectionMatrix(
+    new Matrix4().multiplyMatrices(
+      behind.projectionMatrix,
+      behind.matrixWorldInverse,
+    ),
+  )
+  const check = () => {
+    scene.updateMatrixWorld(true)
+    scene.onBeforeRender()
+    for (const mesh of meshes) {
+      assert(mesh.frustumCulled)
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+        mesh.getVertexPosition(i, point)
+        if (!mesh.boundingSphere.containsPoint(point))
+          assert.fail(mesh.material.name + ' clipped vertex ' + i)
+      }
+      assert.equal(frustum.intersectsObject(mesh), false)
+    }
+  }
+  ken.root.rotation.y = 1.8
+  rosie.root.position.set(1, -3.46, -2.62)
+  rosie.action.look(1, 1.6, -1, 0.99)
+  check()
+  pair.land(25)
+  pair.hold(1, 1.94, 1, true)
+  check()
+
+  // Moving back into view must not leave the old bounds behind.
+  const face = meshes.find((m) => m.material.name === 'rosie_face')
+  rosie.root.position.set(0, 0, -45)
+  scene.updateMatrixWorld(true)
+  scene.onBeforeRender()
+  assert(frustum.intersectsObject(face))
+  face.morphTargetInfluences[0] = 1.1
+  scene.onBeforeRender()
+  assert.equal(face.frustumCulled, false)
 })
