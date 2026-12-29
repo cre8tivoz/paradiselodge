@@ -235,9 +235,12 @@ function head({ grid, point, oval }: Parts, role: Role, eye: number) {
     // The photographed ear belongs on the separate ear rim. Keep the jaw clean.
     const profile = smooth((side - 0.91) / 0.23)
     const middle = 0.49 - h * 0.0021
-    const tex: UV = [u, v * (1 - profile) + middle * profile]
+    const tex: UV = [
+      u - (player ? 0.054 * Math.sign(a) * smooth((side - 0.94) / 0.66) : 0),
+      v * (1 - profile) + middle * profile,
+    ]
     const rear = smooth((side - 1.02) / 0.76)
-    const lift = 18 * rear * smooth((-h - 15) / 51)
+    const lift = (player ? 25 : 18) * rear * smooth((-h - 15) / 51)
     const hair = smooth((h - 52) / 48)
     const tuck = smooth((h - 6) / 50) * smooth((side - 0.4) / 0.6)
     const underside = 5 * bell((h + 90) / 17) * smooth((side - 0.33) / 1.4)
@@ -251,8 +254,8 @@ function head({ grid, point, oval }: Parts, role: Role, eye: number) {
       'head',
       [
         x * 0.001 * scale * (1 - 0.102 * tuck + (ken ? 0.06 : 0) * under),
-        eye + (h + jaw + lift - underside) * 0.001,
-        (z + 6 * under) * 0.001 * (1 - 0.16 * tuck) - 0.014,
+        eye + (h + jaw + lift - underside + (player ? 8 * under : 0)) * 0.001,
+        (z + (player ? 2 : 6) * under) * 0.001 * (1 - 0.16 * tuck) - 0.014,
       ],
       tex,
       0xffffff,
@@ -269,7 +272,7 @@ function head({ grid, point, oval }: Parts, role: Role, eye: number) {
         [
           s * (73 * scale + ear.out) * 0.001,
           eye + ear.y * 0.001,
-          (ear.z - 14) * 0.001,
+          (ear.z - (player ? 7 : 14)) * 0.001,
         ],
         [
           (ken ? 0.209 : 0.196) - 0.026 * ear.d,
@@ -292,11 +295,11 @@ function head({ grid, point, oval }: Parts, role: Role, eye: number) {
       2 * Math.sin(5 * a) +
       1.1 * Math.cos(11 * a) +
       0.5 * Math.sin(a * 18) -
-      (ken ? 56 : 70) * smooth((-c + 0.035) / 0.65) +
+      (ken ? 56 : role === 'checks' ? 56 : 70) * smooth((-c + 0.035) / 0.65) +
       2.1 * Math.sin(a * 37)
     const ang = Math.asin((line - 12) / 118) * (1 - t) + (t * pi) / 2
     const w =
-      (player ? 98 : ken ? 90 : mark ? 91 : 89) *
+      (player ? (role === 'checks' ? 91 : 96) : ken ? 90 : mark ? 91 : 89) *
       Math.cos(ang) *
       (1 + 0.012 * Math.sin(35 * a + t * 17))
     const d =
@@ -321,7 +324,10 @@ function head({ grid, point, oval }: Parts, role: Role, eye: number) {
         Math.sin(pi * t) ** 0.6
       : 0
     const volume = player ? 1 + 0.074 * wave + 0.045 * Math.sin(pi * t) : 1
-    const z = -0.004 - d * c * 0.001 * volume
+    const z =
+      -0.004 -
+      d * c * 0.001 * volume +
+      (player ? 0.012 * smooth(-c) * Math.sin(pi * t) : 0)
     point(
       'head',
       [
@@ -329,7 +335,14 @@ function head({ grid, point, oval }: Parts, role: Role, eye: number) {
         eye +
           0.012 +
           0.011 * wave +
-          (player ? 0.131 : mark ? 0.116 : 0.111) * Math.sin(ang) +
+          (player
+            ? role === 'checks'
+              ? 0.122
+              : 0.135
+            : mark
+              ? 0.116
+              : 0.111) *
+            Math.sin(ang) +
           0.0005 * Math.sin(a * 21 + t * 5) * (1 - t) ** 4,
         z * (i ? 1 : 0.978),
       ],
@@ -350,7 +363,7 @@ function principal(parts: Parts, eye: number, role: Role) {
     parts,
     eye,
     fitHead(subject),
-    subject === 'stewart' ? 80 : subject === 'mark' ? 73 : 72,
+    subject === 'stewart' ? 80 : subject === 'mark' ? 75 : 72,
   )
   if (subject === 'mark') ponytail(parts, eye)
   if (subject === 'stewart') {
@@ -395,16 +408,19 @@ function ponytail(
   // the tail does not sweep through his shoulder when he looks around.
   grid(48, 32, (a, i) => {
     const t = i / 31
-    const tie = bell((t - 0.7) / 0.088)
+    const tie = bell((t - 0.7) / 0.1)
     const locks = Math.sin(13 * a + 4 * t) + 0.55 * Math.sin(19 * a - 3 * t)
     const radius =
-      (0.035 - 0.016 * tie) * Math.sin(pi * t) ** 0.38 * (1 + 0.055 * locks)
+      (0.034 - 0.017 * tie) * Math.sin(pi * t) ** 0.57 * (1 + 0.088 * locks)
     point(
       () => ['chest', 'head', 0.44 + 0.56 * smooth(t / 0.72)],
       [
         radius * Math.sin(a) - 0.012 * (1 - t) ** 2,
-        eye - 0.248 + 0.268 * t + 0.007 * locks * (1 - t) ** 4,
-        0.154 - 0.072 * smooth((t - 0.36) / 0.59) - radius * Math.cos(a),
+        eye - 0.271 + 0.291 * t + 0.014 * locks * (1 - t) ** 4,
+        0.157 -
+          0.079 * smooth((t - 0.21) / 0.71) -
+          radius * Math.cos(a) +
+          0.008 * Math.sin(3 * pi * t),
       ],
       [0.026 + 0.084 * (Math.sin(a) + 1), 0.3 - t * 0.196],
       0xe0d5c8,
@@ -413,7 +429,7 @@ function ponytail(
   })
   oval(
     'head',
-    [0, eye - 0.059, 0.112],
+    [0, eye - 0.067, 0.108],
     [0.023, 0.011, 0.024],
     [0.5, 0.055],
     0x574e45,
@@ -437,7 +453,7 @@ const fabric = {
   mark: 0x28282d,
   moretti: 0xabbdd6,
 }
-function upper(
+export function upper(
   { loft, box, oval, grid, point }: Parts,
   role: Role,
   eye: number,
@@ -475,18 +491,21 @@ function upper(
       const muscle =
         0.004 * tendon + 0.003 * bell(a / 0.24) * bell((h - 1.564) / 0.012)
       const blend = 1 - (1 - k) ** 2
-      const r = 0.052 + 0.011 * chin + muscle
-      const d = 0.058 + 0.005 * chin + muscle
+      const r = 0.047 + 0.013 * chin + muscle
+      const d = 0.045 + 0.016 * chin + muscle
       point(
         () => ['chest', 'head', smooth((h - 1.551) / 0.07)],
         [
           x + (r * Math.sin(a) - x) * blend,
           h,
-          z + (-d * f - 0.011 * chin - z) * blend,
+          z + (-d * f - 0.006 * chin - z) * blend,
         ],
-        [0.49 + 0.115 * Math.sin(a), 1.034 + 0.165 * (1 - k)],
+        [
+          0.49 + 0.115 * Math.sin(a),
+          1.034 + 0.145 * (1 - k) + 0.006 * Math.sin(4 * a - 5 * k),
+        ],
         0xfff7f4,
-        0.64 - 0.23 * chin + 0.105 * tendon - 0.2 * (1 - k) ** 9,
+        0.65 - 0.21 * chin + 0.105 * tendon - 0.2 * (1 - k) ** 9,
       )
     })
   }
@@ -801,7 +820,9 @@ function upper(
     grid(42, 5, (a, i) => {
       const phi = a * 0.855 + pi,
         opening = Math.abs(a) / pi
-      const r = (0.083 - 0.003 * i) * (role === 'stewart' ? 1.09 : 1)
+      const r =
+        (player ? 0.07 - 0.0015 * i : 0.083 - 0.003 * i) *
+        (role === 'stewart' ? 1.09 : 1)
       point(
         'chest',
         [
@@ -831,7 +852,7 @@ function upper(
           [
             side * (inner ? 0.07 : x),
             dy + (inner ? 1.51 : y),
-            depth * (inner ? -0.122 : z),
+            depth * (inner ? -0.116 : z) + (player ? 0.011 : 0),
           ],
           player ? [0.24 + side * x, 0.19 + i * 0.032 + 0.01 * a] : shirt,
           tint,
@@ -843,7 +864,11 @@ function upper(
         const [x, y, z] = leaf[i]
         point(
           'chest',
-          [side * x, y + dy, depth * z + (a < 0 ? 0.008 : 0)],
+          [
+            side * x,
+            y + dy,
+            depth * z + (a < 0 ? 0.008 : 0) + (player ? 0.011 : 0),
+          ],
           player ? [0.24 + side * x, 0.19 + i * 0.032 + 0.01 * a] : shirt,
           tint,
           a < 0 ? 0.31 : 0.7,
@@ -942,7 +967,7 @@ function upper(
       [1.155, 0.124],
       [1.25, 0.132],
       [1.333, 0.142],
-      [base - 0.008, mark ? 0.145 : 0.134],
+      [base - 0.008, mark ? 0.145 : player ? 0.119 : 0.134],
     ].map(([y, z]) => [y, 0.011, 0.003, -z * depth])
     loft(
       chest,
@@ -957,7 +982,7 @@ function upper(
     const buttonY = mark ? 1.39 : 1.41
     oval(
       'chest',
-      [0, buttonY, -(mark ? 0.16 : 0.143)],
+      [0, buttonY, -(mark ? 0.16 : player ? 0.135 : 0.143)],
       [0.005, 0.005, 0.003],
       metal,
       mark ? 0x79777b : 0xe3ded8,
@@ -1341,7 +1366,7 @@ function arms(
     }
   }
 }
-function trousers({ loft, box }: Parts, role: Role) {
+export function trousers({ loft, box }: Parts, role: Role) {
   const mark = role === 'mark'
   const cloth: UV = [0.254, 0.801]
   const width = mark ? 1.05 : 0.98

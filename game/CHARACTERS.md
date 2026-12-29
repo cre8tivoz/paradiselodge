@@ -31,6 +31,12 @@ node game/tools/refine-cast.mjs "$scratch/game/public/cast"
 
 During review follow Joey up the marble flight, stop midway, back up and move on to the door. Check the planted boot against the same tread from the side, then watch the far sleeve from behind. Compare the collar and jaw as he turns at the door. At CID check Mark’s hair against his shirt as he turns. At Mahoney’s watch for shoulder separation as the pool players swing. These supporting characters use the procedural portraits and clothing in `src/cid/` and are independent of the four-file bake.
 
+### Opening officers and second profile pass
+
+The two officers on Grey Street have a separate uniform rig. Each keeps the shared fabric and badge atlas. `room/duty.ts` builds their sleeves, forearms and hands around the bind skeleton, and the shirt yoke moves with the lifting shoulder. The tape follows the local grip in the wrist frame. Check both arms at rest, midway through the lift and overhead on entry and departure. Check the jaw, hair and back of the cap as Miller passes each officer. Use 12774be as the comparison for this pass.
+
+The fitter now adjusts the skull, jaw and nape separately, including the fall of Rosie’s hair. The original input for the fitter remains 470580f. The second pass also changes Mark’s tied hair and the pool players’ profiles in the procedural rigs.
+
 ## Previous reference and fallback assets
 
 ### Joey Moretti · approved 22 December 2026

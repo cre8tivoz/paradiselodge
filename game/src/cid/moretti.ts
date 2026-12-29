@@ -279,7 +279,7 @@ export function portrait(
 // The collar turns onto the neckband and rolls out to a stitched point.
 // Coordinates are in the same bind space as the sleeve seam.
 const shirt = 0xd3daf0
-export function uniform(parts: Parts) {
+export function uniform(parts: Parts, sleeves = true) {
   const { grid, point, oval } = parts
   // Visible placket below the open collar.
   grid(8, 12, (a, i) => {
@@ -324,7 +324,7 @@ export function uniform(parts: Parts) {
   })
   for (const s of [-1, 1]) {
     pocket(parts, s)
-    shortSleeve(parts, s)
+    if (sleeves) shortSleeve(parts, s)
     // Continue the undercollar into the front panel. This closes the open
     // side of the V even when viewed across his chest from below.
     const facing = [

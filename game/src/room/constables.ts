@@ -2,7 +2,6 @@ import {
   BufferGeometry,
   DoubleSide,
   Sphere,
-  type Bone,
   MeshPhongMaterial,
   SkinnedMesh,
   SRGBColorSpace,
@@ -11,6 +10,7 @@ import {
   type Scene,
   type Texture,
 } from 'three'
+import { dutyUniform } from './duty.ts'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { batch, type Parts } from '../cid/cast.ts'
 import {
@@ -38,67 +38,153 @@ function constableHead({ grid, point, oval }: Parts, senior: boolean) {
     y / 725,
   ]
   const side = senior ? 1.05 : 0.96
-  const rings = sections.filter(([h]) => h <= 70)
-  grid(56, rings.length, (a, i) => {
+  // Keep the eye line and the photographed central features. The rear jaw,
+  // chin and throat need distinct cross-sections for each officer.
+  const rings = sections.filter(([h]) => h <= 54)
+  const bell = (v: number) => Math.exp(-v * v)
+  grid(84, rings.length, (a, i) => {
     const row = rings[i],
       h = row[0],
       p = surface(a, row)
-    const under = smooth((-h - 35) / 65)
-    const front = smooth((-p.z - 24) / 60)
-    const x = p.x * side * (1 + under * (senior ? 0.055 : -0.105))
-    const y = p.y + (senior ? 0 : 6) * front * under
+    const theta = Math.abs(a),
+      s = Math.sign(a),
+      c = Math.cos(a)
+    const front = smooth(c * 1.65)
+    const jaw = smooth((-h - 44) / 72) * smooth((h + 162) / 38)
+    const neck = smooth((-h - 110) / 24),
+      base = smooth((-h - 149) / 65)
+    const under = smooth((-h - 101) / 24)
+    const rear = smooth((-c + 0.09) / 0.81)
+    const nape = bell((h + 114) / 49)
+    const sinew =
+      bell((theta - 0.46 - 1.05 * smooth((h + 190) / 115)) / 0.2) * neck
+    const throat = bell(a / 0.28) * bell((h + 145) / 13)
+    const taper = 1 - smooth((h - 16) / 51)
+    const arch = bell((h + 31) / 20) * bell((theta - 0.63) / 0.26)
+    const cheek = 1.9 * arch
+    const x =
+      (p.x *
+        side *
+        (1 - (senior ? 0.032 : 0.125) * jaw - (senior ? 0.13 : 0.22) * neck) +
+        s * cheek +
+        3 * sinew * Math.sin(a)) *
+      (1 - 0.34 * base) *
+      taper
+    const y = h + (p.y - h) * 0.99 + (senior ? -2 : 4) * jaw * front
+    const chin = bell((h + 104) / 13)
     const z =
-      p.z * (1 - 0.45 * smooth((-h - 154) / 50) * front) +
-      (senior ? 0 : 3) * front
-    const theta = Math.abs(a)
-    const ear = smooth((theta - 1.01) / 0.41)
-    const hair =
-      smooth((theta - 1.1) / 0.52) *
-      smooth((y + 72 - 69 * (1 - smooth((theta - 1.32) / 0.64))) / 14)
-    const neck = smooth((-h - 102) / 20)
-    const base = 1 - smooth((h + 221) / 76)
-    const px = mix(mix(x * 2.26, x * 1.23, ear), x * 0.87, neck)
-    const py = Math.max(267, cy - y * (senior ? 2.37 : 2.31))
-    const shadow =
+      p.z * (1 - 0.46 * base * front) * taper +
+      front *
+        ((senior ? 20 : 24) * under * (1 - base) +
+          (senior ? -2 : 4) * jaw -
+          3 * chin -
+          (senior ? 3.9 : 1.9) * throat -
+          cheek) -
+      c * 3 * sinew -
+      rear * (senior ? 16 : 21) * nape +
+      rear * 5 * bell((h + 35) / 36)
+    // The original frontal shot ends at the temples. Sample the cheek
+    // around the side and a clear patch below the jaw for the throat.
+    const wrap = smooth((theta - 0.78) / 0.61)
+    const lower = smooth((-h - 93) / 33)
+    const px = mix(
+      mix(x * 2.26, s * (109 - 21 * smooth((theta - 1.43) / 1.62)), wrap),
+      x * 0.78,
+      lower,
+    )
+    const scan = cy - h * (senior ? 2.37 : 2.31)
+    const py = mix(
+      mix(Math.max(271, scan), 411 - h * 0.37 + 9 * Math.sin(4 * a), wrap),
+      623 + base * 18 + 11 * Math.sin(4 * a + base),
+      lower,
+    )
+    const shade =
       1 -
-      0.22 * smooth((h + 6) / 34) -
-      0.32 * smooth((-h - 95) / 30) -
-      0.31 * base
+      0.28 * smooth((h + 3) / 29) -
+      0.22 * under -
+      0.19 * base -
+      0.29 * bell((h + 122) / 18) -
+      0.14 * wrap +
+      0.13 * sinew -
+      0.12 * bell((theta - 0.97) / 0.21) * nape
     point(
-      () => ['chest', 'head', smooth((h + 155) / 67)],
-      [0.001 * x * (1 - 0.34 * base), eye + 0.001 * y, 0.001 * z],
-      uv(
-        mix(px, (senior ? 171 : 163) + 6 * Math.sin(3 * a), hair),
-        mix(
-          mix(py, 636 + base * 34, neck),
-          284 + 17 * Math.cos(a * 4) + h * 0.14,
-          hair,
-        ),
-      ),
+      () => ['chest', 'head', smooth((h + 173) / 100)],
+      [x * 0.001, eye + y * 0.001, z * 0.001],
+      uv(px, py),
       0xffffff,
-      shadow * (1 - 0.45 * hair),
+      Math.max(0.26, shade),
     )
   })
-  for (const s of [-1, 1]) {
-    grid(22, 15, (a, i) => {
-      const ear = pinna(a, i / 14)
+  // Draw the swept hairline around the ears on its own surface. The
+  // low bun follows the nape and is tucked into the back of the hair.
+  for (const sign of [-1, 1]) {
+    grid(44, 15, (a, i) => {
+      const k = (a + pi) / (2 * pi),
+        t = i / 14
+      const ang = sign * (1.03 + (pi - 1.03) * k)
+      const back = smooth((k - 0.2) / 0.4)
+      const line =
+        12 -
+        (senior ? 29 : 20) * smooth(k / 0.093) +
+        10 * bell((k - 0.25) / 0.095) -
+        (senior ? 46 : 63) * back +
+        1.6 * Math.sin(33 * k)
+      const h = mix(line, 20, t)
+      const hairline = 1 - smooth(t / 0.2)
+      const wave =
+        1.25 * Math.sin(52 * k + 4 * t) + 0.87 * Math.cos(97 * k - 8 * t)
+      const width = side * (83 + wave * (1 - t) - 3 * hairline - 6 * back)
+      const depth =
+        110 + wave - 6 * hairline - 12 * back * smooth((-h - 37) / 46)
       point(
         'head',
-        [s * (75 * side + ear.out) * 0.001, eye + ear.y * 0.001, ear.z * 0.001],
-        uv(s * ((senior ? 187 : 170) + 9 * ear.d), cy + 55 - 51 * ear.h),
+        [
+          Math.sin(ang) * width * 0.001,
+          eye + h * 0.001,
+          -Math.cos(ang) * depth * 0.001,
+        ],
+        uv(
+          sign * (171 + 4 * Math.sin(9 * k + 3 * t)),
+          286 + 15 * t + 6 * Math.sin(11 * k),
+        ),
+        senior ? 0x917768 : 0x876757,
+        0.77 + 0.14 * wave - 0.29 * hairline,
+      )
+    })
+    grid(30, 20, (a, i) => {
+      const ear = pinna(a, i / 19)
+      point(
+        'head',
+        [
+          sign * ((senior ? 78 : 71) + ear.out) * 0.001,
+          eye + (ear.y - 6) * 0.001,
+          (ear.z + 3) * 0.001,
+        ],
+        uv(sign * ((senior ? 185 : 170) + 11 * ear.d), cy + 50 - 49 * ear.h),
         0xfff2eb,
         ear.gain,
       )
     })
   }
   if (!senior)
-    oval(
-      'head',
-      [0, eye - 0.052, 0.084],
-      [0.066, 0.053, 0.055],
-      uv(161, 302),
-      0x695146,
-    )
+    grid(48, 20, (a, i) => {
+      const t = i / 19,
+        arc = (t - 0.5) * pi
+      const fold =
+        1 + 0.046 * Math.cos(14 * a + 5 * t) + 0.021 * Math.sin(33 * a - 6 * t)
+      const r = fold * Math.cos(arc)
+      point(
+        'head',
+        [
+          0.055 * r * Math.sin(a),
+          eye - 0.066 + 0.044 * Math.sin(arc),
+          0.098 - 0.041 * r * Math.cos(a) + 0.012 * Math.sin(arc),
+        ],
+        uv(161 + 6 * Math.sin(7 * a + 4 * t), 287 + 21 * t),
+        0x8d7268,
+        0.94 + 3.8 * (fold - 1),
+      )
+    })
   // Shaped navy crown, checkered band and curved patent leather peak.
   // Each row is height, lateral radius, depth, portrait scan line.
   const rows = [
@@ -121,18 +207,18 @@ function constableHead({ grid, point, oval }: Parts, senior: boolean) {
     const x = w * t * side,
       front = smooth((c - 0.21) / 0.5)
     const slope = 1 - c
-    const sweep = (i < 4 ? 11 : 22) * slope
-    const px = i < 4 ? Math.asin(t) * 145 : x * 1.45
+    const sweep = (i < 4 ? 9 : 14) * slope * (1 - smooth((h - 66) / 42))
+    const px = x * 1.45
     const band = i < 4
     point(
       'head',
       [x * 0.001, eye + (h - sweep) * 0.001, -(d * c + 6) * 0.001],
       uv(
         band
-          ? Math.sin(2 * a) * 133
+          ? Math.sin(2 * a) * 125
           : mix(128 + 10 * Math.sin(4 * a), px, front),
         band
-          ? v + Math.sin(2 * a) ** 2 * 22
+          ? mix(153 + (v - 153) * 0.52, v + Math.sin(2 * a) ** 2 * 18, front)
           : mix(77, v + x * x * 0.003, front),
       ),
       0xffffff,
@@ -145,9 +231,9 @@ function constableHead({ grid, point, oval }: Parts, senior: boolean) {
     point(
       'head',
       [
-        0.083 * side * u,
-        eye + 0.027 - 0.018 * u * u - 0.014 * t,
-        -0.063 - (1 - u * u) * (0.043 + 0.064 * t),
+        0.091 * side * u,
+        eye + 0.026 - 0.014 * u * u - 0.012 * t,
+        -0.034 - (1 - u * u) * (0.072 + 0.058 * t),
       ],
       uv(u * 148, 209 + 28 * t + u * u * 6),
       0xffffff,
@@ -208,37 +294,19 @@ export function constable(
     specular: 0x191612,
     shininess: 19,
   })
+  // The separate portrait sits forward of the collar. The base of
+  // the neck stays on the chest and the cap follows the skull.
+  head.position.z = senior ? -0.035 : -0.032
+  head.position.y = senior ? 0.73 : 0.738
   const parts = batch(face)
   constableHead(parts, senior)
   parts.finish()
+  map.anisotropy = 1
   eyelids(face, eye)
-  // Curl just the gripping hand around the edge of the tape. Work on
-  // a private copy so the detective's neutral hand is never modified.
   const body = meshes.find((m) => m.material.name.endsWith('_body'))!
-  // Both officers share this uniform atlas. The hands and cuff edges
-  // sample a single texel across whole triangles. Anisotropic filtering
-  // can turn those zero-area UVs into black flecks on moving cloth.
+  dutyUniform(body, s, senior)
+  // The small skin patches use a constant swatch from the atlas.
   if (body.material.map) body.material.map.anisotropy = 1
-  body.geometry = body.geometry.clone()
-  const p = body.geometry.attributes.position
-  const index = body.skeleton.bones.indexOf(wrist as Bone)
-  const skin = body.geometry.attributes.skinIndex
-  for (let i = 0; i < p.count; i++) {
-    // Fit the shirt across the waist separately from the sleeves.
-    const local = p.getY(i),
-      lateral = p.getX(i)
-    const cloth =
-      smooth((local - 0.97) / 0.18) *
-      smooth((1.46 - local) / 0.14) *
-      smooth((0.245 - Math.abs(lateral)) / 0.048)
-    p.setX(i, lateral * (1 + cloth * (senior ? 0.073 : -0.124)))
-    p.setZ(i, p.getZ(i) * (1 + cloth * (senior ? 0.093 : -0.047)))
-    if (skin.getX(i) !== index) continue
-    const curl = smooth((0.875 - p.getY(i)) / 0.066)
-    p.setX(i, p.getX(i) - s * 0.024 * curl)
-    p.setY(i, p.getY(i) + 0.056 * curl * curl)
-  }
-  body.geometry.computeVertexNormals()
   // The bind pose does not include the raised hand. A conservative local
   // bound covers its whole arc, allowing the renderer to skip both officers
   // when Miller faces the front door on the far side of the tape.
@@ -246,9 +314,8 @@ export function constable(
   body.boundingSphere = new Sphere(new Vector3(0, 1.04, 0), 1.24)
   face.boundingSphere = new Sphere(new Vector3(0, 1.64, 0), 0.31)
   const hand = new Vector3()
-  const grip = new Vector3(s * 0.27, 0.861, -0.022)
-    .applyMatrix4(body.bindMatrix)
-    .applyMatrix4(body.skeleton.boneInverses[index])
+  const grip = new Vector3(-s * 0.025, -0.085, 0)
+  free.position.set(-s * 0.174, 0.454, 0.001)
   for (const step of [-1, 1]) {
     const name = step < 0 ? 'l' : 'r'
     joint('leg_' + name + '_0').rotation.z = step * (senior ? 0.048 : 0.022)
@@ -273,26 +340,49 @@ export function constable(
       time += dt
       const breath = animate ? Math.sin(time * 1.9 + side) : 0
       const follow = smooth((p.x - 9.8) / 3.7)
+      // The upper arm starts the reach. The scapula rolls up the ribcage
+      // and the forearm straightens after the hand clears the shoulder.
+      const swing = Math.sin(pi * lift)
+      const shrug = smooth((lift - 0.06) / 0.88)
+      const reach = lift + 0.048 * swing
+      body.morphTargetInfluences![0] = shrug
       chest.rotation.set(
-        0.013 * breath - 0.014,
-        -side * 0.064,
-        side * (0.014 + 0.052 * lift),
+        0.011 * breath - 0.022 + 0.036 * swing,
+        -side * (0.094 + 0.102 * swing),
+        side * (0.018 + 0.072 * shrug),
       )
       head.rotation.set(
-        -0.04 + 0.058 * lift + 0.011 * breath,
-        side * (0.56 - 0.46 * follow),
-        side * 0.036,
+        -0.06 + 0.103 * lift + 0.009 * breath,
+        side * (0.54 - 0.42 * follow + 0.068 * swing),
+        side * (0.019 - 0.047 * shrug),
+      )
+      arm.position.set(
+        s * (0.174 - 0.015 * shrug),
+        0.454 + 0.055 * shrug,
+        -0.012 * shrug - 0.024 * swing,
       )
       arm.rotation.set(
-        0.105,
-        0,
-        s * (0.67 + (senior ? 1.5 : 1.665) * lift),
+        0.085 + 0.21 * swing,
+        -s * (0.19 + 0.17 * lift),
+        s * (0.56 + (senior ? 1.79 : 1.98) * reach),
         'ZXY',
       )
-      elbow.rotation.set(0.044, 0, s * (0.274 + 0.24 * lift))
-      wrist.rotation.set(0.13, s * 0.26, -s * 0.39)
-      free.rotation.set(-0.09, 0, -s * 0.198)
-      forearm.rotation.set(0.23, 0, s * 0.072)
+      elbow.rotation.set(
+        0.15 + 0.29 * swing,
+        -s * 0.04,
+        s * (0.3 + 0.13 * lift + 0.055 * swing),
+      )
+      wrist.rotation.set(
+        0.06 - 0.19 * swing,
+        s * (0.36 + 0.38 * lift),
+        -s * (0.21 + 0.16 * lift + 0.18 * swing),
+      )
+      free.rotation.set(
+        -0.073 + 0.021 * breath,
+        -s * 0.11,
+        -s * (0.24 + 0.036 * swing),
+      )
+      forearm.rotation.set(0.26 + 0.041 * swing, 0, s * 0.052)
       face.morphTargetInfluences![0] = animate
         ? blink(time * 0.89 + side * 1.2)
         : 0

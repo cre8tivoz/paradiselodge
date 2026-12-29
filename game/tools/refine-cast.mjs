@@ -22,26 +22,92 @@ const fits = {
     neck: 1550,
     ear: 1650,
     inset: -2.2,
-    back: 4,
-    lift: -3,
+    back: 9,
+    lift: -6,
   },
   victor: {
     shoulder: 1441,
     neck: 1558,
     ear: 1645,
     inset: -1.1,
-    back: -5,
-    lift: -2,
+    back: -10,
+    lift: -4,
   },
   stewart: {
     shoulder: 1447,
     neck: 1510,
     ear: 1627,
     inset: 5.8,
-    back: -6,
-    lift: -1,
+    back: -10,
+    lift: 3,
   },
   rosie: { shoulder: 1305, neck: 1370 },
+}
+
+// The four scans have different head angles and Rosie faces the other way.
+// Reshape volumes in millimetres. Only move the back of the head above
+// the jaw line, keeping the eyes and inner mouth on their original tracks.
+function profileFit(id, v) {
+  const { x, y, z } = v.p,
+    r = Math.abs(x)
+  const ken = id === 'stewart',
+    joey = id === 'moretti'
+  const side = Math.sign(x)
+  if (id === 'rosie') {
+    if (y < 1250) return
+    // Lift the weight of the hair off the nape and break the straight
+    // curtain at the shoulder into strands that turn towards the back.
+    const hair = smooth((55 - z) / 65) * smooth((y - 1260) / 123)
+    const occiput = bell((y - 1533) / 100)
+    const tuck = bell((y - 1363) / 88)
+    const wave = Math.sin(0.048 * x + 0.022 * y + 0.013 * z)
+    const width = hair * smooth((r - 36) / 57)
+    v.p.x += side * width * (4 * occiput - 10 * tuck + 1.3 * wave)
+    v.p.z +=
+      hair *
+        ((24 * tuck - 10 * occiput) * smooth((-z - 38) / 74) +
+          width * (7 + 1.6 * wave) -
+          2 * wave) +
+      -10 *
+        smooth((z - 42) / 35) *
+        bell((y - 1374) / 39) *
+        smooth((1430 - y) / 41)
+    v.p.y +=
+      hair * (10 * smooth((y - 1510) / 110) + 3 * wave * tuck) +
+      3 *
+        bell((y - 1396) / 39) *
+        smooth((z - 11) / 73) *
+        smooth((1427 - y) / 26)
+    v.relax = Math.max(v.relax, hair * 0.13)
+    return
+  }
+  const fit = fits[id]
+  if (y < fit.neck - 135) return
+  // Build the transition from the nape into the occipital bone.
+  const rear = smooth((z + 11) / 56)
+  const back = bell((y - fit.ear - 45) / 79)
+  const hollow = bell((y - fit.neck - 26) / 48)
+  const crown = smooth((y - fit.ear - 43) / 71)
+  const skull = smooth((z + 96) / 77)
+  const angle = back * (ken ? 11 : joey ? 9 : 12) - hollow * (ken ? 11 : 5)
+  v.p.z += rear * angle + (ken ? 11 : joey ? 5 : 8) * crown * skull
+  v.p.y += crown * skull * (ken ? 4 : joey ? 5 : 8) * smooth((1770 - y) / 39)
+  // Draw the throat under the chin. Place the angle of the jaw above
+  // the collar and cut back around the tendon behind each ear.
+  const jawMask = smooth((z + 78) / 46)
+  const mandible =
+    jawMask * bell((y - fit.neck - 7) / 42) * smooth((fit.ear - 41 - y) / 33)
+  const throat =
+    jawMask * bell((y - fit.neck + 22) / 37) * smooth((fit.ear - 41 - y) / 33)
+  const under = smooth((-z - 24) / 49)
+  const angleJaw = smooth((31 - z) / 51)
+  const tendon = bell((z + 25 - 0.55 * (y - fit.neck)) / 13)
+  const bevel = smooth((r - 22) / 32)
+  v.p.y +=
+    mandible * ((ken ? 12 : 8) * angleJaw + under * (ken ? 8 : 4))
+  v.p.z += under * throat * (ken ? 13 : joey ? 7 : 8) * smooth((z + 129) / 33)
+  v.p.x += side * bevel * ((-5 + 3 * tendon) * mandible + 4 * back * rear)
+  v.relax = Math.max(v.relax, 0.32 * rear * back, 0.08 * mandible)
 }
 
 function sculpt(id, points) {
@@ -58,7 +124,7 @@ function sculpt(id, points) {
       const h = (y - fit.ear) / 30
       v.p.x += side * (fit.inset + 1.1 * h)
       v.p.y += fit.lift
-      v.p.z += fit.back + 2.3 * h
+      v.p.z += fit.back + 4.7 * h
       continue
     }
     const h = y - fit.neck
@@ -81,6 +147,7 @@ function sculpt(id, points) {
       profile * 0.2,
     )
     v.blend = arm
+    profileFit(id, v)
     if (rosie) {
       // Keep the spectacles out of the hair and preserve the cardigan opening.
       v.relax *= smooth((99 - z) / 53)
@@ -188,6 +255,49 @@ function guardSurface(points, triangles, unit, origin) {
     c,
     normal(a.base, b.base, c.base),
   ])
+  // Project the inverted corner onto the closest valid side of the
+  // opposite edge in integer coordinates. The cross product gives the
+  // signed area gradient. Prefer moving the tip of a sliver over its base.
+  const links = new Map()
+  for (const v of pairs) {
+    if (!links.has(v.pair)) links.set(v.pair, [v.pair])
+    links.get(v.pair).push(v)
+  }
+  for (let pass = 0; pass < 16; pass++) {
+    let count = 0
+    for (const [a, b, c, n] of faces) {
+      if (a.face || b.face || c.face) continue
+      const threshold = 0.24 * n.lengthSq()
+      const area = normal(a.final, b.final, c.final).dot(n)
+      if (area >= threshold) continue
+      const tri = [a, b, c]
+      let best = 0,
+        target,
+        axis,
+        step
+      for (let i = 0; i < 3; i++) {
+        const next = tri[(i + 1) % 3].final,
+          prev = tri[(i + 2) % 3].final
+        const dir = next.clone().sub(prev).cross(n)
+        for (const k of ['x', 'y', 'z']) {
+          const gain = Math.abs(dir[k])
+          if (gain <= best) continue
+          const delta = Math.sign(dir[k]) * Math.ceil((threshold - area) / gain)
+          if (Math.abs(tri[i].final[k] + delta) > 32767) continue
+          best = gain
+          target = tri[i]
+          axis = k
+          step = delta
+        }
+      }
+      if (best) {
+        for (const v of links.get(target.pair ?? target) ?? [target])
+          v.final[axis] += step
+        count++
+      }
+    }
+    if (!count) break
+  }
   for (let pass = 0; ; pass++) {
     const bad = new Set()
     for (const [a, b, c, n] of faces) {
@@ -207,6 +317,8 @@ function guardSurface(points, triangles, unit, origin) {
     assert(pass < 128)
     for (const v of bad) v.final.lerp(v.base, pass < 5 ? 0.42 : 1).round()
   }
+  for (const v of points)
+    assert(v.final.toArray().every((x) => Math.abs(x) <= 32767))
   for (const v of pairs) assert(v.final.distanceTo(v.pair.final) * unit < 0.15)
   for (const v of points) v.p.copy(v.final).multiplyScalar(unit).add(origin)
 }
@@ -306,7 +418,7 @@ function refine(id, source) {
   // Pin each pair to the same position and bone weights before fitting.
   const points = [...weld.values()]
   for (const v of points) {
-    if (!v.face || Math.abs(v.p.z) > 105) continue
+    if (!v.face) continue
     const p = v.p.clone().sub(origin).divideScalar(unit).round()
     let nearest
     let best = 0.13

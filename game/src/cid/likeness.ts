@@ -74,8 +74,16 @@ export function likeness(role: Subject) {
     p.z *= 1 - 0.45 * smooth((-h - 154) / 50) * front
     p.y += mark ? -4 * beard * front : ken ? 2 * jaw : 0
     if (mark) {
-      const throat = bell((h + 139) / 31)
-      p.z += front * throat * 16
+      const throat = bell((h + 139) / 34)
+      // Draw the underside of the beard up to the jaw angle. Carry
+      // the skull back into the tie while leaving the brow and lips fixed.
+      p.y += 13 * smooth((p.z + 96) / 60) * bell((h + 98) / 32)
+      p.z += front * throat * 22
+      const rear = smooth((p.z - 7) / 55)
+      p.z += rear * (11 * bell((h - 25) / 59) - 8 * bell((h + 91) / 39))
+      p.y += rear * 8 * smooth((h - 35) / 74)
+      p.x *= 1 - 0.07 * bell((h + 113) / 33)
+
       p.x *= 1 - 0.085 * throat
       p.z -= smooth((p.z - 32) / 44) * bell((h + 108) / 37) * 6
     }
