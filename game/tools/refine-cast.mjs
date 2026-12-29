@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
+import { dress } from './cloth.mjs'
 import { Vector3 } from 'three'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 
@@ -103,11 +104,106 @@ function profileFit(id, v) {
   const angleJaw = smooth((31 - z) / 51)
   const tendon = bell((z + 25 - 0.55 * (y - fit.neck)) / 13)
   const bevel = smooth((r - 22) / 32)
-  v.p.y +=
-    mandible * ((ken ? 12 : 8) * angleJaw + under * (ken ? 8 : 4))
+  v.p.y += mandible * ((ken ? 12 : 8) * angleJaw + under * (ken ? 8 : 4))
   v.p.z += under * throat * (ken ? 13 : joey ? 7 : 8) * smooth((z + 129) / 33)
   v.p.x += side * bevel * ((-5 + 3 * tendon) * mandible + 4 * back * rear)
   v.relax = Math.max(v.relax, 0.32 * rear * back, 0.08 * mandible)
+}
+
+// Rest landmarks in the coordinates of each scan. Rosie looks along +Z.
+// The moving inner lip and eyelid skins have their own primitive, so reserve
+// the entire aperture on both sides of those edges, including in profile.
+const landmarks = {
+  // eye, lip, cheek projection, jaw breadth, back of skull, shoulder drop
+  moretti: [1664, 1592, 4.8, 3.4, -34, 9],
+  stewart: [1655, 1588, 5.6, 4.4, -12, 11],
+  victor: [1657, 1592, 4.1, -2, -9, 7],
+  rosie: [1527, 1450, 5.2, 2.6, 20, 6],
+}
+
+function contour(id, v) {
+  const { x, y, z } = v.rest
+  const { shoulder, neck } = fits[id]
+  if (y < shoulder - 142) return
+  const [eye, lip, fullness, jaw, centre, slope] = landmarks[id]
+  const sign = Math.sign(x),
+    r = Math.abs(x)
+  const rosie = id === 'rosie',
+    joey = id === 'moretti',
+    ken = id === 'stewart'
+  const forward = rosie ? 1 : -1
+  const depth = forward * z,
+    h = y - eye
+  // The inner surfaces are stationary in the rest pose. Keep a margin
+  // around their measured extents and feather back into the cheek.
+  const orbital =
+    smooth((Math.abs(h) - 10) / 17) + smooth((r - (rosie ? 64 : 52)) / 12)
+  const oral = smooth((Math.abs(y - lip) - 9) / 14) + smooth((r - 44) / 10)
+  const free = Math.min(1, orbital, oral)
+  const mask = 1 - (1 - free) * smooth((depth - 48) / 26)
+  if (!mask) return
+  const start = v.p.clone()
+  const front = smooth((depth - 33) / 41)
+  // Separate the malar arch, hollow beneath it, and masseter. The shape
+  // of the chin and brow varies with the actor, without moving the gaze.
+  const mound = bell((r - 46) / 21) * bell((h + 32) / 18)
+  const hollow = bell((r - 54) / 17) * bell((h + 56) / 18)
+  const muscle = bell((r - 49) / 18) * bell((h + 78) / 22)
+  const chin = bell(r / 26) * bell((h + 99) / 14)
+  const brow = bell((r - 30) / 26) * bell((h - 28) / 16)
+  v.p.z +=
+    forward *
+    front *
+    (fullness * mound -
+      (ken || rosie ? 1.4 : 4.6) * hollow +
+      jaw * muscle +
+      (joey ? 4 : ken ? 2 : 3) * chin +
+      (rosie ? 1.3 : 2.7) * brow)
+  v.p.x += sign * front * (2.9 * mound + jaw * muscle - 1.8 * hollow)
+  v.p.y -= front * chin * (joey ? 2.4 : 1.6)
+
+  // Round the parietal ridge above the temples, then taper behind the ear.
+  // Stay below the original crown bound and clear of Rosie's glasses.
+  const axis = depth - centre
+  const flank = smooth((r - 42) / 27) * smooth((86 - axis) / 37)
+  const vault = bell((h - 64) / 46)
+  const temple = bell((h - 16) / 25) * bell((axis - 34) / 33)
+  const mastoid = bell((h + 49) / 38) * bell((axis + 39) / 49)
+  v.p.x +=
+    sign * flank * ((rosie ? 3 : 5.5) * vault - 3.7 * temple - 4.1 * mastoid)
+  const rear = smooth((-axis - 22) / 57)
+  v.p.z -= forward * rear * ((ken ? 5 : 7) * vault - 5 * bell((h + 58) / 35))
+  v.p.y -= rear * 4.2 * bell((h - 93) / 32)
+
+  // Ease the tendons into the clavicles and round out the upper deltoid.
+  const band = bell((y - neck + 6) / (rosie ? 32 : 40)) * smooth((94 - r) / 33)
+  const cord = bell((r - 36 - 0.34 * (y - neck)) / 10)
+  const base = smooth((neck + 43 - y) / 47)
+  const trap = bell((r - 107) / 43) * bell((y - shoulder - 39) / 44)
+  const cap =
+    smooth((r - 123) / 87) *
+    bell((y - shoulder + 1) / 57) *
+    (joey ? smooth((202 - r) / 40) : 1)
+  const side = smooth((r - 28) / 22)
+  v.p.x +=
+    sign *
+    (band * side * ((ken ? -2 : -4.7) + 2.6 * cord) +
+      4.2 * cap * smooth((r - 202) / 35))
+  v.p.z +=
+    forward *
+    band *
+    smooth((depth + 2) / 42) *
+    (2.9 * cord - 2.5 * bell(r / 13)) *
+    base
+  v.p.y += (rosie ? 4 : joey ? 2 : 6) * trap - slope * cap
+  v.p.lerp(start, 1 - mask)
+  v.relax = Math.max(
+    v.relax,
+    0.41 * cap,
+    0.28 * trap,
+    0.2 * flank * vault,
+    0.14 * front * mask * (mound + hollow + muscle + chin + brow),
+  )
 }
 
 function sculpt(id, points) {
@@ -122,9 +218,9 @@ function sculpt(id, points) {
       // Seat the root under the temple. Tuck the helix back, leaving
       // the lower lobe close to the jaw. Preserve the internal folds.
       const h = (y - fit.ear) / 30
-      v.p.x += side * (fit.inset + 1.1 * h)
+      v.p.x += side * (fit.inset - 1.4 + 1.4 * h)
       v.p.y += fit.lift
-      v.p.z += fit.back + 4.7 * h
+      v.p.z += fit.back + 6.1 * h
       continue
     }
     const h = y - fit.neck
@@ -148,6 +244,7 @@ function sculpt(id, points) {
     )
     v.blend = arm
     profileFit(id, v)
+    contour(id, v)
     if (rosie) {
       // Keep the spectacles out of the hair and preserve the cardigan opening.
       v.relax *= smooth((99 - z) / 53)
@@ -324,7 +421,7 @@ function guardSurface(points, triangles, unit, origin) {
 }
 
 // Repack only changed Meshopt streams. Preserve the original index order,
-// embedded WebP, morph deltas, skeleton and animation data byte for byte.
+// morph deltas, skeleton and animation data byte for byte.
 function refine(id, source) {
   const bytes = gunzipSync(source)
   const end = 20 + bytes.readUInt32LE(12)
@@ -352,6 +449,7 @@ function refine(id, source) {
       ? data
       : data.slice(a.byteOffset, a.byteOffset + a.count * ext.byteStride)
   }
+  let shirt
   const skin = doc.skins[0]
   const root = doc.nodes[skin.joints[0]]
   const bind = new Float32Array(decode(skin.inverseBindMatrices).buffer)
@@ -403,6 +501,8 @@ function refine(id, source) {
       v.copies.push({ k, xyz, normal, weights, joints, accessor })
       vertices.push(v)
     }
+    if (!ear && !primitive.targets && (id === 'moretti' || id === 'stewart'))
+      shirt = [vertices, new Uint16Array(decode(a.TEXCOORD_0).buffer), ix]
     for (let k = 0; k < ix.length; k += 3) {
       const a = vertices[ix[k]],
         b = vertices[ix[k + 1]],
@@ -451,6 +551,13 @@ function refine(id, source) {
     const face = b.p.clone().sub(a.p).cross(c.p.clone().sub(a.p)).normalize()
     for (const v of [a, b, c]) v.smooth.add(face)
   }
+  // The two surfaces on either side of the mouth patch need the same
+  // lighting normal even though they have separate UV layouts.
+  for (const v of points)
+    if (v.pair) {
+      v.pair.smooth.add(v.smooth)
+      v.smooth = v.pair.smooth
+    }
   for (const v of points) {
     const pos = v.final.toArray()
     const n = v.smooth.normalize()
@@ -469,11 +576,11 @@ function refine(id, source) {
           left -= weight
         }
       }
-      if (v.relax && n.dot(v.n) > 0.15) {
+      if ((v.relax || v.pair) && n.dot(v.n) > 0.15) {
         const dir = new Vector3()
           .fromArray(normal, k)
           .normalize()
-          .lerp(n, Math.min(0.92, v.relax * 1.6))
+          .lerp(n, v.pair ? 0.8 : Math.min(0.92, v.relax * 1.6))
           .normalize()
         dir.multiplyScalar(127).round().toArray(normal, k)
       }
@@ -488,7 +595,7 @@ function refine(id, source) {
   let offset = 0
   for (const view of doc.bufferViews) {
     const stream = view.extensions?.EXT_meshopt_compression ?? view
-    const data = changed.has(stream)
+    let data = changed.has(stream)
       ? MeshoptEncoder.encodeGltfBuffer(
           changed.get(stream),
           stream.count,
@@ -496,6 +603,8 @@ function refine(id, source) {
           stream.mode,
         )
       : bin.subarray(stream.byteOffset, stream.byteOffset + stream.byteLength)
+    if (shirt && view === doc.bufferViews[doc.images[0].bufferView])
+      data = dress(id, data, ...shirt)
     stream.byteOffset = offset
     stream.byteLength = data.length
     const pad = Buffer.alloc(-data.length & 3)

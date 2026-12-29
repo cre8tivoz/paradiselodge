@@ -61,51 +61,63 @@ function constableHead({ grid, point, oval }: Parts, senior: boolean) {
     const throat = bell(a / 0.28) * bell((h + 145) / 13)
     const taper = 1 - smooth((h - 16) / 51)
     const arch = bell((h + 31) / 20) * bell((theta - 0.63) / 0.26)
-    const cheek = 1.9 * arch
+    const hollow = bell((h + 57) / 18) * bell((theta - 0.9) / 0.33)
+    const cheek = (senior ? 4.2 : 5.5) * arch - (senior ? 3.7 : 2.5) * hollow
+    const brow = bell((h - 16) / 9) * bell((theta - 0.43) / 0.26)
+    const mandible = bell((h + 89) / 19) * bell((theta - 0.95) / 0.44)
     const x =
       (p.x *
         side *
-        (1 - (senior ? 0.032 : 0.125) * jaw - (senior ? 0.13 : 0.22) * neck) +
-        s * cheek +
-        3 * sinew * Math.sin(a)) *
+        (1 - (senior ? 0.052 : 0.16) * jaw - (senior ? 0.165 : 0.245) * neck) +
+        s * (cheek + (senior ? 4.3 : 1.4) * mandible) +
+        4 * sinew * Math.sin(a)) *
       (1 - 0.34 * base) *
       taper
-    const y = h + (p.y - h) * 0.99 + (senior ? -2 : 4) * jaw * front
+    const y =
+      h + (p.y - h) * 0.99 + (senior ? -2 : 4) * jaw * front - 9 * base * front
     const chin = bell((h + 104) / 13)
     const z =
-      p.z * (1 - 0.46 * base * front) * taper +
+      p.z * (1 - 0.16 * base * front) * taper +
       front *
-        ((senior ? 20 : 24) * under * (1 - base) +
+        ((senior ? 21 : 26) * under * (1 - base) +
           (senior ? -2 : 4) * jaw -
-          3 * chin -
+          (senior ? 4 : 2) * chin -
+          (senior ? 3.3 : 1.5) * brow -
           (senior ? 3.9 : 1.9) * throat -
           cheek) -
-      c * 3 * sinew -
-      rear * (senior ? 16 : 21) * nape +
-      rear * 5 * bell((h + 35) / 36)
+      c * 4 * sinew -
+      rear * (senior ? 21 : 25) * nape +
+      rear * 8 * bell((h + 35) / 36)
     // The original frontal shot ends at the temples. Sample the cheek
     // around the side and a clear patch below the jaw for the throat.
-    const wrap = smooth((theta - 0.78) / 0.61)
-    const lower = smooth((-h - 93) / 33)
+    // Turn the UVs back across clear cheek and neck regions. A constant
+    // scan line at the temple drags stubble all the way round the skull.
+    const wrap = smooth((theta - 0.78) / 0.54)
+    const lower = smooth((-h - 103) / 27)
+    const sweep = smooth((theta - 1.02) / 1.35)
+    const contour = smooth((-h - 42) / 61)
+    const lateral =
+      (senior ? 133 : 123) - 44 * sweep - (senior ? 13 : 34) * contour
     const px = mix(
-      mix(x * 2.26, s * (109 - 21 * smooth((theta - 1.43) / 1.62)), wrap),
-      x * 0.78,
+      mix(x * 2.26, s * lateral, wrap),
+      (senior ? 104 : 80) * Math.sin(a) * (1 - smooth((theta - 2.4) / 0.74)),
       lower,
     )
     const scan = cy - h * (senior ? 2.37 : 2.31)
     const py = mix(
-      mix(Math.max(271, scan), 411 - h * 0.37 + 9 * Math.sin(4 * a), wrap),
-      623 + base * 18 + 11 * Math.sin(4 * a + base),
+      mix(Math.max(271, scan), 371 - h * 1.32 + 34 * sweep, wrap),
+      604 + 75 * smooth((-h - 123) / 89) + 8 * Math.sin(3 * a),
       lower,
     )
     const shade =
       1 -
       0.28 * smooth((h + 3) / 29) -
-      0.22 * under -
+      0.19 * under -
       0.19 * base -
-      0.29 * bell((h + 122) / 18) -
-      0.14 * wrap +
-      0.13 * sinew -
+      0.28 * bell((h + 117) / 18) -
+      0.1 * wrap +
+      0.08 * hollow +
+      0.14 * sinew -
       0.12 * bell((theta - 0.97) / 0.21) * nape
     point(
       () => ['chest', 'head', smooth((h + 173) / 100)],
@@ -129,13 +141,19 @@ function constableHead({ grid, point, oval }: Parts, senior: boolean) {
         10 * bell((k - 0.25) / 0.095) -
         (senior ? 46 : 63) * back +
         1.6 * Math.sin(33 * k)
-      const h = mix(line, 20, t)
+      const h = mix(line, 24, t)
       const hairline = 1 - smooth(t / 0.2)
       const wave =
         1.25 * Math.sin(52 * k + 4 * t) + 0.87 * Math.cos(97 * k - 8 * t)
-      const width = side * (83 + wave * (1 - t) - 3 * hairline - 6 * back)
+      const earCut = bell((ang * sign - 1.63) / 0.24) * smooth((23 - h) / 18)
+      const width =
+        side * (82 + wave * (1 - t) - 4 * hairline - 6 * back - 5 * earCut)
       const depth =
-        110 + wave - 6 * hairline - 12 * back * smooth((-h - 37) / 46)
+        104 +
+        wave -
+        7 * hairline -
+        15 * back * smooth((-h - 32) / 40) +
+        4 * bell((h + 11) / 25)
       point(
         'head',
         [
@@ -156,13 +174,16 @@ function constableHead({ grid, point, oval }: Parts, senior: boolean) {
       point(
         'head',
         [
-          sign * ((senior ? 78 : 71) + ear.out) * 0.001,
-          eye + (ear.y - 6) * 0.001,
-          (ear.z + 3) * 0.001,
+          sign * ((senior ? 79 : 73) + ear.out) * 0.001,
+          eye + (ear.y - 5) * 0.001,
+          (ear.z - 1) * 0.001,
         ],
-        uv(sign * ((senior ? 185 : 170) + 11 * ear.d), cy + 50 - 49 * ear.h),
+        uv(sign * ((senior ? 181 : 157) + 11 * ear.d), cy + 57 - 51 * ear.h),
         0xfff2eb,
-        ear.gain,
+        ear.gain *
+          (1 +
+            0.12 * Math.sin(5 * ear.h) -
+            0.29 * bell(ear.d / 0.35) * bell(ear.h / 0.42)),
       )
     })
   }
@@ -188,7 +209,7 @@ function constableHead({ grid, point, oval }: Parts, senior: boolean) {
   // Shaped navy crown, checkered band and curved patent leather peak.
   // Each row is height, lateral radius, depth, portrait scan line.
   const rows = [
-    [19, 85, 111, 212],
+    [14, 84, 111, 212],
     [25, 87, 112, 184],
     [32, 88, 112, 163],
     [56, 91, 114, 107],

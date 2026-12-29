@@ -179,11 +179,24 @@ export function pinna(a: number, t: number) {
   }
 }
 
+// Mark's portrait and his open shirt use different photographic charts.
+// Use the same edge in bind space and let both sides follow the chest.
+export function markOpening(a: number): [number, number, number] {
+  const c = Math.cos(a),
+    f = Math.max(0, c)
+  return [
+    0.063 * Math.sin(a),
+    1.57 - 0.045 * f ** 3,
+    -0.068 * c - 0.035 * f ** 3,
+  ]
+}
+
 export function portrait(
   { grid, point }: Parts,
   eye: number,
   shape = surface,
   earRadius = 77,
+  mark = false,
 ) {
   grid(
     columns,
@@ -193,6 +206,7 @@ export function portrait(
       const h = sections[i][0]
       const blend = smooth((h + 155) / 67)
       const base = 1 - smooth((h + 221) / 76)
+      const behind = mark ? smooth((Math.abs(a) - 1.55) / 1.16) : 0
       const shade =
         1 -
         0.3 * bell((h + 121) / 16) -
@@ -200,19 +214,46 @@ export function portrait(
         0.58 * smooth((-h - 122) / 42) * smooth((Math.abs(a) - 0.17) / 0.53) -
         0.1 * hair +
         0.05 * tendon
+      const p: [number, number, number] = [
+        x * (1 - 0.34 * base) * 0.001,
+        eye + y * 0.001,
+        (z + base * 2) * 0.001,
+      ]
+      if (mark && h < -125) {
+        const rim = markOpening(a)
+        const jaw = shape(a, sections[7])
+        const t = (h + 236) / 111
+        const cord = bell((Math.abs(a) - 0.4 - 0.94 * t) / 0.21)
+        const relief = (0.006 * cord - 0.008) * Math.sin(t * Math.PI)
+        p[0] = rim[0] + (jaw.x * 0.001 - rim[0]) * t + relief * Math.sin(a)
+        p[1] = rim[1] + (eye + jaw.y * 0.001 - rim[1]) * t
+        p[2] = rim[2] + (jaw.z * 0.001 - rim[2]) * t - relief * Math.cos(a)
+      }
       point(
         () => ['chest', 'head', blend],
-        [
-          x * (1 - 0.34 * base) * 0.001,
-          eye + y * 0.001,
-          (z + base * 2) * 0.001,
-        ],
+        p,
         [
           0.5 + a / (Math.PI * 2),
-          (4 + (125 - (Math.abs(h) <= 8 ? y : h)) * 1.8) / 1024,
+          (4 +
+            (125 - (Math.abs(h) <= 8 ? y : h)) * 1.8 -
+            behind * 44 * bell((h + 76) / 35)) /
+            1024,
         ],
-        0xffffff,
-        Math.max(0.08, shade),
+        mark && i === 0 ? 0xffeade : 0xffffff,
+        mark
+          ? Math.max(
+              0.15,
+              shade * (1 - base) +
+                base *
+                  (0.74 +
+                    0.05 * tendon +
+                    0.3 *
+                      smooth((-h - 148) / 74) *
+                      smooth((1.12 - Math.abs(a)) / 0.48) -
+                    0.24 * smooth((Math.abs(a) - 0.47) / 0.82)) -
+                0.21 * behind * bell((h + 77) / 29),
+            )
+          : Math.max(0.08, shade),
       )
     },
     (j, i) => {
@@ -305,21 +346,29 @@ export function uniform(parts: Parts, sleeves = true) {
     [0.45, 0.18],
     0xded3c0,
   )
-  grid(48, 6, (a, i) => {
-    const t = i / 5,
+  // Roll the neckband inward to meet the neck. Its top edge and the
+  // return share the same curve as the collar leaves.
+  grid(48, sleeves ? 6 : 10, (a, i) => {
+    const t = Math.min(5, i) / 5,
+      fold = Math.max(0, i - 5) / 4,
       p = a * 0.58 + Math.PI,
-      r = 0.083 - 0.011 * t,
+      r = 0.083 - 0.011 * t - fold * 0.024,
       end = (Math.abs(a) / Math.PI) ** 7
     point(
       'chest',
       [
         r * Math.sin(p),
-        1.493 + 0.065 * t - 0.036 * end,
-        -(r + 0.007) * Math.cos(p) - 0.016 * end,
+        1.493 +
+          0.065 * t -
+          0.036 * end -
+          0.023 * fold ** 2 +
+          0.0015 * Math.sin(fold * Math.PI),
+        -(r + 0.007 + (sleeves ? 0 : 0.018 * (1 - fold))) * Math.cos(p) -
+          0.016 * end,
       ],
       [752 / 944, 875 / 512],
       shirt,
-      0.39 + 0.29 * t,
+      0.39 + 0.29 * t - 0.34 * fold,
     )
   })
   for (const s of [-1, 1]) {
@@ -356,7 +405,7 @@ export function uniform(parts: Parts, sleeves = true) {
         [s * (x + Math.min(0.038, w - x) * t), y - wrap * 0.022, -depth],
         [(741 + 24 * t) / 944, (831 + i * 4) / 512],
         shirt,
-        (0.9 - 0.52 * smooth((y - 1.396) / 0.052)) * (1 - 0.32 * wrap),
+        (0.9 - (sleeves ? 0.52 : 0.36) * smooth((y - 1.396) / 0.052)) * (1 - 0.32 * wrap),
       )
     })
     // Each row spans the throat seam to the outside of the fold.

@@ -21,7 +21,7 @@ Run `npm test` for decoding, face controls, cue matching and choreography. For v
 
 The four packed rigs now have fitted profiles and blended shoulder weights. Their original meshes, UV layouts, embedded photographs, expressions and skeletons remain the reference. The fitter edits positions, normals and skinning offline. It keeps the two sides of the face and body join together and checks triangle orientation after quantisation. The game still loads the same files and has no fitting step.
 
-Rebuild from the pre-fit revision at the repository root after installing the locked dependencies. The tool rejects an already fitted input. Supply an existing second directory to stage results outside the game.
+Rebuild from the pre-fit revision at the repository root after installing the locked dependencies. The offline shirt bake also needs FFmpeg with libwebp support. The reviewed packs were built with Node 24 and FFmpeg 7.1.5. The tool rejects an already fitted input. Supply an existing second directory to stage results outside the game.
 
 ```sh
 scratch=$(mktemp -d)
@@ -36,6 +36,12 @@ During review follow Joey up the marble flight, stop midway, back up and move on
 The two officers on Grey Street have a separate uniform rig. Each keeps the shared fabric and badge atlas. `room/duty.ts` builds their sleeves, forearms and hands around the bind skeleton, and the shirt yoke moves with the lifting shoulder. The tape follows the local grip in the wrist frame. Check both arms at rest, midway through the lift and overhead on entry and departure. Check the jaw, hair and back of the cap as Miller passes each officer. Use 12774be as the comparison for this pass.
 
 The fitter now adjusts the skull, jaw and nape separately, including the fall of Rosie’s hair. The original input for the fitter remains 470580f. The second pass also changes Mark’s tied hair and the pool players’ profiles in the procedural rigs.
+
+### Face, neck and fabric pass
+
+Compare against 2a212d5. The four packed actors have individual cheek, chin, brow, temple, nape and shoulder contours. The fitter reserves a margin around each actor’s measured lip and eyelid openings. The topology, bone hierarchy, UVs, facial targets and cue tracks are unchanged. The shirt pass in `tools/cloth.mjs` projects the open collar, hem and shoulder adjustments from the fitted body onto the existing texture layout. It re-encodes the shared WebP for Joey and Ken. The game does no texture baking for these four actors.
+
+In CID, Mark’s neck and shirt meet along the same edge in the chest frame. Check his turned collar and the single ponytail as he turns. At Mahoney’s the two players now use their own portrait texture down to the shirt opening. Check the singlet armhole and the checked shirt’s turned leaves during the fight. On Grey Street check the sides of both faces, the ears under the caps, the collar returns and the raised sleeves. The two officers keep their own uniform fit. Joey’s fallback keeps the previous triangle count.
 
 ## Previous reference and fallback assets
 

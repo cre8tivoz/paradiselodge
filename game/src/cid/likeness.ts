@@ -84,7 +84,18 @@ export function likeness(role: Subject) {
       p.y += rear * 8 * smooth((h - 35) / 74)
       p.x *= 1 - 0.07 * bell((h + 113) / 33)
 
-      p.x *= 1 - 0.085 * throat
+      const ridge = bell((r - 44) / 19) * bell((h + 29) / 15)
+      const plane = bell((r - 50) / 16) * bell((h + 51) / 19)
+      p.x += Math.sign(p.x) * front * (3.6 * ridge - 2.3 * plane + 3.7 * jaw)
+      p.z -=
+        front *
+        (3.7 * ridge -
+          3.2 * plane +
+          2.4 * bell((h - 17) / 9) * bell((r - 28) / 16))
+      p.y += rear * 4 * bell((h - 61) / 42)
+      p.x *= 1 - 0.138 * throat + 0.051 * bell((h - 60) / 40)
+      p.z -= front * 8 * bell((h + 165) / 33)
+      p.z -= rear * 9 * bell((h + 100) / 37)
       p.z -= smooth((p.z - 32) / 44) * bell((h + 108) / 37) * 6
     }
     if (ken) {
