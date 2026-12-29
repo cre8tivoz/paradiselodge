@@ -98,15 +98,18 @@ export const script = {
   '68-joey-lane-gate': 'We haven’t checked the lane gate, sir.',
 } as const
 
-const clips = new Map<string, string>(
-  Object.entries(script).map(([name, line]) => [
-    line,
-    '/voices/one/' + name + '.mp3',
-  ]),
+type Take = keyof typeof script
+const takes = new Map<string, Take>(
+  (Object.keys(script) as Take[]).map((id) => [script[id], id]),
 )
 
+export function voiceId(line: string) {
+  return takes.get(line)
+}
+
 export function voiceClip(line: string) {
-  return clips.get(line)
+  const id = voiceId(line)
+  return id && '/voices/one/' + id + '.mp3'
 }
 
 // Handwriting stays on screen. Only Miller’s reaction is voiced.

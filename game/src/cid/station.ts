@@ -586,6 +586,10 @@ window.addEventListener('keydown', (e) => {
       return
     }
     if (e.target instanceof HTMLInputElement && e.key !== 'Tab') return
+    if (e.repeat && (e.key === 'Enter' || /^\d$/.test(e.key))) {
+      e.preventDefault()
+      return
+    }
     if (/^\d$/.test(e.key)) {
       const opts = modal.querySelectorAll<HTMLButtonElement>('.option')
       opts[+e.key - 1]?.click()
@@ -623,6 +627,7 @@ window.addEventListener('keydown', (e) => {
   }
 })
 async function load() {
+  const music = score.prepare('st-kilda-precinct')
   document.body.classList.add('cid', 'walking')
   el('loc').querySelector('.small')!.textContent = 'Chapter Two  /  Chapel St'
   el('tips').innerHTML =
@@ -662,6 +667,7 @@ async function load() {
   if (interviewPreview)
     el('mode').textContent = 'Interview preview · Progress won’t be saved'
   el('mode').hidden = !el('mode').textContent
+  await music
   el('loading').hidden = true
   el('enter').hidden = false
 }

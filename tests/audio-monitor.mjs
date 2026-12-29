@@ -69,7 +69,7 @@ export function monitor() {
   AudioBufferSourceNode.prototype.start = function (...args) {
     const id = ids.get(this.buffer)
     if (!id) return start.apply(this, args)
-    const voice = /^[34E]\./.test(id)
+    const voice = /^(?:[234E]\.|[0-9]{2}-)/.test(id)
     const ctx = this.context
     const gain = links.get(this)
     const bus = links.get(gain)
@@ -79,7 +79,7 @@ export function monitor() {
     const caption = () =>
       Array.from(
         document.querySelectorAll(
-          '#lane-radio,#pub-cue,#exchange,.interview,.dialogue',
+          '#modal,#lane-radio,#pub-cue,#exchange',
         ),
       )
         .filter((n) => n.checkVisibility({ visibilityProperty: true }))

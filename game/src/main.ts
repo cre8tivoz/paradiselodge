@@ -1,4 +1,5 @@
-import { script, clueLines } from './dialogue/script.ts'
+import { exchange, reception as playReception } from './dialogue/play.ts'
+import { script, clueLines, voiceId } from './dialogue/script.ts'
 import { speak, stopVoices, unlockVoices } from './dialogue/voices.ts'
 import { score } from './score.ts'
 import { btn } from './options.ts'
@@ -776,8 +777,9 @@ function speakToRosie(atDesk: boolean) {
         : btn(1, 'Look at the diary', 'go-' + diary)) +
       btn(2, 'Keep looking', 'dismiss') +
       '</div>',
-    lines,
+    atDesk ? [] : lines,
   )
+  if (atDesk) void playReception(modal, lines)
 }
 function finalWord() {
   departing = true
@@ -994,17 +996,25 @@ dialogue.onNode = (node) => {
     node.choices
       ?.map((c, i) => btn(i + 1, c.label, 'choose-' + c.id))
       .join('') ?? ''
+  const questionId = asked && voiceId(asked)
+  const replyId = voiceId(node.line)
+  const pair = questionId && replyId
   panel(
     'conversation',
-    '<div class="interview"><div class="small">' +
+    '<div class="interview">' +
+      (pair
+        ? '<div class="small">Detective Miller</div><p>“' + asked + '”</p>'
+        : '') +
+      '<div class="small" data-reply>' +
       node.speaker +
       '</div><p>“' +
       node.line +
       '”</p>' +
       options +
       '</div>',
-    asked ? [asked, node.line] : [node.line],
+    pair ? [] : [node.line],
   )
+  if (questionId && replyId) void exchange(modal, [questionId, replyId])
 }
 function casefile() {
   const entries = file
@@ -1149,6 +1159,10 @@ window.onkeydown = (e) => {
     return
   }
   if (!modal.hidden) {
+    if (e.repeat && (e.key === 'Enter' || /^\d$/.test(e.key))) {
+      e.preventDefault()
+      return
+    }
     if (e.key === 'Escape' || e.code === 'KeyN') {
       if (!modal.classList.contains('ending')) dismiss()
       return

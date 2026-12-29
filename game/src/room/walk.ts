@@ -320,20 +320,32 @@ export async function walk(
     signal = abort.signal
   // Keep a paused conversation in sync with Web Audio. Skip the extra
   // renders when the speaker is off stage or movement already drives draw.
-  let portraitTimer = 0
-  function portrait() {
-    const active = speaking && world.speaker(speaking.name)
-    const reset = !!portraitTimer
-    clearTimeout(portraitTimer)
-    portraitTimer = 0
+  // At most one portrait frame can be pending. A slow GPU must not queue
+  // seconds of obsolete jaw poses while the audio clock keeps advancing.
+  let portraitFrame = 0
+  let lastPortrait = -Infinity
+  function portrait(time: number) {
+    portraitFrame = 0
     if (dead || document.hidden || reducedMotion || request) return
-    if (active || reset) {
+    const active = speaking && world.speaker(speaking.name)
+    if (!active || time - lastPortrait >= 50) {
+      lastPortrait = time
       world.update(pose, moved(), active ? 0.05 : 0, departing(), !!active)
       renderer.render(world.scene, camera)
     }
-    if (active) portraitTimer = window.setTimeout(portrait, 50)
+    if (active) portraitFrame = requestAnimationFrame(portrait)
   }
-  lineChanges.addEventListener('change', portrait, { signal })
+  lineChanges.addEventListener(
+    'change',
+    () => {
+      if (!portraitFrame && speaking && world.speaker(speaking.name)) {
+        lastPortrait = -Infinity
+        portraitFrame = requestAnimationFrame(portrait)
+      }
+    },
+    { signal },
+  )
+  signal.addEventListener('abort', () => cancelAnimationFrame(portraitFrame))
   const bindings = [
     'KeyW',
     'KeyA',
