@@ -155,11 +155,48 @@ function socket(a: number, i: number, shape: typeof surface) {
   return p
 }
 
+// Ear cross-section in mm for the procedural portraits. Work from the
+// attachment out to the helix, then fold back through the concha. The lower
+// lobe is narrower and sits closer to the jaw than the upper rim.
+export function pinna(a: number, t: number) {
+  const radius = Math.sin(t * Math.PI)
+  const h = radius * Math.sin(a)
+  const d = radius * Math.cos(a)
+  const rim = bell((radius - 0.85) / 0.12)
+  const ridge = bell((radius - 0.55) / 0.14) * smooth((d + 0.53) / 0.41)
+  const bowl = bell((h + 0.11) / 0.31) * bell((d + 0.12) / 0.41)
+  const tragus = bell((h + 0.16) / 0.17) * bell((d + 0.51) / 0.14)
+  const fold =
+    smooth((t - 0.45) / 0.21) *
+    (4.8 * rim + 2.7 * ridge + 3 * tragus - 5 * bowl)
+  return {
+    out: -9 * Math.cos(t * Math.PI) + 3.3 * h + 5.1 * d + fold,
+    y: -18 + 31 * h,
+    z: 7 + (16.6 + 3.8 * h) * d + 6.8 * h,
+    gain: 0.94 + 0.13 * rim + 0.06 * ridge - 0.29 * bowl,
+    h,
+    d,
+  }
+}
+
+// Mark's portrait and his open shirt use different photographic charts.
+// Use the same edge in bind space and let both sides follow the chest.
+export function markOpening(a: number): [number, number, number] {
+  const c = Math.cos(a),
+    f = Math.max(0, c)
+  return [
+    0.063 * Math.sin(a),
+    1.57 - 0.045 * f ** 3,
+    -0.068 * c - 0.035 * f ** 3,
+  ]
+}
+
 export function portrait(
   { grid, point }: Parts,
   eye: number,
   shape = surface,
   earRadius = 77,
+  mark = false,
 ) {
   grid(
     columns,
@@ -169,6 +206,7 @@ export function portrait(
       const h = sections[i][0]
       const blend = smooth((h + 155) / 67)
       const base = 1 - smooth((h + 221) / 76)
+      const behind = mark ? smooth((Math.abs(a) - 1.55) / 1.16) : 0
       const shade =
         1 -
         0.3 * bell((h + 121) / 16) -
@@ -176,19 +214,46 @@ export function portrait(
         0.58 * smooth((-h - 122) / 42) * smooth((Math.abs(a) - 0.17) / 0.53) -
         0.1 * hair +
         0.05 * tendon
+      const p: [number, number, number] = [
+        x * (1 - 0.34 * base) * 0.001,
+        eye + y * 0.001,
+        (z + base * 2) * 0.001,
+      ]
+      if (mark && h < -125) {
+        const rim = markOpening(a)
+        const jaw = shape(a, sections[7])
+        const t = (h + 236) / 111
+        const cord = bell((Math.abs(a) - 0.4 - 0.94 * t) / 0.21)
+        const relief = (0.006 * cord - 0.008) * Math.sin(t * Math.PI)
+        p[0] = rim[0] + (jaw.x * 0.001 - rim[0]) * t + relief * Math.sin(a)
+        p[1] = rim[1] + (eye + jaw.y * 0.001 - rim[1]) * t
+        p[2] = rim[2] + (jaw.z * 0.001 - rim[2]) * t - relief * Math.cos(a)
+      }
       point(
         () => ['chest', 'head', blend],
-        [
-          x * (1 - 0.34 * base) * 0.001,
-          eye + y * 0.001,
-          (z + base * 2) * 0.001,
-        ],
+        p,
         [
           0.5 + a / (Math.PI * 2),
-          (4 + (125 - (Math.abs(h) <= 8 ? y : h)) * 1.8) / 1024,
+          (4 +
+            (125 - (Math.abs(h) <= 8 ? y : h)) * 1.8 -
+            behind * 44 * bell((h + 76) / 35)) /
+            1024,
         ],
-        0xffffff,
-        Math.max(0.08, shade),
+        mark && i === 0 ? 0xffeade : 0xffffff,
+        mark
+          ? Math.max(
+              0.15,
+              shade * (1 - base) +
+                base *
+                  (0.74 +
+                    0.05 * tendon +
+                    0.3 *
+                      smooth((-h - 148) / 74) *
+                      smooth((1.12 - Math.abs(a)) / 0.48) -
+                    0.24 * smooth((Math.abs(a) - 0.47) / 0.82)) -
+                0.21 * behind * bell((h + 77) / 29),
+            )
+          : Math.max(0.08, shade),
       )
     },
     (j, i) => {
@@ -213,6 +278,23 @@ export function portrait(
   // Scapha, raised helix and lobe. Project the profile instead of wrapping
   // the front of an ear around an oval.
   for (const side of [-1, 1]) {
+    if (earRadius !== 77) {
+      grid(32, 20, (a, i) => {
+        const ear = pinna(a, i / 19)
+        point(
+          'head',
+          [
+            side * (earRadius + ear.out) * 0.001,
+            eye + ear.y * 0.001,
+            ear.z * 0.001,
+          ],
+          [(32 + 21 * ear.d + 4 * ear.h) / 1024, (716 - 42 * ear.h) / 1024],
+          0xfff1ed,
+          ear.gain,
+        )
+      })
+      continue
+    }
     grid(32, 12, (a, i) => {
       const t = i / 11,
         r = Math.sin(t * Math.PI)
@@ -238,7 +320,7 @@ export function portrait(
 // The collar turns onto the neckband and rolls out to a stitched point.
 // Coordinates are in the same bind space as the sleeve seam.
 const shirt = 0xd3daf0
-export function uniform(parts: Parts) {
+export function uniform(parts: Parts, sleeves = true) {
   const { grid, point, oval } = parts
   // Visible placket below the open collar.
   grid(8, 12, (a, i) => {
@@ -264,26 +346,34 @@ export function uniform(parts: Parts) {
     [0.45, 0.18],
     0xded3c0,
   )
-  grid(48, 6, (a, i) => {
-    const t = i / 5,
+  // Roll the neckband inward to meet the neck. Its top edge and the
+  // return share the same curve as the collar leaves.
+  grid(48, sleeves ? 6 : 10, (a, i) => {
+    const t = Math.min(5, i) / 5,
+      fold = Math.max(0, i - 5) / 4,
       p = a * 0.58 + Math.PI,
-      r = 0.083 - 0.011 * t,
+      r = 0.083 - 0.011 * t - fold * 0.024,
       end = (Math.abs(a) / Math.PI) ** 7
     point(
       'chest',
       [
         r * Math.sin(p),
-        1.493 + 0.065 * t - 0.036 * end,
-        -(r + 0.007) * Math.cos(p) - 0.016 * end,
+        1.493 +
+          0.065 * t -
+          0.036 * end -
+          0.023 * fold ** 2 +
+          0.0015 * Math.sin(fold * Math.PI),
+        -(r + 0.007 + (sleeves ? 0 : 0.018 * (1 - fold))) * Math.cos(p) -
+          0.016 * end,
       ],
       [752 / 944, 875 / 512],
       shirt,
-      0.39 + 0.29 * t,
+      0.39 + 0.29 * t - 0.34 * fold,
     )
   })
   for (const s of [-1, 1]) {
     pocket(parts, s)
-    shortSleeve(parts, s)
+    if (sleeves) shortSleeve(parts, s)
     // Continue the undercollar into the front panel. This closes the open
     // side of the V even when viewed across his chest from below.
     const facing = [
@@ -315,7 +405,7 @@ export function uniform(parts: Parts) {
         [s * (x + Math.min(0.038, w - x) * t), y - wrap * 0.022, -depth],
         [(741 + 24 * t) / 944, (831 + i * 4) / 512],
         shirt,
-        (0.9 - 0.52 * smooth((y - 1.396) / 0.052)) * (1 - 0.32 * wrap),
+        (0.9 - (sleeves ? 0.52 : 0.36) * smooth((y - 1.396) / 0.052)) * (1 - 0.32 * wrap),
       )
     })
     // Each row spans the throat seam to the outside of the fold.

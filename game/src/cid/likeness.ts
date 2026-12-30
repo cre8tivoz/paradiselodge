@@ -73,6 +73,31 @@ export function likeness(role: Subject) {
     p.x *= 1 - 0.12 * smooth((-h - 90) / 42) * smooth((h + 185) / 36)
     p.z *= 1 - 0.45 * smooth((-h - 154) / 50) * front
     p.y += mark ? -4 * beard * front : ken ? 2 * jaw : 0
+    if (mark) {
+      const throat = bell((h + 139) / 34)
+      // Draw the underside of the beard up to the jaw angle. Carry
+      // the skull back into the tie while leaving the brow and lips fixed.
+      p.y += 13 * smooth((p.z + 96) / 60) * bell((h + 98) / 32)
+      p.z += front * throat * 22
+      const rear = smooth((p.z - 7) / 55)
+      p.z += rear * (11 * bell((h - 25) / 59) - 8 * bell((h + 91) / 39))
+      p.y += rear * 8 * smooth((h - 35) / 74)
+      p.x *= 1 - 0.07 * bell((h + 113) / 33)
+
+      const ridge = bell((r - 44) / 19) * bell((h + 29) / 15)
+      const plane = bell((r - 50) / 16) * bell((h + 51) / 19)
+      p.x += Math.sign(p.x) * front * (3.6 * ridge - 2.3 * plane + 3.7 * jaw)
+      p.z -=
+        front *
+        (3.7 * ridge -
+          3.2 * plane +
+          2.4 * bell((h - 17) / 9) * bell((r - 28) / 16))
+      p.y += rear * 4 * bell((h - 61) / 42)
+      p.x *= 1 - 0.138 * throat + 0.051 * bell((h - 60) / 40)
+      p.z -= front * 8 * bell((h + 165) / 33)
+      p.z -= rear * 9 * bell((h + 100) / 37)
+      p.z -= smooth((p.z - 32) / 44) * bell((h + 108) / 37) * 6
+    }
     if (ken) {
       // Fuller jowls and a second fold rolling under the chin. Keep the
       // throat recessed at the open collar when he leans over the bar.

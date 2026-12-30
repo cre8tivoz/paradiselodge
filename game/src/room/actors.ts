@@ -151,7 +151,12 @@ export async function loadActors(scene: Scene) {
   const head = woman.getObjectByName(rosie ? 'Head' : 'mixamorigHead')!
   const spine = woman.getObjectByName(rosie ? 'Chest' : 'mixamorigSpine2')!
   const collar = woman.getObjectByName(rosie ? 'Neck' : 'mixamorigNeck')!
-  const joints = [spine, collar, head].map((bone) => ({
+  const shoulders = rosie
+    ? ['LeftShoulder', 'RightShoulder'].map(
+        (name) => woman.getObjectByName(name)!,
+      )
+    : []
+  const joints = [spine, collar, head, ...shoulders].map((bone) => ({
     bone,
     base: bone.quaternion.clone(),
   }))
@@ -160,6 +165,12 @@ export async function loadActors(scene: Scene) {
     .find((m) => m instanceof Mesh && m.material.name === 'rosie_face') as Mesh
   let gaze = 0
   const gait = morettiGait(man)
+  const soles = gait.contacts.map(() => {
+    const sole = contact(0.35, 0.24)
+    sole.visible = false
+    scene.add(sole)
+    return sole
+  })
   const look = focus(man)
   let clock = 0
   return {
@@ -186,8 +197,9 @@ export async function loadActors(scene: Scene) {
         p.x -
         1.68 -
         0.52 * clamp((13 - p.x) / 2, 0, 1) * clamp((p.x - 4) / 2, 0, 1)
-      man.visible = feet.visible =
-        (outdoors && !departing && x > 1.82) || inside
+      feet.visible = inside
+      man.visible = (outdoors && !departing && x > 1.82) || inside
+      for (const sole of soles) sole.visible = outdoors && man.visible
       if (outdoors && man.visible) {
         gait.walk(x, -0.25 + 0.78 * clamp((15.45 - p.x) / 2, 0, 1))
         if (moretti)
@@ -197,14 +209,12 @@ export async function loadActors(scene: Scene) {
             man.position.z,
             animate ? blink(clock) : 0,
           )
-        feet.position.set(
-          x,
-          groundY -
-            2.55 +
-            0.15 * clamp(Math.ceil((9.61 - x) / 0.33), 0, 17) +
-            0.014,
-          man.position.z,
-        )
+        for (const [i, sole] of soles.entries()) {
+          const foot = gait.contacts[i]
+          sole.visible = foot.weight > 0
+          sole.position.copy(foot.position)
+          sole.material.opacity = foot.weight
+        }
       } else if (inside) {
         gait.stand(p.x, p.z, clock)
         look?.(p.x, height(p) + eye, p.z, animate ? blink(clock) : 0)
@@ -241,6 +251,11 @@ export async function loadActors(scene: Scene) {
         if (rosie) {
           // A small shift over one hip, without moving the shoes.
           const shift = animate ? 0.012 * Math.sin(clock * 1.24) : 0
+          // Let the leading shoulder rise a little before the far one
+          // follows. Use the authored pose as the base on every update.
+          const inhale = animate ? Math.sin(clock * 1.81 - 0.36) : 0
+          shoulders[0].rotateZ(0.017 * inhale + 0.029 * Math.max(0, gaze))
+          shoulders[1].rotateZ(-0.014 * inhale + 0.029 * Math.min(0, gaze))
           spine.rotateZ(-0.024 + shift)
           head.rotateZ(0.013 - shift * 0.54)
         }
@@ -266,6 +281,11 @@ export async function loadActors(scene: Scene) {
               (m as import('three').SkinnedMesh).skeleton.dispose()
           }
         })
+      for (const sole of soles) {
+        sole.material.map?.dispose()
+        sole.geometry.dispose()
+        sole.material.dispose()
+      }
       feet.material.map?.dispose()
       shadow.material.map?.dispose()
     },

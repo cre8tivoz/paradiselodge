@@ -1,7 +1,9 @@
 import { likeness as fitHead } from './likeness.ts'
 import {
   portrait as buildPortrait,
+  markOpening,
   uniform,
+  pinna,
   eyelids,
   facePartner,
   blink,
@@ -151,8 +153,26 @@ export function batch(
 export type Parts = ReturnType<typeof batch>
 
 export type Role =
-  'mark' | 'moretti' | 'stewart' | 'victor' | 'singlet' | 'checks'
-function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
+  | 'mark'
+  | 'moretti'
+  | 'stewart'
+  | 'victor'
+  | 'singlet'
+  | 'checks'
+// Start the players' throats on exactly the last ring of the shirt.
+// The open singlet dips further and is wider across the collarbones.
+function opening(role: Role, a: number): V {
+  const front = Math.max(0, Math.cos(a))
+  const scoop = role === 'singlet'
+  const drop = scoop ? 0.098 * front ** 2 : 0.078 * front ** 6
+  return [
+    (scoop ? 0.09 : 0.072) * Math.sin(a),
+    1.532 - drop,
+    -0.067 * Math.cos(a) - 0.54 * drop,
+  ]
+}
+
+function head({ grid, point, oval }: Parts, role: Role, eye: number) {
   const mark = role === 'mark',
     ken = role === 'stewart',
     older = ken || role === 'victor',
@@ -193,7 +213,21 @@ function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
     [114, 0, -12, 12, 0.01, 0.01],
   ]
   const scale = ken ? 1.09 : role === 'victor' ? 0.99 : mark ? 1.087 : 1.033
-  grid(80, rows.length, (a, i) => {
+  // Carry the portrait down to the same opening as the shirt. The bottom
+  // row stays on the chest even when the head turns during the fight.
+  const neck = player ? 12 : 0
+  if (player)
+    rows.splice(
+      0,
+      5,
+      [-120, 52, 53, 63, 0.872, 0],
+      [-113, 54, 67, 65, 0.835, 0],
+      [-107, 56, 83, 66, 0.814, 0],
+      [-101, 58, 89, 67, 0.794, 0],
+      [-91, 60, 91, 68, 0.761, 0],
+    )
+  grid(80, rows.length + neck, (a, index) => {
+    const i = Math.max(0, index - neck)
     const [h, w, f, b, joey, m] = rows[i]
     const c = Math.cos(a),
       side = Math.abs(a),
@@ -210,7 +244,8 @@ function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
     const mouth = 4 * bell(x / 26) * bell((h + 66) / 7)
     z += front * (socket - cheek - nose - nostril - mouth)
     // Tuck the rear jaw under the ears and round the chin away from the neck.
-    const jaw = 22 * smooth((-h - 54) / 50) * smooth((side - 0.42) / 1.32)
+    const jaw =
+      (player ? 18 : 22) * smooth((-h - 54) / 50) * smooth((side - 0.42) / 1.32)
     const u =
       (role === 'singlet' ? 0.519 : 0.502) +
       Math.sign(a) *
@@ -229,9 +264,12 @@ function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
     // The photographed ear belongs on the separate ear rim. Keep the jaw clean.
     const profile = smooth((side - 0.91) / 0.23)
     const middle = 0.49 - h * 0.0021
-    const tex: UV = [u, v * (1 - profile) + middle * profile]
+    const tex: UV = [
+      u - (player ? 0.054 * Math.sign(a) * smooth((side - 0.94) / 0.66) : 0),
+      v * (1 - profile) + middle * profile,
+    ]
     const rear = smooth((side - 1.02) / 0.76)
-    const lift = 18 * rear * smooth((-h - 15) / 51)
+    const lift = (player ? 13 : 18) * rear * smooth((-h - 15) / 51)
     const hair = smooth((h - 52) / 48)
     const tuck = smooth((h - 6) / 50) * smooth((side - 0.4) / 0.6)
     const underside = 5 * bell((h + 90) / 17) * smooth((side - 0.33) / 1.4)
@@ -241,13 +279,82 @@ function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
       smooth((h + 17) / 24) *
       smooth((side - 1) / 0.21) *
       smooth((1.47 - side) / 0.13)
+    const checks = role === 'checks'
+    const arch = bell((Math.abs(x) - 43) / 19) * bell((h + 27) / 16)
+    const hollow = bell((Math.abs(x) - 49) / 15) * bell((h + 52) / 18)
+    const masseter = bell((Math.abs(x) - 50) / 18) * bell((h + 79) / 19)
+    const brow = bell((Math.abs(x) - 29) / 19) * bell((h - 15) / 11)
+    const xx =
+      x * 0.001 * scale * (1 - 0.102 * tuck + (ken ? 0.06 : 0) * under) +
+      Math.sign(a) *
+        front *
+        0.001 *
+        (3 * arch - 3 * hollow + (checks ? 3 : -1) * masseter)
+    const yy =
+      eye + (h + jaw + lift - underside + (player ? 4 * under : 0)) * 0.001
+    const zz =
+      (z +
+        (player ? 2 : 6) * under -
+        front * (3.4 * arch - 3.1 * hollow + 2.3 * brow)) *
+        0.001 *
+        (1 - 0.16 * tuck) -
+      0.014
+    if (player) {
+      const [ox, oy, oz] = opening(role, a)
+      const k = Math.min(1, index / neck)
+      const angle = smooth((side - 0.45) / 1.23)
+      const base = 1 - k
+      const cord = bell((side - 0.46 - 0.92 * k) / 0.19)
+      const flare = bell((k - 0.14) / 0.12) * bell((side - 0.93) / 0.51)
+      const tendon =
+        0.004 * cord + 0.003 * bell(a / 0.25) * bell((k - 0.63) / 0.1)
+      const width = (checks ? 0.053 : 0.049) + tendon
+      const depth = 0.051 + tendon
+      const weight = smooth((k - 0.43) / 0.57)
+      const t = 1 - (1 - k) ** 3
+      const px = ox * (1 - t) + width * Math.sin(a) * t
+      const pz = oz * (1 - t) - depth * c * t
+      const nx = px + (xx - px) * weight,
+        nz = pz + (zz - pz) * weight
+      const sideUV = smooth((side - 0.8) / 0.86)
+      const region = smooth((side - 0.77) / 0.45)
+      const u =
+        0.506 +
+        Math.sign(a) *
+          (0.177 +
+            0.105 * smooth((side - 0.8) / 0.85) +
+            0.065 * smooth((side - 1.65) / 1.31))
+      const v = 0.554 - h * 0.00245 + 0.073 * sideUV
+      const column = tex[0] + (u - tex[0]) * region
+      const scan = tex[1] + (v - tex[1]) * region
+      const back = smooth((-c + 0.21) / 0.91)
+      const rearCurve = (0.074 + 0.00022 * h) * back
+      const depthCorrection =
+        smooth((-h - 38) / 33) * Math.max(0, rearCurve - zz) * k ** 3 * back
+      const shade =
+        1 - 0.23 * under - 0.075 * rear - 0.19 * bell((h + 113) / 14) * front
+      point(
+        () => ['chest', 'head', smooth((k - 0.19) / 0.81)],
+        [nx, oy + (yy - oy) * k, nz + depthCorrection],
+        [
+          column + Math.sign(a) * (0.065 * base * Math.sin(side)),
+          scan + (0.141 - 0.063 * region) * base,
+        ],
+        0xffffff,
+        shade *
+          (1 - 0.36 * hair) *
+          (1 - 0.55 * temple) *
+          (1 -
+            0.3 * base ** 8 +
+            0.15 * cord * base +
+            0.07 * flare +
+            0.39 * base * (1 - angle)),
+      )
+      return
+    }
     point(
       'head',
-      [
-        x * 0.001 * scale * (1 - 0.102 * tuck + (ken ? 0.06 : 0) * under),
-        eye + (h + jaw + lift - underside) * 0.001,
-        (z + 6 * under) * 0.001 * (1 - 0.16 * tuck) - 0.014,
-      ],
+      [xx, yy, zz],
       tex,
       0xffffff,
       (1 - 0.43 * under - 0.21 * rear) *
@@ -256,31 +363,21 @@ function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
     )
   })
   for (const s of [-1, 1]) {
-    const skin: UV = [0.364, 0.5]
-    const earX = s * 0.074 * scale
-    oval(
-      'head',
-      [earX, eye - 0.014, -0.005],
-      [0.014, 0.031, 0.016],
-      skin,
-      0xffe4d1,
-      [-0.14, 0, -s * 0.11],
-    )
-    grid(18, 12, (a, i) => {
-      const f = i / 11,
-        r = Math.sin(f * pi)
+    grid(24, 16, (a, i) => {
+      const ear = pinna(a, i / 15)
       point(
         'head',
         [
-          earX + s * 0.016 * r * Math.sin(a),
-          eye - 0.045 + f * 0.063,
-          -0.005 - 0.018 * r * Math.cos(a),
+          s * ((player ? 75 : 73) * scale + ear.out) * 0.001,
+          eye + ear.y * 0.001,
+          (ear.z - (player ? 3 : 14)) * 0.001,
         ],
         [
-          (ken ? 0.209 : 0.196) - 0.026 * Math.cos(a) * r,
-          (mark ? 0.646 : 0.58) - (mark ? 0.259 : 0.215) * f,
+          (ken ? 0.209 : 0.196) - 0.026 * ear.d,
+          (mark ? 0.646 : 0.58) - (mark ? 0.259 : 0.215) * (0.5 + 0.5 * ear.h),
         ],
         0xfff1ea,
+        ear.gain,
       )
     })
   }
@@ -296,11 +393,11 @@ function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
       2 * Math.sin(5 * a) +
       1.1 * Math.cos(11 * a) +
       0.5 * Math.sin(a * 18) -
-      (ken ? 56 : 70) * smooth((-c + 0.035) / 0.65) +
+      (ken ? 56 : role === 'checks' ? 56 : 70) * smooth((-c + 0.035) / 0.65) +
       2.1 * Math.sin(a * 37)
     const ang = Math.asin((line - 12) / 118) * (1 - t) + (t * pi) / 2
     const w =
-      (player ? 98 : ken ? 90 : mark ? 91 : 89) *
+      (player ? (role === 'checks' ? 91 : 96) : ken ? 90 : mark ? 91 : 89) *
       Math.cos(ang) *
       (1 + 0.012 * Math.sin(35 * a + t * 17))
     const d =
@@ -309,48 +406,62 @@ function head({ grid, point, loft, oval }: Parts, role: Role, eye: number) {
       (1 + 0.023 * Math.sin(22 * a + 4 * t))
     const u = older
       ? 0.181 + 0.091 * Math.sin(a * 1.8 + t * 0.66)
-      : 0.483 + 0.416 * Math.sin(a + (mark ? 0.05 : 0.25) * t)
+      : player
+        ? 0.48 + 0.42 * Math.sin(a + 0.29 * t + 0.04 * Math.sin(3 * a + 2 * t))
+        : 0.483 + 0.416 * Math.sin(a + (mark ? 0.05 : 0.25) * t)
     const v = older
       ? 0.084 + 0.074 * Math.cos(6 * a + 3 * t)
-      : 0.012 + (mark ? 0.046 : 0.12) * (1 - t)
-    const z = -0.004 - d * c * 0.001
+      : player
+        ? 0.029 + 0.104 * (1 - t) + 0.009 * Math.sin(7 * a + 4 * t)
+        : 0.012 + (mark ? 0.046 : 0.12) * (1 - t)
+    // Raise the waves out of a single hairline. Fade the displacement into
+    // the crown pole so the locks stay joined when seen from above.
+    const wave = player
+      ? (0.55 *
+          Math.cos(
+            (role === 'checks' ? 13 : 17) * a + 3 * Math.sin(9 * t + a * 4),
+          ) +
+          0.3 * Math.cos(29 * a - 20 * t) +
+          0.15 * Math.sin(41 * a + 13 * t)) *
+        Math.sin(pi * t) ** 0.6
+      : 0
+    const volume = player
+      ? 1 +
+        0.032 * wave +
+        0.042 * Math.sin(pi * t) -
+        0.07 * Math.exp(-(((t - 0.04) / 0.14) ** 2)) * smooth(-c)
+      : 1
+    const z =
+      -0.004 -
+      d * c * 0.001 * volume +
+      (player ? 0.021 * smooth(-c) * Math.sin(pi * t) : 0)
     point(
       'head',
       [
-        w * Math.sin(a) * 0.001 * (i ? 1 : 0.963),
+        w * Math.sin(a) * 0.001 * volume * (i ? 1 : 0.963),
         eye +
           0.012 +
-          (player ? 0.121 : mark ? 0.116 : 0.111) * Math.sin(ang) +
+          0.005 * wave +
+          (player
+            ? role === 'checks'
+              ? 0.122
+              : 0.135
+            : mark
+              ? 0.116
+              : 0.111) *
+            Math.sin(ang) +
           0.0005 * Math.sin(a * 21 + t * 5) * (1 - t) ** 4,
         z * (i ? 1 : 0.978),
       ],
       [u, v],
       ken ? 0xc4dcf2 : older ? 0x94a5b4 : mark ? 0x928b88 : 0xfaf4ee,
-      0.91 + 0.27 * Math.cos(a * 91 + t * 13) + 0.18 * Math.sin(a * 39 + t * 7),
+      0.91 +
+        0.24 * wave +
+        0.14 * Math.cos(a * 43 + t * 13) +
+        0.18 * Math.sin(a * 39 + t * 7),
     )
   })
-  if (player) {
-    for (let i = 0; i < 42; i++) {
-      const a = 2.399 * i,
-        c = Math.cos(a),
-        v = 0.08 + (0.9 * i) / 42
-      const h =
-        v + (1 - v) * (0.12 + 0.445 * Math.max(0, c) - 0.45 * Math.max(0, -c))
-      const r = Math.sqrt(1 - h * h)
-      oval(
-        'head',
-        [
-          0.091 * r * Math.sin(a),
-          eye + 0.012 + 0.123 * h,
-          -0.006 - 0.113 * r * c,
-        ],
-        [0.022, 0.016, 0.023],
-        [0.04 + 0.23 * v, 0.13],
-        i % 3 ? 0xddc5a9 : 0xb69b80,
-      )
-    }
-  }
-  if (mark) ponytail({ loft, oval }, eye)
+  if (mark) ponytail({ grid, point, oval }, eye)
 }
 
 function principal(parts: Parts, eye: number, role: Role) {
@@ -359,7 +470,8 @@ function principal(parts: Parts, eye: number, role: Role) {
     parts,
     eye,
     fitHead(subject),
-    subject === 'stewart' ? 80 : subject === 'mark' ? 76 : 72,
+    subject === 'stewart' ? 80 : subject === 'mark' ? 75 : 72,
+    subject === 'mark',
   )
   if (subject === 'mark') ponytail(parts, eye)
   if (subject === 'stewart') {
@@ -396,32 +508,39 @@ function principal(parts: Parts, eye: number, role: Role) {
   }
 }
 
-function ponytail({ loft, oval }: Pick<Parts, 'loft' | 'oval'>, eye: number) {
-  loft(
-    'head',
-    [
-      [eye - 0.249, 0.004, 0.004, 0.161],
-      [eye - 0.237, 0.022, 0.018, 0.159],
-      [eye - 0.195, 0.033, 0.032, 0.152],
-      [eye - 0.135, 0.036, 0.033, 0.155],
-      [eye - 0.085, 0.031, 0.028, 0.138],
-      [eye - 0.052, 0.018, 0.022, 0.112],
-      [eye - 0.025, 0.033, 0.036, 0.088],
-      [eye + 0.02, 0.022, 0.02, 0.084],
-    ],
-    (a, i) => [
-      0.026 + 0.084 * (Math.sin(a) + 1),
-      0.3 - i * 0.028,
-      0.64 + 0.14 * Math.sin(a * 15 + i * 0.52),
-    ],
-    0xe0d5c8,
-  )
+function ponytail(
+  { grid, point, oval }: Pick<Parts, 'grid' | 'point' | 'oval'>,
+  eye: number,
+) {
+  // Loosely gathered below the tie. The tip follows the chest partway so
+  // the tail does not sweep through his shoulder when he looks around.
+  grid(48, 32, (a, i) => {
+    const t = i / 31
+    const tie = bell((t - 0.7) / 0.1)
+    const locks = Math.sin(13 * a + 4 * t) + 0.55 * Math.sin(19 * a - 3 * t)
+    const radius =
+      (0.034 - 0.017 * tie) * Math.sin(pi * t) ** 0.57 * (1 + 0.088 * locks)
+    point(
+      () => ['chest', 'head', 0.44 + 0.56 * smooth(t / 0.72)],
+      [
+        radius * Math.sin(a) - 0.012 * (1 - t) ** 2,
+        eye - 0.271 + 0.291 * t + 0.014 * locks * (1 - t) ** 4,
+        0.157 -
+          0.079 * smooth((t - 0.21) / 0.71) -
+          radius * Math.cos(a) +
+          0.008 * Math.sin(3 * pi * t),
+      ],
+      [0.026 + 0.084 * (Math.sin(a) + 1), 0.3 - t * 0.196],
+      0xe0d5c8,
+      0.73 + 0.12 * locks,
+    )
+  })
   oval(
     'head',
-    [0, eye - 0.059, 0.118],
-    [0.025, 0.014, 0.028],
-    [0.03, 0.04],
-    0x524f4d,
+    [0, eye - 0.067, 0.108],
+    [0.023, 0.011, 0.024],
+    [0.5, 0.055],
+    0x574e45,
   )
 }
 
@@ -442,13 +561,14 @@ const fabric = {
   mark: 0x28282d,
   moretti: 0xabbdd6,
 }
-function upper(
+export function upper(
   { loft, box, oval, grid, point }: Parts,
   role: Role,
   eye: number,
   fitted: boolean,
 ) {
   const mark = role === 'mark'
+  const player = role === 'singlet' || role === 'checks'
   const custom = fitted && role !== 'moretti'
   const dy = mark ? 0.033 : 0,
     w = mark ? 1.082 : role === 'stewart' ? 1.055 : 0.98
@@ -459,7 +579,7 @@ function upper(
   // The neck has a forward throat, two diagonal tendons and a longer
   // nape. Transfer the turn progressively from the collar to the skull.
   const girth = role === 'stewart' ? 1.14 : mark ? 1.07 : 1
-  if (!fitted)
+  if (!fitted && !player)
     grid(44, 19, (a, i) => {
       const k = i / 18,
         f = Math.cos(a),
@@ -538,7 +658,16 @@ function upper(
             ? 0.018
             : 0
     const gut = build * bell((y - 1.21) / 0.19)
-    const x = f * (at(1) * w + crease + 0.54 * gut)
+    const armhole =
+      role === 'singlet'
+        ? smooth((y - 1.246) / 0.15) * smooth((1.55 - y) / 0.052)
+        : 0
+    const x =
+      f *
+      (at(1) * w +
+        (1 - armhole) * crease +
+        0.54 * gut -
+        0.051 * armhole * smooth((r - 0.5) / 0.5))
     const z =
       at(3) -
       Math.sign(c) *
@@ -561,7 +690,16 @@ function upper(
             smooth((Math.abs(x) - 0.117) / 0.108) *
             smooth((y - 1.433) / 0.075)
           : 0
-      const yy = y + dy * sat((y - 1.2) / 0.28) - 0.014 * shoulder - drop
+      const yy =
+        y +
+        dy * sat((y - 1.2) / 0.28) -
+        0.014 * shoulder -
+        drop -
+        (mark
+          ? 0.014 *
+            smooth((Math.abs(x) - 0.132) / 0.088) *
+            smooth((y - 1.4) / 0.1)
+          : 0)
       const width = role === 'victor' ? 376 : mark ? 400 : 448
       const u = back ? 521 - 305 * x : 180 + width * x
       const v = Math.max(
@@ -594,24 +732,44 @@ function upper(
         bell((Math.abs(x) - 0.152) / 0.006) * bell((y - 1.417) / 0.093)
       const pucker =
         0.0035 * Math.sin(101 * y - 82 * r) * bell((y - 1.42) / 0.09) * r
+      const pos: V = [
+        x,
+        yy,
+        z -
+          c *
+            (pucker +
+              0.003 * zip +
+              0.012 * fold -
+              0.018 * notch -
+              0.008 * hollow),
+      ]
+      if (mark) {
+        const edge = markOpening(a)
+        const turn = smooth((y - 1.42) / 0.129)
+        pos[1] += (edge[1] - 1.582 + 0.014 * shoulder) * turn
+        const k = sat((y - 1.39) / 0.159)
+        const panelDepth =
+          -0.151 * c * (1 - k) + edge[2] * k - 0.012 * Math.sin(k * pi)
+        pos[2] += (edge[2] - pos[2]) * turn ** 8
+        pos[2] +=
+          (panelDepth - pos[2]) * smooth((c - 0.3) / 0.58) * smooth(k / 0.38)
+        pos[0] += (edge[0] - pos[0]) * smooth((y - 1.542) / 0.007)
+      }
       point(
         chest,
+        pos,
         [
-          x,
-          yy,
-          z -
-            c *
-              (pucker +
-                0.003 * zip +
-                0.012 * fold -
-                0.018 * notch -
-                0.008 * hollow),
+          u / 944,
+          (672 +
+            (mark && !back
+              ? v + 29 * bell(x / 0.065) * smooth((y - 1.412) / 0.115)
+              : v)) /
+            512,
         ],
-        [u / 944, (672 + v) / 512],
         role === 'stewart' ? 0xe5edff : 0xffffff,
         g *
           (1 - 0.16 * seam + 20 * pucker - 0.21 * shoulder + 0.044 * fold) *
-          (1 - (mark ? 0.51 : 0.36) * under) *
+          (1 - (mark ? 0.33 : 0.36) * under) *
           (1 - 0.64 * hollow),
       )
       return
@@ -651,6 +809,32 @@ function upper(
       )
       return
     }
+    if (player && y >= 1.39) {
+      const [px, py, pz] = opening(role, a)
+      const t = (y - 1.39) / 0.159
+      const rise = t ** 3
+      point(
+        chest,
+        [
+          x +
+            rise * (px - (0.061 * w + crease + 0.54 * gut) * f) -
+            0.032 * bell((r - 1) / 0.21) * Math.sin(t * pi) * f,
+          1.39 + (py - 1.39) * t - 0.013 * Math.sin(t * pi) * r ** 4,
+          (1 - t) *
+            (-0.005 -
+              (0.137 + crease + gut) * Math.sign(c) * Math.abs(c) ** 0.78) +
+            t * pz -
+            0.014 * Math.sin(t * pi) * c,
+        ],
+        [
+          0.5 + 0.44 * f,
+          (0.07 + 1.5 * (1.55 - y)) * (role === 'checks' ? 0.58 : 1),
+        ],
+        tint,
+        g * (1 - 0.28 * t ** 22),
+      )
+      return
+    }
     point(
       chest,
       [x, y + dy * sat((y - 1.2) / 0.28), z],
@@ -663,8 +847,8 @@ function upper(
     )
   }
   if (custom) {
-    grid(48, count, (a, i) => panel(a / 2, i))
-    grid(32, count, (a, i) => panel(pi + a / 2, i, true))
+    grid(mark ? 56 : 48, count, (a, i) => panel(a / 2, i))
+    grid(mark ? 56 : 32, count, (a, i) => panel(pi + a / 2, i, true))
   } else grid(fitted ? 64 : 80, count, panel)
   // Smooth V between the two collar leaves, following the chest profile.
   const inset: Ring[] = mark
@@ -684,7 +868,7 @@ function upper(
         [1.55, 0.061, 0.082],
         [1.553, 0.054, 0.078],
       ]
-  if (!fitted)
+  if (!fitted && !player)
     grid(12, inset.length, (a, i) => {
       const [y, r, d] = inset[i]
       const f = a / pi
@@ -741,20 +925,91 @@ function upper(
     grid(42, 5, (a, i) => {
       const phi = a * 0.855 + pi,
         opening = Math.abs(a) / pi
-      const r = (0.083 - 0.003 * i) * (role === 'stewart' ? 1.09 : 1)
+      const r =
+        (player ? 0.074 - 0.0025 * i : 0.083 - 0.003 * i) *
+        (role === 'stewart' ? 1.09 : 1)
       point(
         'chest',
         [
           r * Math.sin(phi),
-          1.515 + dy + 0.0095 * i - 0.021 * opening ** 6,
+          1.515 + dy + 0.0095 * i - 0.021 * opening ** 6 - (player ? 0.013 : 0),
           -(r + 0.012) * Math.cos(phi),
         ],
-        shirt,
+        player ? [0.24 + 0.19 * Math.sin(phi), 0.19 + i * 0.022] : shirt,
         tint,
         i === 4 ? 0.83 : 0.72,
       )
     })
   for (const side of [-1, 1]) {
+    if (mark && fitted) {
+      // Roll the turned edge over the open shirt, from the first
+      // button to the nape. Both skins of the fold are on the chest.
+      const collar = [
+        [0.068, 1.469, 0.127, 0.104, 1.443, 0.132],
+        [0.06, 1.483, 0.144, 0.114, 1.445, 0.145],
+        [0.055, 1.512, 0.129, 0.112, 1.485, 0.125],
+        [0.056, 1.531, 0.099, 0.104, 1.508, 0.104],
+        [0.054, 1.556, 0.068, 0.096, 1.525, 0.088],
+        [0.06, 1.568, 0.038, 0.093, 1.54, 0.065],
+        [0.061, 1.577, 0.01, 0.087, 1.548, 0.021],
+        [0.056, 1.581, -0.027, 0.085, 1.549, -0.033],
+        [0.041, 1.582, -0.055, 0.065, 1.551, -0.065],
+        [0.023, 1.582, -0.067, 0.035, 1.551, -0.084],
+        [0, 1.582, -0.07, 0, 1.551, -0.09],
+      ]
+      grid(14, collar.length, (a, i) => {
+        const t = Math.min(1, ((1 - Math.abs(a) / pi) * 7) / 6),
+          [u, y, z, v, h, d] = collar[i]
+        const x = u + t * (v - u),
+          py = y + t * (h - y)
+        const curl = 0.004 * Math.sin(t * pi)
+        const depth = a > 0 ? 0.003 + 0.024 * t ** 2 : 0
+        point(
+          'chest',
+          [
+            side * (x + (i > 5 ? (-depth * x) / 0.1 : 0)),
+            py - depth * 0.35,
+            -z - t * (d - z) - curl + depth * (i > 6 ? -1 : 1),
+          ],
+          [(105 + side * 14 * t) / 944, (795 + i * 3) / 512],
+          0xf0f0fc,
+          a > 0 ? 0.46 : 0.92 + 0.24 * Math.sin(t * pi) - 0.3 * t ** 9,
+        )
+      })
+    }
+    if (role === 'checks') {
+      // Fold each leaf out from the neckband. Keep the checked weave on
+      // a continuous UV chart over the fold and back along the underside.
+      const rows = [
+        [0.01, 1.444, 0.12, 0.015, 1.442, 0.118],
+        [0.02, 1.456, 0.12, 0.028, 1.448, 0.117],
+        [0.035, 1.476, 0.109, 0.046, 1.46, 0.114],
+        [0.045, 1.495, 0.095, 0.105, 1.448, 0.108],
+        [0.052, 1.515, 0.078, 0.096, 1.474, 0.096],
+        [0.058, 1.532, 0.061, 0.089, 1.496, 0.081],
+        [0.064, 1.541, 0.04, 0.082, 1.513, 0.056],
+        [0.066, 1.543, 0.013, 0.078, 1.522, 0.022],
+        [0.065, 1.542, -0.013, 0.074, 1.52, -0.02],
+      ]
+      grid(18, rows.length, (a, i) => {
+        const t = Math.min(1, (1 - Math.abs(a) / pi) * 1.125),
+          [u, y, z, v, h, d] = rows[i]
+        const x = u + t * (v - u),
+          py = y + t * (h - y)
+        const curve = 0.003 * Math.sin(t * pi)
+        point(
+          'chest',
+          [
+            side * x,
+            py,
+            -z - t * (d - z) - curve + (a > 0 ? 0.034 * t ** 2 + 0.006 : 0),
+          ],
+          [0.5 + side * x * 1.84, 0.05 + (1.55 - py) * 1.24],
+          tint,
+          a > 0 ? 0.45 : 0.82 + 0.25 * Math.sin(t * pi) - 0.23 * t ** 9,
+        )
+      })
+    }
     const leaf: V[] = [
       [0.043, 1.552, -0.087],
       [0.102, 1.534, -0.094],
@@ -762,7 +1017,7 @@ function upper(
       [0.041, 1.478, -0.135],
       [0.043, 1.552, -0.087],
     ]
-    if (!fitted && role !== 'singlet')
+    if (!fitted && !player)
       grid(1, leaf.length, (a, i) => {
         const [x, y, z] = leaf[i]
         const inner = a < 0
@@ -771,14 +1026,14 @@ function upper(
           [
             side * (inner ? 0.07 : x),
             dy + (inner ? 1.51 : y),
-            depth * (inner ? -0.122 : z),
+            depth * (inner ? -0.116 : z),
           ],
           shirt,
           tint,
           inner ? 1.09 : 0.82,
         )
       })
-    if (!fitted && role !== 'singlet')
+    if (!fitted && !player)
       grid(1, leaf.length, (a, i) => {
         const [x, y, z] = leaf[i]
         point(
@@ -789,7 +1044,7 @@ function upper(
           a < 0 ? 0.31 : 0.7,
         )
       })
-    if (!fitted)
+    if (!fitted && !player)
       grid(1, inset.length, (a, i) => {
         const [y, r, d] = inset[i]
         point(
@@ -882,13 +1137,22 @@ function upper(
       [1.155, 0.124],
       [1.25, 0.132],
       [1.333, 0.142],
-      [base - 0.008, mark ? 0.145 : 0.134],
+      [base - 0.008, mark ? 0.145 : player ? 0.119 : 0.134],
     ].map(([y, z]) => [y, 0.011, 0.003, -z * depth])
-    loft(chest, placket, still(shirt), tint, 12, 0.48)
+    loft(
+      chest,
+      placket,
+      player
+        ? (a, i) => [0.24 + 0.021 * Math.sin(a), 0.45 - i * 0.041]
+        : still(shirt),
+      tint,
+      12,
+      0.48,
+    )
     const buttonY = mark ? 1.39 : 1.41
     oval(
       'chest',
-      [0, buttonY, -(mark ? 0.16 : 0.143)],
+      [0, buttonY, -(mark ? 0.16 : player ? 0.135 : 0.143)],
       [0.005, 0.005, 0.003],
       metal,
       mark ? 0x79777b : 0xe3ded8,
@@ -967,19 +1231,25 @@ function arms(
     const shoulder = 'arm_' + tag + '_0',
       elbow = 'arm_' + tag + '_1',
       hand = 'hand_' + tag
-    const top = mark ? 1.53 : role === 'stewart' ? 1.505 : 1.496
-    const x0 = mark ? 0.201 : role === 'stewart' ? 0.187 : 0.174
+    const top = mark ? 1.526 : role === 'stewart' ? 1.505 : 1.496
+    const x0 = mark ? 0.196 : role === 'stewart' ? 0.187 : 0.174
     const wrist = mark ? 0.923 : 0.938
     const bone: Skin = (y) => [elbow, shoulder, smooth((y - 1.141) / 0.126)]
     const skin: UV = [0.631, 0.32]
-    // Keep a rounded deltoid under the sleeve when the upper arm lifts.
-    if (!fitted)
+    // Blend the inside of each cap into the chest as the player swings.
+    const player = role === 'singlet' || role === 'checks'
+    const cap: Skin = (y, x) => [
+      'chest',
+      shoulder,
+      1 - smooth((y - 1.415) / 0.116) * smooth((0.26 - Math.abs(x)) / 0.123),
+    ]
+    if (!fitted && !player)
       oval(
         shoulder,
         [s * x0, top - 0.041, 0],
         [0.076, 0.079, 0.078],
         [0.26, 0.71],
-        role === 'singlet' ? flesh : fabric[role],
+        fabric[role],
       )
     const sleeve: Ring[] = [
       [-0.207, 0.074, 0.078],
@@ -993,7 +1263,7 @@ function arms(
       [-0.019, 0.075, 0.084],
       [0.006, 0.059, 0.068],
       [0.024, 0.04, 0.049],
-      [0.03, 0.009, 0.011],
+      [0.03, 0, 0],
     ]
     if (fitted && role !== 'moretti') {
       const cuff = mark ? 1.325 : role === 'stewart' ? 1.129 : 1.103
@@ -1015,7 +1285,7 @@ function arms(
           gather
         const ridge = bell((h - 0.022) / 0.019)
         const roll = mark ? 0.003 * ridge : 0.009 * ridge
-        const r = (0.064 + 0.016 * t + fold + roll + (mark ? 0.005 : 0)) * cap
+        const r = (0.064 + 0.016 * t + fold + roll + (mark ? 0.003 : 0)) * cap
         const axis =
           x0 + ((mark ? 0.245 : 0.255) - x0) * (1 - t) - 0.035 * t ** 5
         const seam = bell((h - (mark ? 0.024 : 0.051)) / 0.007)
@@ -1029,9 +1299,10 @@ function arms(
           'chest',
           'arm_' + tag + '_0',
           1 -
-            0.94 *
-              smooth((t - 0.74) / 0.25) *
-              smooth((0.68 - s * Math.sin(a)) / 0.95),
+            smooth((t - 0.74) / 0.25) *
+              (mark
+                ? 0.46 + 0.53 * smooth((0.94 - s * Math.sin(a)) / 1.6)
+                : 0.94 * smooth((0.68 - s * Math.sin(a)) / 0.95)),
         ]
         point(
           t > 0.74 ? shoulder : bone,
@@ -1057,27 +1328,31 @@ function arms(
     if (role === 'singlet') {
       // Bare upper arm. Taper the deltoid into the biceps without a cuff.
       loft(
-        shoulder,
+        cap,
         [
-          [1.306, 0.053, 0.058, 0.002, s * 0.222],
-          [1.346, 0.058, 0.064, -0.001, s * 0.216],
-          [1.393, 0.063, 0.069, -0.003, s * 0.207],
-          [1.431, 0.071, 0.075, 0, s * 0.194],
+          [1.286, 0.052, 0.057, 0.002, s * 0.23],
+          [1.346, 0.063, 0.065, -0.001, s * 0.212],
+          [1.393, 0.068, 0.072, -0.003, s * 0.199],
+          [1.412, 0.072, 0.075, -0.002, s * 0.194],
+          [1.431, 0.077, 0.079, 0, s * 0.187],
           [1.466, 0.077, 0.081, 0.002, s * 0.18],
-          [1.497, 0.071, 0.074, 0.002, s * 0.17],
-          [1.522, 0.048, 0.055, 0, s * 0.161],
-          [1.536, 0.012, 0.014, 0, s * 0.16],
+          [1.48, 0.073, 0.078, 0.002, s * 0.175],
+          [1.494, 0.067, 0.072, 0.002, s * 0.169],
+          [1.507, 0.061, 0.065, 0.001, s * 0.162],
+          [1.516, 0.048, 0.055, 0, s * 0.161],
+          [1.523, 0.028, 0.035, 0, s * 0.155],
+          [1.526, 0, 0, 0, s * 0.152],
         ],
         (a, i) => [
           0.48 + 0.21 * Math.sin(a),
-          0.74 + 0.019 * i,
-          0.85 + 0.09 * Math.cos(a * 3),
+          0.74 + 0.013 * i,
+          0.72 + 0.098 * Math.cos(a * 3) - 0.09 * smooth((i - 6) / 5),
         ],
         flesh,
       )
     } else if (!fitted)
       loft(
-        shoulder,
+        player ? cap : shoulder,
         sleeve.map(([h, w, d]) => [
           h + top,
           w * (mark ? 1.06 : 1),
@@ -1264,7 +1539,7 @@ function arms(
     }
   }
 }
-function trousers({ loft, box }: Parts, role: Role) {
+export function trousers({ loft, box }: Parts, role: Role) {
   const mark = role === 'mark'
   const cloth: UV = [0.254, 0.801]
   const width = mark ? 1.05 : 0.98
@@ -1486,6 +1761,11 @@ export function tailor(
       if (likeness) {
         // Reserve the lower half for the front and rear shirt panels.
         ctx.drawImage(likeness.image, 80, 672, 944, 340, 0, 672, 944, 340)
+        if (mark) {
+          // The rear photograph includes the ponytail. Replace that
+          // strip with adjacent cloth so only the moving tail is visible.
+          ctx.drawImage(likeness.image, 615, 713, 54, 118, 449, 684, 78, 131)
+        }
       }
       previous.dispose()
       m.material.map = new T.CanvasTexture(canvas)

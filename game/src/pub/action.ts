@@ -66,7 +66,8 @@ function actor(root: T.Group, scene: T.Scene) {
     head.rotation.set(0.11 * speed, -twist, 0)
     const inverse = hips.quaternion.clone().invert()
     limbs.forEach(({ arm, elbow, rest, hand, thigh, knee, foot }, i) => {
-      const beat = Math.cos(a + i * pi),
+      const phase = a + i * pi,
+        beat = Math.cos(phase - 0.18),
         s = i ? 1 : -1
       const step = footfall(metres, i)
       const hip = thigh.position.clone().applyQuaternion(hips.quaternion)
@@ -94,10 +95,22 @@ function actor(root: T.Group, scene: T.Scene) {
       knee.rotation.x = -flex
       foot.rotation.set(flex - swing, 0, -bank, 'XYZ')
       foot.rotateX(step.toe * speed)
-      arm.rotation.set((-0.42 - 0.7 * beat) * speed, 0, s * 0.07)
+      arm.rotation.set(
+        (-0.365 - 0.64 * beat) * speed,
+        s * 0.094 * beat * speed,
+        s * (0.07 + 0.046 * speed * beat ** 2),
+      )
       arm.quaternion.multiply(rest)
-      elbow.rotation.set(0.21 + speed * (0.85 - 0.23 * beat), 0, 0)
-      hand.rotation.set(0, 0, 0)
+      elbow.rotation.set(
+        0.21 + speed * (0.85 - 0.23 * Math.cos(phase - 0.47)),
+        0,
+        0,
+      )
+      hand.rotation.set(
+        0.1 * speed * Math.cos(phase - 0.72),
+        -s * speed * 0.09,
+        0,
+      )
     })
   }
   function reach(i: number, target: T.Vector3, weight = 1) {
